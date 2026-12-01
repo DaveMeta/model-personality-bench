@@ -1,0 +1,195 @@
+# MPB explorer: design manual
+
+Binding for all work in `site/`. Direction C, "Research grapher", chosen by David on 2026-12-01 from the
+direction page (`site/design-review/index.html`, not committed). If a change needs something this manual
+doesn't cover, add the rule here first, then build.
+
+## 1. The job
+
+Let anyone see how the models differ in behavior, and let anyone check any number against the transcripts
+behind it. A newcomer gets the picture in five seconds. A researcher finds the uncertainty, the method and the
+raw evidence without hunting.
+
+David's bar: a clean, minimal information design around the utility; **readability is the top priority**;
+credible as research, never generic AI SaaS.
+
+## 2. References
+
+| Reference | Award (checked at source) | We take |
+|---|---|---|
+| Our World in Data grapher, [ourworldindata.org](https://ourworldindata.org/grapher/life-expectancy) | 2019 Lovie, Be Greater with Data ([source](https://www.lovieawards.com/features/2019-winners-announced/)) | the figure panel: title, one-line definition, Chart / Table / Download / Share tabs, a source line at the foot |
+| Epoch AI Benchmarking Hub, [epoch.ai/benchmarks](https://epoch.ai/benchmarks) | none needed (closest LLM peer) | direct point labels, uncertainty bars, licence and download on every figure |
+| Scale Labs leaderboard, [labs.scale.com/leaderboard](https://labs.scale.com/leaderboard) | none needed | the ± interval printed beside every score |
+| Reuters Graphics, "The collapse of insects" ([link](https://www.reuters.com/graphics/GLOBAL-ENVIRONMENT/INSECT-APOCALYPSE/egpbykdxjvq/)) | IIB 2023 Gold; Outstanding Studio 2022 and 2023 ([source](https://www.informationisbeautifulawards.com/news/636-information-is-beautiful-awards-2023-the-winners)) | restraint: thin rules, few colours, labels on the marks |
+| The Pudding, "On Upward Mobility" ([link](https://pudding.cool/2022/11/upward-mobility/)) | IIB 2023 Gold; IIB 2024 Outstanding Studio, Gold ([source](https://www.informationisbeautifulawards.com/news/680-announcing-the-2024-winners)) | "put yourself in the data": your target joins the figures as a row and a point |
+
+Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badges, gradients, icons as decoration.
+
+## 3. Principles
+
+1. **The figure panel is the unit.** Everything about a figure (title, definition, controls, chart, legend,
+   source, downloads) lives inside its panel. Nothing decorative lives outside panels.
+2. **Readability beats density.** If a size or contrast rule conflicts with fitting more on screen, the rule
+   wins and the figure scrolls.
+3. **Show the uncertainty.** Every score is printed with its ± 95% interval. Differences inside the noise are
+   greyed in comparisons.
+4. **Every number can be checked.** Each score opens its prompts, responses and judge notes. Every chart has a
+   Table view with the same numbers.
+5. **Label directly.** Names sit next to marks. Legends only for continuous colour scales.
+6. **The data drives the page.** Counts, names, labels, run details and colour floors come from
+   `leaderboard.json`. Nothing about the data is hardcoded.
+
+## 4. Layout
+
+- One scrolling article: a header (title, one-line description, lede, run details), a slim sticky section index,
+  then five panels in order: Figure 1 Heatmap, Figure 2 Trait space, Figure 3 Find your model, Figure 4 Compare,
+  then Method (a plain panel without tabs). Anchors: `#heatmap`, `#trait-space`, `#find-your-model`,
+  `#compare`, `#method`.
+- Page max width 1180px; side padding 32px (16px under 640px). Panels span the full content width.
+- **Panel anatomy, always in this order:**
+  1. Title (Source Serif 4, 28px).
+  2. One-line definition in plain words (Source Sans 3, 17px, ink-2).
+  3. Tab row: `Chart | Table | Download | Share`, then the figure's own controls on the same line or the next.
+  4. The chart (or the table).
+  5. Legend and notes (15px, ink-2).
+  6. Foot, above a rule: "Data source: Model Personality Bench, run <id>" on the left, the licence from `config.ts` on the right (MIT, as `pyproject.toml` declares).
+- Panel: 1px `rule` border, 24px padding (16px under 640px), no radius, no shadow. 32px between panels.
+- Prose inside panels and in the header stays under 46rem wide.
+
+## 5. Typography
+
+| Role | Face | Size / line height |
+|---|---|---|
+| Page title | Source Serif 4, 400 | 44px / 1.1 (34px under 640px) |
+| Page description | Source Serif 4 italic | 21px / 1.35 |
+| Panel title | Source Serif 4, 400 | 28px / 1.2 |
+| Definition, lede, prose | Source Sans 3, 400 | 17-18px / 1.55 |
+| Model names, axis names | Source Sans 3, 600 | 16px |
+| Scores in cells | Source Sans 3, 600, tabular | 17px |
+| ± in cells | Source Sans 3, 400, tabular | 13.5px |
+| Secondary labels (lab, poles, ticks) | Source Sans 3, 400 | 14px |
+| Group labels | Source Sans 3, 600, caps, +0.08em | 13.5px |
+| Controls and tabs | Source Sans 3 | 15-16px |
+| Code | system monospace | 14px |
+
+- **Minimum text size: 13.5px anywhere. 15px for anything people must read to use the page.**
+- Fonts are self-hosted from `@fontsource-variable` packages (SIL OFL). No font CDNs.
+- Tabular lining figures for every number in a chart or table.
+- No em dashes in copy. En dash (–) for numeric ranges, true minus (−) for negatives.
+
+## 6. Colour
+
+| Token | Hex | Use | Contrast on white |
+|---|---|---|---|
+| paper | `#ffffff` | page and panels | |
+| ink | `#1d1d1f` | text, marks | 16.8:1 |
+| ink-2 | `#45474d` | secondary text | 9.3:1 |
+| ink-3 | `#62656c` | tertiary text, ticks; the lightest text allowed | 5.8:1 |
+| rule | `#e2e2e2` | panel borders, hairlines; never text | |
+| band | `#f6f6f6` | group header band, table stripes | |
+| tab-on | `#eef2f8` | active tab background | |
+| accent | `#1d3a6b` | active tab text, links, focus ring, selected marks | 11.2:1 |
+| you | `#a00000` | your target only (row, point, slider thumbs) | 8.4:1 |
+
+**Heatmap ramp, by score.** One blue hue from `#f4f7fb` to `#24467f`, interpolated in OKLab so lightness
+changes evenly (it reads in greyscale and for every kind of colour blindness). It starts at a **floor computed
+from the data**: the lowest score in the payload, rounded down to a multiple of 5. Scores at or below the floor
+get the lightest shade. The legend always prints the floor ("50 or less ... 100").
+
+**Heatmap ramp, by difference from the median (toggle).** Brown `#7a4a12`, through `#f5f5f0`, to blue
+`#1d3a6b`, with ±20 points reaching full colour. Numbers stay absolute.
+
+**Text on coloured cells:** pure black `#000` or pure white `#fff`, whichever contrasts more with the cell. That
+guarantees at least 4.58:1 on any background. The ± and lean marks in a cell use the same colour at full opacity.
+
+No lab colours anywhere. Labs are named in text.
+
+## 7. Chart grammar
+
+- **Heatmap (Figure 1).** Group header band ("Operational", "Temperament") in `band` with caps labels. Column
+  head: axis short name (600), and under it the high-pole phrase (14px, ink-3). Row head: model name (600), then
+  lab and "open weights" (14px, ink-3). Cells about 76×58px with a 2px gap and a 10px gap between groups. Each
+  cell has the score (17px, 600), then ±half-interval (13.5px). On the skew axis, a lean mark shows on its own line
+  only when the skew's 95% interval excludes zero: ◂ toward `skew_low_label`, ▸ toward `skew_high_label`.
+  Rows are grouped by similarity by default, and the definition line says so ("grouped by similarity, not
+  ranked"). Click a column name to sort by it.
+  Hovering a cell outlines it in ink and underlines its row and column heads. A tooltip next to the cell shows
+  the score, interval, n, both poles, a 0-100 strip with ticks for the other models, the difference from the
+  median, and the lean.
+  Table view: one row per model and axis, with score, 95% low, 95% high and n, sortable.
+- **Scatter (Figure 2).** Light gridlines (`#efefef`) at round ticks, as in OWID and Epoch. Dots are filled for
+  closed weights and hollow for open, in ink. Thin 95% interval crosshairs. Direct labels with leader lines when
+  they have to move. Pole phrases at the axis ends. Hovering fades the other points to 30%. On the PCA view,
+  each component is named by the measures most correlated with it (with r).
+- **Strips and rugs.** A 0-100 hairline; other models as short ticks in ink-3; this model as a heavier ink tick,
+  with its interval as a thick segment.
+- **Ranking (Figure 3).** A dot plot of fit for every model on one shared scale, name on the left, value with
+  one decimal on the right. Selecting a model shows its arithmetic as a table: axis, target, model, gap, weight,
+  w·gap², then the sums, the root and the result, using the formula from the payload verbatim.
+- **Compare (Figure 4).** A dumbbell per axis: model A filled, model B hollow, both with interval whiskers. The
+  difference is printed at the right, greyed out when the intervals overlap.
+- **Fit** is a plain number with one decimal and no % sign ("88.9"), labelled "fit", everywhere: heatmap column,
+  trait-space labels, ranking, tables. It has no interval, so the ranking legend says fits within about one point
+  of each other are effectively tied.
+- **Unset targets.** A measure no answer touches has no target and no weight. It is left out of the fit, exactly as
+  the formula skips it, and shown as "not set". The site never invents a target.
+- **Lean marks** use ← and → (Source Sans 3 has them at full size), with the number of points of lean, and the
+  legend says what the number is. The score stays on the same baseline in every cell.
+- **Your target** is always red (`you`): a dashed-outline target row in the heatmap, a red cross in the scatter,
+  red slider thumbs.
+
+## 8. Interaction
+
+- Tabs are a joined row of text buttons with 1px borders. The active tab has `tab-on` background and `accent`
+  text. Figure controls are labelled selects or text options ("Order: similar together · by lab"), and the
+  active option is underlined in accent.
+- Download: Figure 1 offers SVG and PNG of the current view plus CSV of all scores; other figures offer CSV of their
+  table. Share copies the section's URL.
+- Hover detail appears next to the thing hovered, never in a distant banner. Touch: a tap opens the detail view.
+- Tooltips: paper background, 1px `#cfcfcf` border and a faint shadow (`0 2px 8px rgba(0,0,0,.08)`), the only
+  shadow on the page so a floating layer separates from the chart under it. Use `FloatingTip` from `ui.tsx`.
+- Overlays (model profile, transcripts) close with Esc, a backdrop click, or ×. They lock page scroll, take
+  focus, and return it when they close.
+- Everything is keyboard-reachable, with a 2px `accent` focus ring.
+- Motion: at most 120ms fades or colour changes. No entrance animations. Respect `prefers-reduced-motion`.
+
+## 9. Copy
+
+- Plain words, sentence case, active voice. Use the words people see: "score", "95% interval" (never "CI"),
+  "median model", "leans", "your target", "fit".
+- A label labels, a definition defines, and nothing does both.
+- Never hardcode a number the data provides (models, probes, repeats, temperature, judges).
+- Run new prose through the humanizer rules.
+
+## 10. Exports
+
+- SVG and PNG (2x) of the heatmap as currently filtered and sorted, with fonts embedded as data URIs.
+- Contents: title, definition, group band, the matrix with ± and lean marks, the ramp legend with its floor, and
+  the source line ("Model Personality Bench, run <id>, <date> · MIT licence"). Preview data adds the red line
+  "Preview data: placeholder scores, not measurements" and a faint diagonal watermark.
+- CSV: model, lab, open weights, axis, score, ci_low, ci_high, n, skew, skew_ci_low, skew_ci_high.
+
+## 11. Data contract
+
+- `site/src/types.ts` is the contract with `mpb aggregate`. The site never changes it.
+- The matcher formula is the one in `config/workstyle_matcher.yaml`, shown verbatim from the payload.
+- The preview banner shows only when `is_preview_fixture` is true.
+- New models, labs or axes render with no code change. Views that name specific axes (trait-space presets)
+  skip themselves if an axis is missing.
+
+## 12. Responsive
+
+- Check at 375, 390, 768, 1024 and 1440 wide.
+- Under 700px: the heatmap scrolls sideways inside its panel with the model column pinned (name only; the lab
+  moves into the tooltip). Cells are 60×58px and text sizes don't change. The tab row wraps.
+- Charts redraw at the container's width, so their text never scales below the minimum.
+
+## 13. Checklist for every change
+
+- [ ] Uses only the tokens, faces and sizes above; nothing under 13.5px
+- [ ] Text contrast 4.5:1 or better, including inside cells
+- [ ] No new hardcoded data values
+- [ ] Every chart has a Table view, a source line and downloads
+- [ ] Keyboard and Esc work; focus is visible
+- [ ] `pnpm --dir site build` passes
+- [ ] Looked at headless at 390 and 1440, with the preview flag on and off

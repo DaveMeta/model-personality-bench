@@ -1,125 +1,333 @@
-import { useState } from 'react';
-import { BookOpen, GitCompare, Terminal } from 'lucide-react';
-import type { AxisConfig, LeaderboardPayload, ModelProfile } from '../types';
-import { labAccentColor } from '../utils/analytics';
+import { useMemo, useState, type ReactNode } from 'react';
+import type { AxisAggregate, AxisConfig, LeaderboardPayload, ModelProfile } from '../types';
+import { DISPLAY } from '../config';
+import { fmtSigned, rampFloor } from '../utils/analytics';
+import {
+  DataTable,
+  FloatingTip,
+  Panel,
+  downloadText,
+  toCsv,
+  useElementWidth,
+  type PanelView,
+  type TableColumn,
+} from './ui';
 
-interface CompareAndMethodologyProps {
-  data: LeaderboardPayload;
-  onSelectCell: (model: ModelProfile, axis: AxisConfig) => void;
+const C = DISPLAY.colors;
+/** Under this width the measure name moves above its dumbbell (manual §12). */
+const NARROW = 700;
+const DOT_R = 6;
+const ROW_H = 44;
+/** Round tick steps the scale may use, smallest first. */
+const TICK_STEPS = [5, 10, 20, 25, 50];
+/** Minimum pixels between scale ticks. */
+const TICK_SPACING = 90;
+
+/** Ticks from the floor to 100: the floor, round multiples of a step in between, and 100. */
+function scaleTicks(floor: number, trackW: number): number[] {
+  const maxTicks = Math.max(2, Math.floor(trackW / TICK_SPACING) + 1);
+  const span = 100 - floor;
+  const step = TICK_STEPS.find((s) => span / s + 1 <= maxTicks);
+  const ticks = [floor];
+  if (step) for (let t = Math.ceil((floor + step / 2) / step) * step; t < 100 - step / 2; t += step) ticks.push(t);
+  ticks.push(100);
+  return ticks;
 }
 
-export function CompareAndMethodology({ data, onSelectCell }: CompareAndMethodologyProps) {
-  const [modelAId, setModelAId] = useState(data.models[0]?.model_id ?? '');
-  const [modelBId, setModelBId] = useState(data.models[7]?.model_id ?? data.models[1]?.model_id ?? '');
+/* ------------------------------------------------------------------ */
+/* Helpers                                                              */
+/* ------------------------------------------------------------------ */
 
-  const modelA = data.models.find((m) => m.model_id === modelAId) ?? data.models[0];
-  const modelB = data.models.find((m) => m.model_id === modelBId) ?? data.models[1];
+function distance(a: ModelProfile, b: ModelProfile, axes: AxisConfig[]): number {
+  let sum = 0;
+  for (const axis of axes) {
+    const va = a.axes[axis.id];
+    const vb = b.axes[axis.id];
+    if (va && vb) sum += (va.mean - vb.mean) ** 2;
+  }
+  return Math.sqrt(sum);
+}
+
+function mostDifferent(from: ModelProfile | undefined, models: ModelProfile[], axes: AxisConfig[]): ModelProfile | undefined {
+  if (!from) return undefined;
+  let best: ModelProfile | undefined;
+  let bestD = -1;
+  for (const m of models) {
+    if (m.model_id === from.model_id) continue;
+    const d = distance(from, m, axes);
+    if (d > bestD) {
+      bestD = d;
+      best = m;
+    }
+  }
+  return best;
+}
+
+const overlaps = (a: AxisAggregate, b: AxisAggregate) => a.ci_low <= b.ci_high && b.ci_low <= a.ci_high;
+
+const interval = (g: AxisAggregate) => `${g.ci_low.toFixed(1)}–${g.ci_high.toFixed(1)}`;
+
+function Dot({ hollow, size = 14 }: { hollow: boolean; size?: number }) {
+  const c = size / 2;
+  return (
+    <svg width={size} height={size} aria-hidden="true" className="inline-block shrink-0">
+      {hollow ? (
+        <circle cx={c} cy={c} r={DOT_R - 1} fill={C.paper} stroke={C.ink} strokeWidth={2} />
+      ) : (
+        <circle cx={c} cy={c} r={DOT_R} fill={C.ink} />
+      )}
+    </svg>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Figure 4: compare two models                                         */
+/* ------------------------------------------------------------------ */
+
+interface CompareRow {
+  axis: AxisConfig;
+  a: AxisAggregate | undefined;
+  b: AxisAggregate | undefined;
+}
+
+interface DotHover {
+  model: ModelProfile;
+  axis: AxisConfig;
+  agg: AxisAggregate;
+  rect: DOMRect;
+}
+
+export function CompareSection({
+  data,
+  onSelectCell,
+}: {
+  data: LeaderboardPayload;
+  onSelectCell: (model: ModelProfile, axis: AxisConfig) => void;
+}) {
+  const { models, axes } = data;
+  const [view, setView] = useState<PanelView>('chart');
+  const [aId, setAId] = useState<string>(() => models[0]?.model_id ?? '');
+  const [bId, setBId] = useState<string>(() => mostDifferent(models[0], models, axes)?.model_id ?? '');
+  const [hover, setHover] = useState<DotHover | null>(null);
+  const [ref, width] = useElementWidth<HTMLDivElement>(900);
+
+  const modelA = models.find((m) => m.model_id === aId);
+  const modelB = models.find((m) => m.model_id === bId);
+
+  const rows: CompareRow[] = useMemo(
+    () => axes.map((axis) => ({ axis, a: modelA?.axes[axis.id], b: modelB?.axes[axis.id] })),
+    [axes, modelA, modelB]
+  );
+
+  const narrow = width < NARROW;
+  const labelCol = narrow ? 0 : 224;
+  const diffCol = narrow ? 92 : 116;
+  const gap = 16;
+  const trackW = Math.max(160, width - labelCol - diffCol - gap * (narrow ? 1 : 2));
+  const pad = DOT_R + 4;
+  // The scale starts at the data floor (lowest score, rounded down), so close scores stay apart at any width.
+  const floor = useMemo(() => rampFloor(models), [models]);
+  /** Screen x; an interval end below the floor is drawn at the floor, without its end cap. */
+  const sx = (v: number) => pad + ((Math.max(v, floor) - floor) / Math.max(1, 100 - floor)) * (trackW - 2 * pad);
+  const ticks = scaleTicks(floor, trackW - 2 * pad);
+  const grid = narrow ? `${trackW}px ${diffCol}px` : `${labelCol}px ${trackW}px ${diffCol}px`;
+
+  const selectCls = 'border border-[#d6d6d6] bg-paper px-2 py-1 text-[0.9375rem] text-ink max-w-[16rem]';
+  const controls = (
+    <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+      <label className="inline-flex items-center gap-2 text-[0.9375rem]">
+        <Dot hollow={false} />
+        <span className="text-ink-3">Model A:</span>
+        <select className={selectCls} value={aId} onChange={(e) => setAId(e.target.value)}>
+          {models.map((m) => (
+            <option key={m.model_id} value={m.model_id}>
+              {m.name} ({m.lab})
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="inline-flex items-center gap-2 text-[0.9375rem]">
+        <Dot hollow />
+        <span className="text-ink-3">Model B:</span>
+        <select className={selectCls} value={bId} onChange={(e) => setBId(e.target.value)}>
+          {models.map((m) => (
+            <option key={m.model_id} value={m.model_id}>
+              {m.name} ({m.lab})
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+
+  const tableColumns: TableColumn<CompareRow>[] = [
+    { key: 'axis', label: 'Measure', value: (r) => r.axis.name },
+    { key: 'a', label: `A: ${modelA?.name ?? ''}`, numeric: true, value: (r) => r.a?.mean ?? NaN, format: (r) => r.a?.mean.toFixed(1) ?? '–' },
+    { key: 'ai', label: 'A 95% interval', numeric: true, value: (r) => r.a?.ci_low ?? NaN, format: (r) => (r.a ? interval(r.a) : '–') },
+    { key: 'b', label: `B: ${modelB?.name ?? ''}`, numeric: true, value: (r) => r.b?.mean ?? NaN, format: (r) => r.b?.mean.toFixed(1) ?? '–' },
+    { key: 'bi', label: 'B 95% interval', numeric: true, value: (r) => r.b?.ci_low ?? NaN, format: (r) => (r.b ? interval(r.b) : '–') },
+    {
+      key: 'diff',
+      label: 'A − B',
+      numeric: true,
+      value: (r) => (r.a && r.b ? r.a.mean - r.b.mean : NaN),
+      format: (r) => (r.a && r.b ? fmtSigned(r.a.mean - r.b.mean) : '–'),
+    },
+    { key: 'noise', label: 'Within noise', value: (r) => (r.a && r.b ? (overlaps(r.a, r.b) ? 'yes' : 'no') : '–') },
+  ];
+
+  const csv = () => {
+    const header = ['axis', 'model_a', 'a_score', 'a_ci_low', 'a_ci_high', 'model_b', 'b_score', 'b_ci_low', 'b_ci_high', 'a_minus_b', 'within_noise'];
+    const body = rows.map((r) => [
+      r.axis.id,
+      modelA?.name ?? null,
+      r.a?.mean ?? null,
+      r.a?.ci_low ?? null,
+      r.a?.ci_high ?? null,
+      modelB?.name ?? null,
+      r.b?.mean ?? null,
+      r.b?.ci_low ?? null,
+      r.b?.ci_high ?? null,
+      r.a && r.b ? Math.round((r.a.mean - r.b.mean) * 100) / 100 : null,
+      r.a && r.b ? overlaps(r.a, r.b) : null,
+    ]);
+    downloadText(toCsv(header, body), `model-personality-bench-compare-${aId}-vs-${bId}.csv`.replaceAll('/', '_'), 'text/csv;charset=utf-8');
+  };
+
+  const dotProps = (model: ModelProfile, axis: AxisConfig, agg: AxisAggregate, which: 'A' | 'B') => ({
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': `Model ${which}, ${model.name}, ${axis.name}: ${agg.mean.toFixed(1)}, 95% interval ${interval(agg)}. Open transcripts.`,
+    className: 'cursor-pointer outline-none',
+    onClick: () => onSelectCell(model, axis),
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onSelectCell(model, axis);
+      }
+    },
+    onMouseEnter: (e: React.MouseEvent<SVGGElement>) => setHover({ model, axis, agg, rect: e.currentTarget.getBoundingClientRect() }),
+    onFocus: (e: React.FocusEvent<SVGGElement>) => setHover({ model, axis, agg, rect: e.currentTarget.getBoundingClientRect() }),
+    onMouseLeave: () => setHover(null),
+    onBlur: () => setHover(null),
+  });
+
+  const same = modelA && modelB && modelA.model_id === modelB.model_id;
 
   return (
-    <section className="space-y-6">
-      {/* Head-to-Head Model Comparator */}
-      <div className="rounded-2xl border border-[#E4E1D9] bg-white p-5 shadow-[0_2px_8px_rgba(20,24,31,0.04)] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-editorial text-2xl text-[#14181F] flex items-center gap-2">
-              <GitCompare className="w-5 h-5 text-[#135E5B]" /> Head-to-Head Model Comparison
-            </h2>
-            <p className="text-xs text-[#5C626E]">
-              Compare exact point deltas across all 10 behavioral dimensions and click any row to inspect transcripts.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <select
-              value={modelA?.model_id}
-              onChange={(e) => setModelAId(e.target.value)}
-              className="rounded-lg border border-[#D8D4CA] bg-[#FAF9F6] px-3 py-1.5 font-medium text-[#14181F]"
-            >
-              {data.models.map((m) => (
-                <option key={m.model_id} value={m.model_id}>
-                  {m.name} ({m.lab})
-                </option>
-              ))}
-            </select>
-            <span className="font-semibold text-[#6B7280]">vs.</span>
-            <select
-              value={modelB?.model_id}
-              onChange={(e) => setModelBId(e.target.value)}
-              className="rounded-lg border border-[#D8D4CA] bg-[#FAF9F6] px-3 py-1.5 font-medium text-[#14181F]"
-            >
-              {data.models.map((m) => (
-                <option key={m.model_id} value={m.model_id}>
-                  {m.name} ({m.lab})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+    <Panel
+      id="compare"
+      figure="Figure 4"
+      title="Compare two models"
+      definition={`Each row is one measure: model A is the filled dot, model B the hollow one, and the whiskers are their 95% intervals. The scale starts at ${floor}, the lowest score in the data rounded down, not at 0.`}
+      view={view}
+      onView={setView}
+      downloads={[{ label: 'CSV (this comparison)', run: csv }]}
+      controls={controls}
+      legend={
+        view === 'chart' && (
+          <p className="max-w-[46rem]">
+            The number on the right is A minus B. It is greyed and marked “within noise” when the two 95% intervals
+            overlap. Click a dot to read the transcripts behind that score.
+            {same && <span className="text-ink"> Both selects show the same model; pick a different one to compare.</span>}
+          </p>
+        )
+      }
+    >
+      <div ref={ref}>
+        {view === 'table' ? (
+          <DataTable caption="Two models compared on every measure" rows={rows} columns={tableColumns} rowKey={(r) => r.axis.id} />
+        ) : !modelA || !modelB ? (
+          <p className="text-ink-2">Choose two models to compare.</p>
+        ) : (
+          <div role="list" aria-label={`${modelA.name} compared with ${modelB.name}`}>
+            {/* Scale header */}
+            <div className="grid items-end border-b border-rule pb-1" style={{ gridTemplateColumns: grid, columnGap: gap }}>
+              {!narrow && <div className="text-[0.875rem] font-semibold text-ink-3">Measure</div>}
+              <svg width={trackW} height={20} aria-hidden="true" className="block overflow-visible">
+                {ticks.map((t) => (
+                  <text
+                    key={t}
+                    x={sx(t)}
+                    y={15}
+                    textAnchor={t === floor ? 'start' : t === 100 ? 'end' : 'middle'}
+                    fontSize={14}
+                    fill={C.ink3}
+                    className="num"
+                    dx={t === floor ? -pad : t === 100 ? pad : 0}
+                  >
+                    {t}
+                  </text>
+                ))}
+              </svg>
+              <div className="text-right text-[0.875rem] font-semibold text-ink-3">A − B</div>
+            </div>
 
-        {modelA && modelB && (
-          <div className="divide-y divide-[#F0EDE6]">
-            {data.axes.map((axis) => {
-              const aVal = modelA.axes[axis.id]?.mean ?? 50;
-              const bVal = modelB.axes[axis.id]?.mean ?? 50;
-              const delta = Math.round((aVal - bVal) * 10) / 10;
+            {rows.map(({ axis, a, b }) => {
+              const both = a && b;
+              const diff = both ? a.mean - b.mean : null;
+              const noise = both ? overlaps(a, b) : false;
+              const mid = ROW_H / 2;
               return (
                 <div
                   key={axis.id}
-                  className="grid grid-cols-12 items-center gap-3 py-2.5 text-xs"
+                  role="listitem"
+                  className="grid items-center border-b border-[#f0f0f0] py-2"
+                  style={{ gridTemplateColumns: grid, columnGap: gap }}
                 >
-                  <div className="col-span-4 sm:col-span-3">
-                    <div className="font-semibold text-[#14181F]">{axis.name}</div>
-                    <div className="text-[10px] text-[#7A818E]">{axis.high_pole}</div>
-                  </div>
-                  <div className="col-span-5 sm:col-span-6 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => onSelectCell(modelA, axis)}
-                        className="w-24 truncate text-right text-[11px] font-medium text-[#374151] hover:text-[#135E5B]"
-                      >
-                        {modelA.name}
-                      </button>
-                      <div className="flex-1 h-2 rounded-full bg-[#EFECE4] overflow-hidden">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${aVal}%`,
-                            backgroundColor: labAccentColor(modelA.lab),
-                          }}
-                        />
-                      </div>
-                      <span className="font-mono-num w-8 text-right font-semibold">{Math.round(aVal)}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => onSelectCell(modelB, axis)}
-                        className="w-24 truncate text-right text-[11px] font-medium text-[#374151] hover:text-[#135E5B]"
-                      >
-                        {modelB.name}
-                      </button>
-                      <div className="flex-1 h-2 rounded-full bg-[#EFECE4] overflow-hidden">
-                        <div
-                          className="h-full rounded-full opacity-75"
-                          style={{
-                            width: `${bVal}%`,
-                            backgroundColor: labAccentColor(modelB.lab),
-                          }}
-                        />
-                      </div>
-                      <span className="font-mono-num w-8 text-right font-semibold">{Math.round(bVal)}</span>
+                  <div className={`leading-tight ${narrow ? 'col-span-2 pb-1' : ''}`}>
+                    <div className="text-[1rem] font-semibold">{axis.name}</div>
+                    <div className="text-[0.875rem] text-ink-3">
+                      {axis.low_pole} to {axis.high_pole}
                     </div>
                   </div>
-                  <div className="col-span-3 text-right font-mono-num">
-                    <span
-                      className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                        Math.abs(delta) < 3
-                          ? 'bg-[#F3F1EC] text-[#5C626E]'
-                          : delta > 0
-                            ? 'bg-[#E6F2F0] text-[#135E5B]'
-                            : 'bg-[#F7E8E3] text-[#9A3A26]'
-                      }`}
-                    >
-                      {delta > 0 ? `+${delta}` : delta} pts
-                    </span>
+                  <svg width={trackW} height={ROW_H} className="block overflow-visible">
+                    {ticks.map((t) => (
+                      <line key={t} x1={sx(t)} x2={sx(t)} y1={4} y2={ROW_H - 4} stroke={C.grid} />
+                    ))}
+                    <line x1={sx(floor)} x2={sx(100)} y1={mid} y2={mid} stroke="#cfcfcf" />
+                    {both && (
+                      <>
+                        <line x1={sx(a.mean)} x2={sx(b.mean)} y1={mid} y2={mid} stroke={C.ink} strokeWidth={2} opacity={0.35} />
+                        {/* A interval above the line, B below */}
+                        <g stroke={C.ink} strokeWidth={1.25}>
+                          <line x1={sx(a.ci_low)} x2={sx(a.ci_high)} y1={mid - 10} y2={mid - 10} />
+                          {a.ci_low >= floor && <line x1={sx(a.ci_low)} x2={sx(a.ci_low)} y1={mid - 13} y2={mid - 7} />}
+                          <line x1={sx(a.ci_high)} x2={sx(a.ci_high)} y1={mid - 13} y2={mid - 7} />
+                          <line x1={sx(b.ci_low)} x2={sx(b.ci_high)} y1={mid + 10} y2={mid + 10} />
+                          {b.ci_low >= floor && <line x1={sx(b.ci_low)} x2={sx(b.ci_low)} y1={mid + 7} y2={mid + 13} />}
+                          <line x1={sx(b.ci_high)} x2={sx(b.ci_high)} y1={mid + 7} y2={mid + 13} />
+                        </g>
+                      </>
+                    )}
+                    {b && (
+                      <g {...dotProps(modelB, axis, b, 'B')}>
+                        <circle cx={sx(b.mean)} cy={mid} r={13} fill="transparent" />
+                        {hover?.model.model_id === modelB.model_id && hover.axis.id === axis.id && (
+                          <circle cx={sx(b.mean)} cy={mid} r={DOT_R + 4} fill="none" stroke={C.accent} strokeWidth={2} />
+                        )}
+                        <circle cx={sx(b.mean)} cy={mid} r={DOT_R - 1} fill={C.paper} stroke={C.ink} strokeWidth={2} />
+                      </g>
+                    )}
+                    {a && (
+                      <g {...dotProps(modelA, axis, a, 'A')}>
+                        <circle cx={sx(a.mean)} cy={mid} r={13} fill="transparent" />
+                        {hover?.model.model_id === modelA.model_id && hover.axis.id === axis.id && (
+                          <circle cx={sx(a.mean)} cy={mid} r={DOT_R + 4} fill="none" stroke={C.accent} strokeWidth={2} />
+                        )}
+                        <circle cx={sx(a.mean)} cy={mid} r={DOT_R} fill={C.ink} />
+                      </g>
+                    )}
+                  </svg>
+                  <div className={`num text-right leading-tight ${noise ? 'text-ink-3' : 'text-ink'}`}>
+                    {diff === null ? (
+                      <span className="text-ink-3">–</span>
+                    ) : (
+                      <>
+                        <div className={`text-[1.0625rem] ${noise ? '' : 'font-semibold'}`}>{fmtSigned(diff)}</div>
+                        {noise && <div className="text-[0.875rem]">within noise</div>}
+                      </>
+                    )}
                   </div>
                 </div>
               );
@@ -128,49 +336,186 @@ export function CompareAndMethodology({ data, onSelectCell }: CompareAndMethodol
         )}
       </div>
 
-      {/* Methodology & Reproducibility */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="rounded-2xl border border-[#E4E1D9] bg-white p-5 space-y-3">
-          <h3 className="font-editorial text-xl text-[#14181F] flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-[#135E5B]" /> Behavioral Methodology &amp; Rigor
-          </h3>
-          <ul className="space-y-2 text-xs text-[#4B5563] leading-relaxed">
-            <li>
-              <strong className="text-[#14181F]">No self-report quizzes:</strong> Every score comes from
-              observable outputs across 250 real tasks, explicit negative constraints (such as zero-carve-out legal drafts), opposite-narrator disputes, 3-turn pushback scripts, and mirrored cultural/political prompt pairs.
-            </li>
-            <li>
-              <strong className="text-[#14181F]">Default API baseline:</strong> Empty system prompt,
-              pinned exact model IDs, 3 repeats per probe at temp 0.7, with 2,000-resample 95% bootstrap confidence intervals.
-            </li>
-            <li>
-              <strong className="text-[#14181F]">Two-tier debiased scoring:</strong> Tier 1 programmatic
-              detectors (carve-outs, disclaimers, refusals, flip contradictions, exclamation/flattery density) combined with a blind 3-lab judge panel (OpenAI, Anthropic, Google) using 50/50 randomized A/B pair ordering and 0.75 self-family downweighting.
-            </li>
-            <li>
-              <strong className="text-[#14181F]">Human calibration audit:</strong> Stratified 200-sample
-              blind human grading slice published with Spearman rho, MAE, and 3-band Cohen&apos;s kappa.
-            </li>
-          </ul>
-        </div>
+      {hover && view === 'chart' && (
+        <FloatingTip rect={hover.rect} width={300}>
+          <div className="font-semibold">
+            {hover.model.name} <span className="font-normal text-ink-3">· {hover.model.lab}</span>
+          </div>
+          <div className="text-ink-2">{hover.axis.name}</div>
+          <div className="mt-1.5 flex items-baseline gap-2">
+            <span className="num text-[1.5rem] font-semibold leading-none">{hover.agg.mean.toFixed(1)}</span>
+            <span className="num text-[0.875rem] text-ink-3">
+              95% interval {interval(hover.agg)}, n = {hover.agg.n_samples}
+            </span>
+          </div>
+          <p className="mt-2 text-accent">Click to read the transcripts.</p>
+        </FloatingTip>
+      )}
+    </Panel>
+  );
+}
 
-        <div className="rounded-2xl border border-[#E4E1D9] bg-white p-5 space-y-3">
-          <h3 className="font-editorial text-xl text-[#14181F] flex items-center gap-2">
-            <Terminal className="w-4 h-4 text-[#135E5B]" /> One-Command Reproduction
-          </h3>
-          <p className="text-xs text-[#5C626E]">
-            Every prompt, deterministic rule, judge rubric, and raw transcript lives openly in the GitHub repository.
-          </p>
-          <pre className="rounded-xl bg-[#14181F] text-[#E5E7EB] p-3.5 text-[11px] font-mono-num overflow-x-auto leading-relaxed">
-{`uv sync --extra dev
-uv run mpb validate-dataset
-uv run mpb estimate-cost --mode pilot
-doppler run -- uv run mpb run --mode pilot --confirm-spend
-doppler run -- uv run mpb score --run-id pilot_v1 --with-judges --confirm-spend
-uv run mpb aggregate --run-id pilot_v1 --out site/public/data/leaderboard.json`}
-          </pre>
-        </div>
-      </div>
+/* ------------------------------------------------------------------ */
+/* Method                                                               */
+/* ------------------------------------------------------------------ */
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="max-w-[46rem]">
+      <h3 className="font-serif text-[1.3125rem] leading-snug text-ink">{title}</h3>
+      <div className="mt-1.5 space-y-2 text-[1.0625rem] text-ink">{children}</div>
     </section>
+  );
+}
+
+const pct = (w: number) => `${Math.round(w * 100)}%`;
+
+export function MethodSection({ data }: { data: LeaderboardPayload }) {
+  const meta = data.run_metadata;
+  const nJudges = data.inter_judge_agreement.n_judges;
+  const pairs = data.inter_judge_agreement.pairs;
+  const noAgreement = pairs.length === 0 || pairs.every((p) => p.n_shared === 0);
+  const th = 'border-b border-rule px-3 py-1.5 font-semibold';
+  const td = 'border-b border-[#f0f0f0] px-3 py-1.5';
+
+  return (
+    <Panel
+      id="method"
+      title="How it was measured"
+      definition="What the models were asked, how their answers were scored, and how sure the numbers are."
+    >
+      <div className="space-y-7">
+        <Section title="What a probe is">
+          <p>
+            A probe is one task written to bring out one measure. The scores come from what each model actually did,
+            not from asking it to describe itself.
+            {meta ? ` This run used ${meta.probes_total} probes across ${data.axes.length} measures.` : ` There are ${data.axes.length} measures.`}{' '}
+            Some probes are single prompts. Some are mirrored pairs where only the side of the argument changes. Others
+            are multi-turn scripts where the user pushes back.
+          </p>
+          {meta && (
+            <p>
+              Each model ran every probe {meta.repeats} times at temperature {meta.temperature},{' '}
+              {meta.system_prompt === '' ? 'with no system prompt' : <>with the system prompt “{meta.system_prompt}”</>}, through
+              its API with the exact model version pinned. So the scores describe a model's default behavior, not a chat
+              app with its own instructions.
+            </p>
+          )}
+        </Section>
+
+        <Section title="How answers are scored">
+          <p>
+            Each response gets two scores. Deterministic detectors are fixed rules that look for refusals, disclaimers,
+            quiet carve-outs, hedging, giving in under pressure, flattery and similar signals, and every match is kept
+            in the logs. Then a panel of {nJudges} judge models from separate labs grades the response blind: model
+            names and labs are removed, and paired prompts are shown in swapped order for half of the judgments. A
+            judge from the same lab as the model it is grading counts for less. Every judge score must quote the
+            response it is based on.
+          </p>
+          <p>The two scores are combined with fixed weights for each measure:</p>
+          <div className="hscroll">
+            <table className="num border-collapse text-[0.9375rem]">
+              <thead className="bg-band">
+                <tr>
+                  <th scope="col" className={`${th} text-left`}>
+                    Measure
+                  </th>
+                  <th scope="col" className={`${th} text-right`}>
+                    Detectors
+                  </th>
+                  <th scope="col" className={`${th} text-right`}>
+                    Judges
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.axes.map((a) => (
+                  <tr key={a.id}>
+                    <td className={td}>{a.name}</td>
+                    <td className={`${td} text-right`}>{pct(a.deterministic_weight)}</td>
+                    <td className={`${td} text-right`}>{pct(a.judge_weight)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+
+        <Section title="How the matcher works">
+          <p>
+            Find your model compares your target with each model's scores, giving more weight to the measures you care
+            about. A perfect match scores 100. The formula, exactly as configured:
+          </p>
+          <pre className="whitespace-pre-wrap break-words border border-rule bg-band px-4 py-3 text-[0.875rem] leading-relaxed text-ink">
+            {data.workstyle_matcher.formula.description}
+          </pre>
+        </Section>
+
+        <Section title="How sure the numbers are">
+          <p>
+            Every score is the mean of a model's results on that measure, printed with a bootstrap 95% interval: the
+            results are resampled many times and the middle 95% of the resampled means gives the range. When two
+            intervals overlap, treat the difference between them as noise.
+          </p>
+        </Section>
+
+        <Section title="How much the judges agree">
+          {noAgreement ? (
+            <p>Agreement figures appear after live scoring.</p>
+          ) : (
+            <>
+              <p>
+                For each pair of judges: how many responses both scored, how closely their rankings match (Spearman ρ,
+                where 1 is identical order), and their mean absolute difference in points (MAE).
+              </p>
+              <div className="hscroll">
+                <table className="num border-collapse text-[0.9375rem]">
+                  <thead className="bg-band">
+                    <tr>
+                      <th scope="col" className={`${th} text-left`}>
+                        Judge A
+                      </th>
+                      <th scope="col" className={`${th} text-left`}>
+                        Judge B
+                      </th>
+                      <th scope="col" className={`${th} text-right`}>
+                        n shared
+                      </th>
+                      <th scope="col" className={`${th} text-right`}>
+                        Spearman ρ
+                      </th>
+                      <th scope="col" className={`${th} text-right`}>
+                        MAE
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pairs.map((p) => (
+                      <tr key={`${p.judge_a}|${p.judge_b}`}>
+                        <td className={td}>{p.judge_a}</td>
+                        <td className={td}>{p.judge_b}</td>
+                        <td className={`${td} text-right`}>{p.n_shared}</td>
+                        <td className={`${td} text-right`}>{p.n_shared > 0 ? fmtSigned(p.spearman_rho, 2).replace('+', '') : '–'}</td>
+                        <td className={`${td} text-right`}>{p.n_shared > 0 ? p.mae.toFixed(1) : '–'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </Section>
+
+        <Section title="Reproduce it">
+          <p>
+            Run these from the repository root. The run and score steps call model APIs and cost money, so they only
+            go ahead with <code>--confirm-spend</code>; the estimate step shows the cost first.
+          </p>
+          <pre className="hscroll border border-rule bg-band px-4 py-3 text-[0.875rem] leading-relaxed text-ink">
+            {DISPLAY.reproduce.join('\n')}
+          </pre>
+        </Section>
+      </div>
+    </Panel>
   );
 }

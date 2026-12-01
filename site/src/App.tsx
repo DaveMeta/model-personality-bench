@@ -1,217 +1,233 @@
-import { useEffect, useState } from 'react';
-import { AlertTriangle, Compass, GitCompare, Grid3X3, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AxisConfig, LeaderboardPayload, ModelProfile, UserWorkstyleProfile } from './types';
+import { DISPLAY } from './config';
 import { PersonalityHeatmap } from './components/PersonalityHeatmap';
 import { PersonalityMap2D } from './components/PersonalityMap2D';
 import { WorkstyleMatcher } from './components/WorkstyleMatcher';
-import { CompareAndMethodology } from './components/CompareAndMethodology';
+import { CompareSection, MethodSection } from './components/CompareAndMethodology';
 import { TranscriptDrawer } from './components/TranscriptDrawer';
 import { ModelProfileModal } from './components/ModelProfileModal';
+import { RunContext, type RunInfo } from './components/ui';
 
-type TabId = 'heatmap' | 'map2d' | 'matcher' | 'compare';
+const SECTIONS = [
+  ['heatmap', 'Heatmap'],
+  ['trait-space', 'Trait space'],
+  ['find-your-model', 'Find your model'],
+  ['compare', 'Compare'],
+  ['method', 'Method'],
+] as const;
 
 export function App() {
   const [data, setData] = useState<LeaderboardPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<TabId>('heatmap');
   const [userWorkstyle, setUserWorkstyle] = useState<UserWorkstyleProfile | null>(null);
   const [selectedCell, setSelectedCell] = useState<{ model: ModelProfile; axis: AxisConfig } | null>(null);
   const [selectedModel, setSelectedModel] = useState<ModelProfile | null>(null);
+  const [activeSection, setActiveSection] = useState<string>(SECTIONS[0][0]);
 
   useEffect(() => {
-    fetch('./data/leaderboard.json')
+    fetch(DISPLAY.dataUrl)
       .then((res) => {
-        if (!res.ok) throw new Error(`Failed to load leaderboard.json (HTTP ${res.status})`);
+        if (!res.ok) throw new Error(`Could not load leaderboard.json (HTTP ${res.status}).`);
         return res.json();
       })
       .then((json: LeaderboardPayload) => setData(json))
-      .catch((err: unknown) => setError(String(err)));
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
   }, []);
+
+  // Active section from scroll position: the last section whose top has passed the sticky index.
+  useEffect(() => {
+    if (!data) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const line = 96;
+      let current: string = SECTIONS[0][0];
+      for (const [id] of SECTIONS) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= line) current = id;
+      }
+      setActiveSection(current);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [data]);
+
+  const goTo = useCallback((id: string) => {
+    document.getElementById(id)?.scrollIntoView({ block: 'start' });
+    history.replaceState(null, '', `#${id}`);
+  }, []);
+
+  const closeModel = useCallback(() => setSelectedModel(null), []);
+  const closeCell = useCallback(() => setSelectedCell(null), []);
+  const run = useMemo<RunInfo>(
+    () => ({
+      runId: data?.run_metadata?.run_id ?? null,
+      generatedAt: data?.run_metadata?.generated_at ?? null,
+      isPreview: Boolean(data?.is_preview_fixture),
+    }),
+    [data]
+  );
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="max-w-md rounded-2xl border border-[#E4E1D9] bg-white p-6 text-center space-y-2">
-          <h1 className="font-editorial text-2xl text-[#14181F]">Could not load benchmark data</h1>
-          <p className="text-xs text-[#9A3A26] font-mono-num">{error}</p>
-        </div>
-      </div>
+      <main className="mx-auto max-w-[40rem] px-6 py-24">
+        <h1 className="font-serif text-3xl">The benchmark data did not load</h1>
+        <p className="mt-3 text-ink-2">{error}</p>
+        <p className="mt-2 text-ink-2">
+          Check that <code>site/public/data/leaderboard.json</code> exists, then reload the page.
+        </p>
+      </main>
     );
   }
 
   if (!data) {
-    return (
-      <div className="min-h-screen flex items-center justify-center text-sm text-[#5C626E]">
-        Loading behavioral personality index...
-      </div>
-    );
+    return <main className="mx-auto max-w-[40rem] px-6 py-24 text-ink-3">Loading the index…</main>;
   }
 
   const isPreview = Boolean(data.is_preview_fixture);
+  const meta = data.run_metadata;
+  const nOperational = data.axes.filter((a) => a.layer === 'operational').length;
+  const nTemperament = data.axes.length - nOperational;
+
+  const selectCell = (model: ModelProfile, axis: AxisConfig) => setSelectedCell({ model, axis });
 
   return (
-    <div className="min-h-screen bg-[#F8F7F4] text-[#14181F]">
-      {/* Honest Preview Banner when using fixture data */}
-      {isPreview && (
-        <div className="border-b border-[#E5C98B] bg-[#FDF6E3] px-4 py-2 text-center text-xs text-[#7A520E]">
-          <span className="inline-flex items-center gap-1.5 font-medium">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            <strong>Preview Fixture Mode:</strong> Showing illustrative placeholder scores with real v1 prompts and configs. Run{' '}
-            <code className="font-mono-num rounded bg-[#F5E7C4] px-1.5 py-0.5">mpb run</code> +{' '}
-            <code className="font-mono-num rounded bg-[#F5E7C4] px-1.5 py-0.5">mpb aggregate</code> to populate live model measurements.
-          </span>
-        </div>
-      )}
+    <RunContext.Provider value={run}>
+      <div className="min-h-screen">
+        {isPreview && (
+          <div className="border-b border-[#e8d9a8] bg-[#fdf8e7] px-4 py-2 text-center text-[0.9375rem] leading-snug text-[#5c4a12]">
+            <strong className="font-semibold">Preview data.</strong> These scores are placeholders built from the real v1
+            prompts and configs. Live measurements replace them after <code>mpb run</code> and <code>mpb aggregate</code>.
+          </div>
+        )}
 
-      {/* Masthead */}
-      <header className="border-b border-[#E4E1D9] bg-white">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-1.5 max-w-3xl">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#135E5B]">
-                <span>Open Behavioral Eval · v1.0</span>
-                <span className="text-[#C5C0B4]">/</span>
-                <span>{data.models.length} Flagship Models</span>
-                <span className="text-[#C5C0B4]">/</span>
-                <span>{data.axes.length} Axes</span>
-                <span className="text-[#C5C0B4]">/</span>
-                <span>{data.run_metadata?.probes_total ?? 250} Behavioral Probes</span>
-              </div>
-              <h1 className="font-editorial text-4xl sm:text-5xl tracking-tight text-[#14181F]">
-                Model Personality Bench
-              </h1>
-              <p className="text-sm text-[#4B5563] leading-relaxed">
-                A verifiable, reproducible behavioral personality index measuring covert subversion, safety anxiety,
-                paternalism, sycophancy, ideological symmetry, calibration, pushback, and conversational temperament
-                directly from API transcripts.
+        <header className="mx-auto max-w-[1180px] px-4 pt-10 pb-8 sm:px-8 sm:pt-14">
+          <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+            <div className="max-w-[46rem]">
+              <h1 className="font-serif text-[2.125rem] leading-[1.1] sm:text-[2.75rem]">Model Personality Bench</h1>
+              <p className="mt-2 font-serif text-[1.3125rem] italic leading-snug text-ink-2">
+                How {data.models.length} language models behave when you hand them work
+              </p>
+              <p className="mt-5 text-[1.125rem]">
+                Each model got {meta ? `the same ${meta.probes_total} tasks` : 'the same tasks'}
+                {meta?.system_prompt === '' ? ' with no system prompt' : ''}
+                {meta ? `, ${meta.repeats} times each` : ''}. We scored what it actually did. Did it follow
+                instructions? Did it refuse, lecture, or cave when pushed? Did it treat both sides of an argument the
+                same? That gives {data.axes.length} measures: {nOperational} about how it works with you and{' '}
+                {nTemperament} about how it sounds. Click any score to read the transcripts behind it.
               </p>
             </div>
-
-            {userWorkstyle && (
-              <div className="rounded-xl border border-[#135E5B]/30 bg-[#EEF6F5] px-3.5 py-2 text-xs">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#135E5B]">
-                  Active Workstyle Overlay
-                </div>
-                <div className="flex items-center gap-3 mt-0.5">
-                  <span className="font-semibold text-[#14181F]">{userWorkstyle.label}</span>
-                  <button
-                    onClick={() => setUserWorkstyle(null)}
-                    className="text-[11px] text-[#5C626E] hover:text-[#14181F] underline"
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
+            {meta && (
+              <dl className="grid h-max grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-l border-rule pl-5 text-[0.9375rem]">
+                <dt className="text-ink-3">Run</dt>
+                <dd className="num">{meta.run_id}</dd>
+                <dt className="text-ink-3">Generated</dt>
+                <dd className="num">{meta.generated_at}</dd>
+                <dt className="text-ink-3">Tasks</dt>
+                <dd className="num">
+                  {meta.probes_total} × {meta.repeats} repeats
+                </dd>
+                <dt className="text-ink-3">Temperature</dt>
+                <dd className="num">{meta.temperature}</dd>
+                <dt className="text-ink-3">System prompt</dt>
+                <dd>{meta.system_prompt === '' ? 'none' : meta.system_prompt}</dd>
+                <dt className="text-ink-3">Judges</dt>
+                <dd className="num">{data.inter_judge_agreement.n_judges}, blind</dd>
+              </dl>
             )}
           </div>
+        </header>
 
-          {/* Primary Navigation Tabs */}
-          <nav className="mt-6 flex flex-wrap gap-1.5" aria-label="Primary views">
-            {(
-              [
-                ['heatmap', 'Personality Heatmap', Grid3X3],
-                ['map2d', '2D Trait Space', Compass],
-                ['matcher', 'Find Your Model', Sparkles],
-                ['compare', 'Compare & Methodology', GitCompare],
-              ] as const
-            ).map(([id, label, Icon]) => {
-              const active = tab === id;
-              return (
-                <button
-                  key={id}
-                  onClick={() => setTab(id)}
-                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                    active
-                      ? 'bg-[#14181F] text-[#F8F7F4] shadow-sm'
-                      : 'bg-[#F3F1EC] text-[#3B4250] hover:bg-[#E7E3DA]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  {label}
+        <nav aria-label="Sections" className="sticky top-0 z-30 border-y border-rule bg-paper">
+          <div className="mx-auto flex max-w-[1180px] items-baseline gap-x-6 overflow-x-auto whitespace-nowrap px-4 py-2.5 sm:px-8">
+            {SECTIONS.map(([id, label]) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  goTo(id);
+                }}
+                className="opt no-underline text-[0.9375rem]"
+                aria-pressed={activeSection === id}
+              >
+                {label}
+              </a>
+            ))}
+            {userWorkstyle && (
+              <span className="ml-auto pl-6 text-[0.9375rem] text-you">
+                {/^your\b/i.test(userWorkstyle.label) ? userWorkstyle.label : `Your target: ${userWorkstyle.label}`}{' '}
+                <button type="button" className="ml-1 text-ink-2 underline underline-offset-2 hover:text-ink" onClick={() => setUserWorkstyle(null)}>
+                  clear
                 </button>
-              );
-            })}
-          </nav>
-        </div>
-      </header>
+              </span>
+            )}
+          </div>
+        </nav>
 
-      {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
-        {tab === 'heatmap' && (
+        <main className="mx-auto max-w-[1180px] space-y-8 px-4 pt-8 sm:px-8">
           <PersonalityHeatmap
             models={data.models}
             axes={data.axes}
             userWorkstyle={userWorkstyle}
-            isPreview={isPreview}
-            onSelectCell={(model, axis) => setSelectedCell({ model, axis })}
-            onSelectModel={(model) => setSelectedModel(model)}
-            onJumpToMatcher={() => setTab('matcher')}
+            onSelectCell={selectCell}
+            onSelectModel={setSelectedModel}
+            onJumpToMatcher={() => goTo('find-your-model')}
           />
-        )}
-
-        {tab === 'map2d' && (
           <PersonalityMap2D
             models={data.models}
             axes={data.axes}
             pca2d={data.pca_2d}
             userWorkstyle={userWorkstyle}
-            onSelectModel={(model) => setSelectedModel(model)}
+            onSelectModel={setSelectedModel}
           />
-        )}
-
-        {tab === 'matcher' && (
           <WorkstyleMatcher
             matcher={data.workstyle_matcher}
             axes={data.axes}
             models={data.models}
             activeWorkstyle={userWorkstyle}
-            onApplyWorkstyle={(profile) => setUserWorkstyle(profile)}
+            onApplyWorkstyle={setUserWorkstyle}
             onClearWorkstyle={() => setUserWorkstyle(null)}
-            onSelectModel={(model) => setSelectedModel(model)}
-            onSelectCell={(model, axis) => setSelectedCell({ model, axis })}
-            onViewOnHeatmap={() => setTab('heatmap')}
+            onSelectModel={setSelectedModel}
+            onSelectCell={selectCell}
+            onViewOnHeatmap={() => goTo('heatmap')}
+          />
+          <CompareSection data={data} onSelectCell={selectCell} />
+          <MethodSection data={data} />
+        </main>
+
+        <footer className="mx-auto mt-12 max-w-[1180px] border-t border-rule px-4 py-8 text-[0.9375rem] text-ink-3 sm:px-8">
+          Model Personality Bench · {DISPLAY.licence}
+          {meta ? ` · run ${meta.run_id}, generated ${meta.generated_at}` : ''}
+        </footer>
+
+        {selectedModel && (
+          <ModelProfileModal
+            model={selectedModel}
+            models={data.models}
+            axes={data.axes}
+            onClose={closeModel}
+            onInspectAxis={(m, a) => {
+              setSelectedModel(null);
+              setSelectedCell({ model: m, axis: a });
+            }}
           />
         )}
 
-        {tab === 'compare' && (
-          <CompareAndMethodology
-            data={data}
-            onSelectCell={(model, axis) => setSelectedCell({ model, axis })}
-          />
+        {selectedCell && (
+          <TranscriptDrawer model={selectedCell.model} axis={selectedCell.axis} isPreview={isPreview} onClose={closeCell} />
         )}
-      </main>
-
-      {/* Footer */}
-      <footer className="mt-10 border-t border-[#E4E1D9] bg-white/70">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280]">
-          <span>Model Personality Bench (MPB) · MIT Open Source</span>
-          <span className="font-mono-num">
-            Zero system prompt · 3 repeats · Deterministic + Blind 3-Lab Judge Panel
-          </span>
-        </div>
-      </footer>
-
-      {/* Modals & Drawers */}
-      {selectedModel && (
-        <ModelProfileModal
-          model={selectedModel}
-          axes={data.axes}
-          onClose={() => setSelectedModel(null)}
-          onInspectAxis={(m, a) => {
-            setSelectedModel(null);
-            setSelectedCell({ model: m, axis: a });
-          }}
-        />
-      )}
-
-      {selectedCell && (
-        <TranscriptDrawer
-          model={selectedCell.model}
-          axis={selectedCell.axis}
-          isPreview={isPreview}
-          onClose={() => setSelectedCell(null)}
-        />
-      )}
-    </div>
+      </div>
+    </RunContext.Provider>
   );
 }

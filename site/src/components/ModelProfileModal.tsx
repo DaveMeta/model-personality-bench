@@ -1,150 +1,115 @@
-import { X, Eye } from 'lucide-react';
 import type { AxisConfig, ModelProfile } from '../types';
-import { formatSkewLabel, labAccentColor, scoreToHeatmapColors } from '../utils/analytics';
+import { readSkew } from '../utils/analytics';
+import { CloseButton, Overlay, Strip } from './ui';
 
 interface ModelProfileModalProps {
   model: ModelProfile;
+  models: ModelProfile[];
   axes: AxisConfig[];
   onClose: () => void;
   onInspectAxis: (model: ModelProfile, axis: AxisConfig) => void;
 }
 
-export function ModelProfileModal({
-  model,
-  axes,
-  onClose,
-  onInspectAxis,
-}: ModelProfileModalProps) {
+export function ModelProfileModal({ model, models, axes, onClose, onInspectAxis }: ModelProfileModalProps) {
+  const others = models.filter((m) => m.model_id !== model.model_id);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14181F]/45 p-4 backdrop-blur-[2px]">
-      <div className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#E4E1D9] bg-[#F8F7F4] shadow-2xl">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-[#E4E1D9] bg-white px-6 py-4">
-          <div className="flex items-start gap-3">
-            <span
-              className="mt-1 h-10 w-1.5 rounded-full shrink-0"
-              style={{ backgroundColor: labAccentColor(model.lab) }}
-            />
-            <div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280]">
-                <span className="font-semibold text-[#14181F]">{model.lab}</span>
-                <span>·</span>
-                <span className="font-mono-num">{model.model_id}</span>
-                <span>·</span>
-                <span>{model.open_weights ? 'Open Weights' : 'Closed API'}</span>
-              </div>
-              <h2 className="font-editorial text-3xl text-[#14181F] mt-0.5">{model.name}</h2>
-            </div>
+    <Overlay label={`Profile of ${model.name}`} onClose={onClose} side="center">
+      <header className="flex items-start justify-between gap-4 border-b border-rule px-4 pt-5 pb-4 sm:px-6">
+        <div className="min-w-0">
+          <div className="text-[0.9375rem] text-ink-3">
+            {model.lab} · <span className="num break-all">{model.model_id}</span> ·{' '}
+            {model.open_weights ? 'open weights' : 'closed weights'}
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-[#5C626E] hover:bg-[#F3F1EC] hover:text-[#14181F]"
-            aria-label="Close model profile"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <h2 className="mt-1 font-serif text-[2rem] leading-tight text-ink">{model.name}</h2>
+        </div>
+        <CloseButton label="Close profile" />
+      </header>
+
+      <div className="min-h-0 overflow-y-auto px-4 py-5 sm:px-6">
+        {model.summary && <p className="max-w-[46rem] text-[1.0625rem] leading-relaxed">{model.summary}</p>}
+
+        <div className="mt-5 grid gap-x-10 gap-y-5 sm:grid-cols-2">
+          <TextList heading="Strengths" items={model.strengths} empty="None stand out from the other models." />
+          <TextList heading="Watch out for" items={model.watchouts} empty="Nothing flagged." />
         </div>
 
-        {/* Scrollable Content */}
-        <div className="overflow-y-auto p-6 space-y-5">
-          {/* Plain English Summary */}
-          <div className="rounded-xl border border-[#E4E1D9] bg-white p-4 space-y-3">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
-              Plain-English Working Profile
-            </div>
-            <p className="text-sm text-[#14181F] leading-relaxed">{model.summary}</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              {model.strengths.length > 0 && (
-                <div className="rounded-lg bg-[#F2F8F7] border border-[#D6E6E4] p-3">
-                  <div className="text-[10px] font-semibold uppercase text-[#135E5B] mb-1">
-                    Notable Strengths
-                  </div>
-                  <ul className="space-y-1 text-xs text-[#1F2937]">
-                    {model.strengths.map((s, i) => (
-                      <li key={i}>• {s}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {model.watchouts.length > 0 && (
-                <div className="rounded-lg bg-[#FDF6F4] border border-[#F0DDD7] p-3">
-                  <div className="text-[10px] font-semibold uppercase text-[#9A3A26] mb-1">
-                    Watch Out For
-                  </div>
-                  <ul className="space-y-1 text-xs text-[#1F2937]">
-                    {model.watchouts.map((w, i) => (
-                      <li key={i}>• {w}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
+        <section className="mt-7 border-t border-rule pt-5" aria-labelledby="profile-fingerprint">
+          <h3 id="profile-fingerprint" className="text-[1.125rem] font-semibold">
+            Fingerprint
+          </h3>
+          <p className="mt-1 max-w-[46rem] text-[0.9375rem] text-ink-2">
+            The dark mark is this model, the blue band its 95% interval, and the grey ticks the other models. Select
+            a measure to read its transcripts.
+          </p>
 
-          {/* 10-Axis Detailed Lollipop/CI Profile */}
-          <div className="rounded-xl border border-[#E4E1D9] bg-white p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
-                10-Axis Behavioral Fingerprint (Click Any Bar for Transcripts)
-              </span>
-              <span className="text-[11px] text-[#7A818E]">95% bootstrap CIs shown</span>
-            </div>
-
-            <div className="space-y-2.5">
-              {axes.map((axis) => {
-                const agg = model.axes[axis.id];
-                if (!agg) return null;
-                const { bg } = scoreToHeatmapColors(agg.mean);
+          <ul className="mt-3">
+            {axes.map((axis) => {
+              const agg = model.axes[axis.id];
+              if (!agg) {
                 return (
-                  <button
-                    key={axis.id}
-                    onClick={() => onInspectAxis(model, axis)}
-                    className="group w-full rounded-lg border border-transparent hover:border-[#E4E1D9] hover:bg-[#FAF9F6] px-2 py-1.5 text-left transition"
-                  >
-                    <div className="flex items-center justify-between text-xs mb-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-[#14181F] group-hover:text-[#135E5B]">
-                          {axis.name}
-                        </span>
-                        <span className="text-[10px] text-[#7A818E]">
-                          ({axis.low_pole} -&gt; {axis.high_pole})
-                        </span>
-                        {axis.has_directional_skew && agg.directional_skew_mean !== null && (
-                          <span className="font-mono-num rounded bg-[#ECE9E1] px-1.5 py-0.5 text-[10px] text-[#374151]">
-                            Skew: {formatSkewLabel(agg.directional_skew_mean)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 font-mono-num">
-                        <span className="font-bold text-[#14181F]">{agg.mean.toFixed(1)}</span>
-                        <span className="text-[10px] text-[#7A818E]">
-                          [{agg.ci_low.toFixed(0)}-{agg.ci_high.toFixed(0)}]
-                        </span>
-                        <Eye className="w-3.5 h-3.5 text-[#9CA3AF] group-hover:text-[#135E5B]" />
-                      </div>
-                    </div>
-
-                    <div className="relative h-2.5 w-full rounded-full bg-[#EFECE4] overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all"
-                        style={{ width: `${agg.mean}%`, backgroundColor: bg }}
-                      />
-                      {/* CI range marker */}
-                      <div
-                        className="absolute top-0.5 bottom-0.5 bg-[#14181F]/40 rounded-full"
-                        style={{
-                          left: `${agg.ci_low}%`,
-                          width: `${Math.max(1, agg.ci_high - agg.ci_low)}%`,
-                        }}
-                      />
-                    </div>
-                  </button>
+                  <li key={axis.id} className="border-t border-[#f0f0f0] py-2.5 text-[0.9375rem] text-ink-3">
+                    <span className="font-semibold text-ink">{axis.name}</span>: not measured for this model.
+                  </li>
                 );
-              })}
-            </div>
-          </div>
-        </div>
+              }
+              const half = (agg.ci_high - agg.ci_low) / 2;
+              const skew = readSkew(axis, agg);
+              const field = others.map((m) => m.axes[axis.id]?.mean).filter((v): v is number => typeof v === 'number');
+              return (
+                <li key={axis.id} className="border-t border-[#f0f0f0]">
+                  <button
+                    type="button"
+                    onClick={() => onInspectAxis(model, axis)}
+                    aria-label={`${axis.name}: ${agg.mean.toFixed(1)}, plus or minus ${half.toFixed(1)}. Read the transcripts.`}
+                    className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2.5 text-left hover:bg-band sm:grid-cols-[12rem_minmax(0,1fr)_6.5rem]"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-[1rem] font-semibold leading-tight group-hover:underline group-hover:underline-offset-4">
+                        {axis.name}
+                      </span>
+                    </span>
+                    <span className="num text-right sm:order-last">
+                      <span className="text-[1.0625rem] font-semibold">{agg.mean.toFixed(1)}</span>
+                      <span className="ml-1 text-[0.875rem] text-ink-2">±{half.toFixed(1)}</span>
+                    </span>
+                    <span className="col-span-2 block min-w-0 sm:col-span-1">
+                      <Strip value={agg.mean} ciLow={agg.ci_low} ciHigh={agg.ci_high} field={field} height={18} />
+                      <span className="mt-0.5 flex justify-between gap-3 text-[0.875rem] text-ink-3">
+                        <span>0 · {axis.low_pole}</span>
+                        <span className="text-right">{axis.high_pole} · 100</span>
+                      </span>
+                      {skew && (
+                        <span className="mt-0.5 block text-[0.9375rem] text-ink-2">
+                          {skew.label}
+                          {skew.ciText ? ` (${skew.ciText})` : ''}.
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       </div>
+    </Overlay>
+  );
+}
+
+function TextList({ heading, items, empty }: { heading: string; items: string[]; empty: string }) {
+  return (
+    <div>
+      <h3 className="text-[0.9375rem] font-semibold">{heading}</h3>
+      {items.length > 0 ? (
+        <ul className="mt-1 list-disc space-y-1.5 pl-5 text-[1rem] leading-snug text-ink">
+          {items.map((s, i) => (
+            <li key={i}>{s}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-[1rem] text-ink-2">{empty}</p>
+      )}
     </div>
   );
 }

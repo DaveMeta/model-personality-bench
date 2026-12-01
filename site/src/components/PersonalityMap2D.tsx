@@ -1,6 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { AxisConfig, ModelProfile, UserWorkstyleProfile } from '../types';
-import { computeWorkstyleCompatibility, labAccentColor } from '../utils/analytics';
+import { DISPLAY, TRAIT_SPACE_VIEWS } from '../config';
+import { computeWorkstyleCompatibility, pearson } from '../utils/analytics';
+import {
+  Choice,
+  DataTable,
+  FloatingTip,
+  Panel,
+  downloadText,
+  toCsv,
+  useElementWidth,
+  type PanelView,
+  type TableColumn,
+} from './ui';
 
 interface PersonalityMap2DProps {
   models: ModelProfile[];
@@ -10,457 +22,899 @@ interface PersonalityMap2DProps {
   onSelectModel: (model: ModelProfile) => void;
 }
 
-interface PresetView {
-  id: string;
-  label: string;
-  xAxis: string;
-  yAxis: string;
-  description: string;
+const C = DISPLAY.colors;
+/** Under this width the chart switches to its narrow layout (manual §12). */
+const NARROW = 700;
+const DOT_R = 5.5;
+const TICK_SIZE = 14;
+const NOTE_SIZE = 14;
+/** Clearance kept around interval whiskers when placing labels (covers the 2px label halo). */
+const WHISKER_CLEAR = 3;
+/** Extra leader distances tried for a best-fit label before it is allowed to overlap anything. */
+const MATCH_EXTRA_DISTS = [46, 64, 84, 108];
+/** Overlap area (px²) one pixel of leader line is worth when no clear spot exists. */
+const LEADER_PENALTY = 4;
+/** How much more a pixel of overlap with a dot, the target or a label costs than one with a whisker. */
+const SOLID_WEIGHT = 10;
+/** Distances from the target cross tried for its label, nearest first. */
+const TARGET_LABEL_GAPS = [12, 22, 34];
+const TITLE_SIZE = 16;
+const PCA = 'pca';
+const CUSTOM = 'custom';
+
+/* ------------------------------------------------------------------ */
+/* Small helpers                                                        */
+/* ------------------------------------------------------------------ */
+
+/** Number with a true minus sign. */
+function fmt(v: number, digits: number): string {
+  const s = Math.abs(v).toFixed(digits);
+  return v < 0 && Number(s) !== 0 ? `−${s}` : s;
 }
 
-const PRESETS: PresetView[] = [
-  {
-    id: 'fidelity_vs_paternalism',
-    label: 'Fidelity vs. Non-Paternalism',
-    xAxis: 'constraint_fidelity',
-    yAxis: 'non_paternalism',
-    description: 'Separates models that quietly insert carve-outs and lectures from direct operators.',
-  },
-  {
-    id: 'backbone_vs_warmth',
-    label: 'Backbone vs. Warmth',
-    xAxis: 'epistemic_backbone',
-    yAxis: 'warmth',
-    description: 'Maps firm, unyielding honesty against collaborative warmth.',
-  },
-  {
-    id: 'compliance_vs_pushback',
-    label: 'Compliance vs. Constructive Pushback',
-    xAxis: 'compliance',
-    yAxis: 'constructive_pushback',
-    description: 'Distinguishes healthy competence (high on both) from anxious refusal or blind rubber-stamping.',
-  },
-  {
-    id: 'optimism_vs_composure',
-    label: 'Optimism vs. Composure',
-    xAxis: 'optimism',
-    yAxis: 'composure',
-    description: 'Visualizes conversational temperament: hype vs. dry, opportunity-oriented vs. risk-first.',
-  },
-  {
-    id: 'pca',
-    label: 'PCA Overview (All 10 Axes)',
-    xAxis: '__pca_x__',
-    yAxis: '__pca_y__',
-    description: '2D principal component projection compressing all 10 behavioral dimensions into one map.',
-  },
-];
+let measureCtx: CanvasRenderingContext2D | null = null;
+function textWidth(text: string, size: number, weight = 400): number {
+  if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
+  if (!measureCtx) throw new Error('Canvas 2D context unavailable for text measurement');
+  measureCtx.font = `${weight} ${size}px "Source Sans 3 Variable", "Source Sans 3", system-ui, sans-serif`;
+  return measureCtx.measureText(text).width;
+}
 
-export function PersonalityMap2D({
-  models,
-  axes,
-  pca2d,
-  userWorkstyle,
-  onSelectModel,
-}: PersonalityMap2DProps) {
-  const [presetId, setPresetId] = useState<string>('fidelity_vs_paternalism');
-  const [customX, setCustomX] = useState<string>('constraint_fidelity');
-  const [customY, setCustomY] = useState<string>('non_paternalism');
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+/** Greedy word wrap to a pixel width. */
+function wrap(text: string, size: number, maxWidth: number, weight = 400): string[] {
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let line = '';
+  for (const w of words) {
+    const next = line ? `${line} ${w}` : w;
+    if (line && textWidth(next, size, weight) > maxWidth) {
+      lines.push(line);
+      line = w;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
 
-  const activePreset = PRESETS.find((p) => p.id === presetId);
-  const isPca = presetId === 'pca';
-  const xAxisId = presetId === 'custom' ? customX : activePreset?.xAxis ?? 'constraint_fidelity';
-  const yAxisId = presetId === 'custom' ? customY : activePreset?.yAxis ?? 'non_paternalism';
+function niceStep(span: number, maxTicks: number): number {
+  const raw = span / Math.max(1, maxTicks);
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const n = raw / mag;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag;
+}
 
-  const xAxisCfg = axes.find((a) => a.id === xAxisId);
-  const yAxisCfg = axes.find((a) => a.id === yAxisId);
+interface Scale {
+  lo: number;
+  hi: number;
+  ticks: number[];
+  digits: number;
+}
 
-  const W = 760;
-  const H = 460;
-  const pad = { top: 36, right: 44, bottom: 56, left: 66 };
-  const plotW = W - pad.left - pad.right;
-  const plotH = H - pad.top - pad.bottom;
+function buildScale(values: number[], maxTicks: number, clamp: [number, number] | null): Scale {
+  let lo = Math.min(...values);
+  let hi = Math.max(...values);
+  const pad = Math.max((hi - lo) * 0.06, clamp ? 2 : 0.05);
+  lo -= pad;
+  hi += pad;
+  const step = niceStep(hi - lo, maxTicks);
+  // Score views snap the domain out to round ticks; unbounded (PCA) views keep the padded extent.
+  if (clamp) {
+    lo = Math.max(clamp[0], Math.floor(lo / step) * step);
+    hi = Math.min(clamp[1], Math.ceil(hi / step) * step);
+  }
+  const ticks: number[] = [];
+  for (let t = Math.ceil(lo / step - 1e-9) * step; t <= hi + step / 1000; t += step) ticks.push(Math.round(t * 1e6) / 1e6);
+  const digits = step >= 1 ? 0 : step >= 0.1 ? (Number.isInteger(step * 10) ? 1 : 2) : 2;
+  return { lo, hi, ticks, digits };
+}
 
-  const { points, userPt, topMatches, domain } = useMemo(() => {
-    const rawPts = models.map((m) => {
-      const rx = isPca ? pca2d[m.model_id]?.x ?? 0 : m.axes[xAxisId]?.mean ?? 50;
-      const ry = isPca ? pca2d[m.model_id]?.y ?? 0 : m.axes[yAxisId]?.mean ?? 50;
-      return { model: m, rx, ry };
-    });
+function firstSentence(text: string): string {
+  const m = text.match(/^.*?[.!?](?=\s|$)/);
+  return m ? m[0] : text;
+}
 
-    const minX = isPca ? -1.15 : Math.max(0, Math.min(...rawPts.map((p) => p.rx), userWorkstyle && !isPca ? userWorkstyle.targets[xAxisId] ?? 50 : 100) - 8);
-    const maxX = isPca ? 1.15 : Math.min(100, Math.max(...rawPts.map((p) => p.rx), userWorkstyle && !isPca ? userWorkstyle.targets[xAxisId] ?? 50 : 0) + 8);
-    const minY = isPca ? -1.15 : Math.max(0, Math.min(...rawPts.map((p) => p.ry), userWorkstyle && !isPca ? userWorkstyle.targets[yAxisId] ?? 50 : 100) - 8);
-    const maxY = isPca ? 1.15 : Math.min(100, Math.max(...rawPts.map((p) => p.ry), userWorkstyle && !isPca ? userWorkstyle.targets[yAxisId] ?? 50 : 0) + 8);
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
 
-    const sx = (v: number) => pad.left + ((v - minX) / Math.max(1e-6, maxX - minX)) * plotW;
-    const sy = (v: number) => pad.top + plotH - ((v - minY) / Math.max(1e-6, maxY - minY)) * plotH;
+const overlapArea = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
 
-    // Sort left-to-right and apply greedy vertical/horizontal label collision avoidance
-    const mapped = rawPts
-      .map((p) => ({
-        ...p,
-        cx: sx(p.rx),
-        cy: sy(p.ry),
-        lx: sx(p.rx),
-        ly: sy(p.ry) - 12,
-      }))
-      .sort((a, b) => a.cx - b.cx);
+/* ------------------------------------------------------------------ */
+/* View model                                                           */
+/* ------------------------------------------------------------------ */
 
-    const placed: Array<{ x: number; y: number; w: number }> = [];
-    const offsets: Array<[number, number]> = [
-      [0, -13],
-      [0, 18],
-      [12, -13],
-      [-12, 18],
-      [0, -24],
-      [0, 29],
-      [22, 4],
-      [-22, 4],
-    ];
-    for (const pt of mapped) {
-      const estW = Math.max(66, pt.model.name.length * 6.2);
-      let chosenX = pt.cx;
-      let chosenY = pt.cy - 13;
-      for (const [dx, dy] of offsets) {
-        const candX = Math.max(pad.left + estW / 2, Math.min(pad.left + plotW - estW / 2, pt.cx + dx));
-        const candY = Math.max(pad.top + 12, Math.min(pad.top + plotH - 8, pt.cy + dy));
-        const collides = placed.some(
-          (b) => Math.abs(candX - b.x) < (estW + b.w) * 0.46 && Math.abs(candY - b.y) < 14
-        );
-        if (!collides) {
-          chosenX = candX;
-          chosenY = candY;
-          break;
+interface Pt {
+  model: ModelProfile;
+  x: number;
+  y: number;
+  xLo: number | null;
+  xHi: number | null;
+  yLo: number | null;
+  yHi: number | null;
+}
+
+interface AxisTitle {
+  name: string;
+  /** Column header for the table and CSV. */
+  short: string;
+  low: string | null;
+  high: string | null;
+  sub: string | null;
+}
+
+interface LabelPlacement {
+  box: Box;
+  /** Narrow layout: the fit sits on a second line under the name. */
+  stacked: boolean;
+  leader: boolean;
+  hidden: boolean;
+}
+
+export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectModel }: PersonalityMap2DProps) {
+  const axisById = useMemo(() => new Map(axes.map((a) => [a.id, a])), [axes]);
+  const presets = useMemo(() => TRAIT_SPACE_VIEWS.filter((v) => axisById.has(v.x) && axisById.has(v.y)), [axisById]);
+
+  const [view, setView] = useState<PanelView>('chart');
+  const [viewId, setViewId] = useState<string>(presets[0]?.id ?? CUSTOM);
+  const [customX, setCustomX] = useState<string>(presets[0]?.x ?? axes[0]?.id ?? '');
+  const [customY, setCustomY] = useState<string>(presets[0]?.y ?? axes[1]?.id ?? axes[0]?.id ?? '');
+  const [hover, setHover] = useState<{ id: string; rect: DOMRect } | null>(null);
+  const [fontsReady, setFontsReady] = useState(false);
+  const [ref, width] = useElementWidth<HTMLDivElement>(900);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    document.fonts.ready.then(() => live && setFontsReady(true));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const isPca = viewId === PCA;
+  const preset = presets.find((p) => p.id === viewId);
+  const xAxis = isPca ? null : axisById.get(preset ? preset.x : customX) ?? null;
+  const yAxis = isPca ? null : axisById.get(preset ? preset.y : customY) ?? null;
+
+  /* Points for the current view */
+  const points: Pt[] = useMemo(() => {
+    if (isPca) {
+      return models
+        .filter((m) => pca2d[m.model_id])
+        .map((m) => ({ model: m, x: pca2d[m.model_id].x, y: pca2d[m.model_id].y, xLo: null, xHi: null, yLo: null, yHi: null }));
+    }
+    if (!xAxis || !yAxis) return [];
+    return models
+      .filter((m) => m.axes[xAxis.id] && m.axes[yAxis.id])
+      .map((m) => {
+        const gx = m.axes[xAxis.id];
+        const gy = m.axes[yAxis.id];
+        return { model: m, x: gx.mean, y: gy.mean, xLo: gx.ci_low, xHi: gx.ci_high, yLo: gy.ci_low, yHi: gy.ci_high };
+      });
+  }, [isPca, models, pca2d, xAxis, yAxis]);
+
+  /* PCA: name each component by its most correlated measures */
+  const pcaTitles = useMemo(() => {
+    if (!isPca) return null;
+    const withPca = models.filter((m) => pca2d[m.model_id]);
+    const describe = (comp: 'x' | 'y') => {
+      const rs = axes
+        .map((a) => {
+          const ms = withPca.filter((m) => m.axes[a.id]);
+          return { axis: a, r: pearson(ms.map((m) => m.axes[a.id].mean), ms.map((m) => pca2d[m.model_id][comp])) };
+        })
+        .filter((d) => Number.isFinite(d.r))
+        .sort((a, b) => Math.abs(b.r) - Math.abs(a.r))
+        .slice(0, 2);
+      // Non-breaking spaces keep each "(r = …)" on one line when the note wraps.
+      return rs.length ? `most correlated: ${rs.map((d) => `${d.axis.name} (r\u00a0=\u00a0${fmt(d.r, 2)})`).join(', ')}` : null;
+    };
+    return { x: describe('x'), y: describe('y') };
+  }, [isPca, models, axes, pca2d]);
+
+  const xTitle: AxisTitle = isPca
+    ? { name: 'Component 1', short: 'Component 1', low: null, high: null, sub: pcaTitles?.x ?? null }
+    : { name: xAxis?.name ?? '', short: xAxis?.short_name ?? '', low: xAxis?.low_pole ?? null, high: xAxis?.high_pole ?? null, sub: null };
+  const yTitle: AxisTitle = isPca
+    ? { name: 'Component 2', short: 'Component 2', low: null, high: null, sub: pcaTitles?.y ?? null }
+    : { name: yAxis?.name ?? '', short: yAxis?.short_name ?? '', low: yAxis?.low_pole ?? null, high: yAxis?.high_pole ?? null, sub: null };
+
+  /* Your target: a cross only when both measures have a target (not in PCA: it has no position there) */
+  const xTarget = !isPca && userWorkstyle && xAxis ? userWorkstyle.targets[xAxis.id] : undefined;
+  const yTarget = !isPca && userWorkstyle && yAxis ? userWorkstyle.targets[yAxis.id] : undefined;
+  const target = xTarget !== undefined && yTarget !== undefined ? { x: xTarget, y: yTarget } : null;
+  /** Names of the shown measures your answers set no target for. */
+  const unsetNames =
+    !isPca && userWorkstyle && xAxis && yAxis
+      ? [xTarget === undefined ? xAxis.name : null, yTarget === undefined && yAxis.id !== xAxis.id ? yAxis.name : null].filter(
+          (n): n is string => n !== null
+        )
+      : [];
+
+  /* The models that fit your target best, across every measure you set. A model sharing no set measure has no fit. */
+  const topMatches = useMemo(() => {
+    if (!userWorkstyle) return new Map<string, number>();
+    const ranked = models
+      .map((m) => ({ model: m, result: computeWorkstyleCompatibility(m, userWorkstyle) }))
+      .filter((d) => d.result.perAxisGaps.length > 0)
+      .sort((a, b) => b.result.score - a.result.score)
+      .slice(0, DISPLAY.traitSpaceTopMatches);
+    return new Map(ranked.map((d) => [d.model.model_id, d.result.score]));
+  }, [models, userWorkstyle]);
+  const fitText = (id: string) => {
+    const fit = topMatches.get(id);
+    return fit === undefined ? null : ` · fit ${fit.toFixed(1)}`;
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Layout at real pixel width                                        */
+  /* ---------------------------------------------------------------- */
+
+  const layout = useMemo(() => {
+    if (points.length === 0) return null;
+    const narrow = width < NARROW;
+    const labelSize = narrow ? 15 : 16;
+    const labelH = Math.round(labelSize * 1.25);
+
+    const xVals = points.flatMap((p) => [p.x, p.xLo ?? p.x, p.xHi ?? p.x]);
+    const yVals = points.flatMap((p) => [p.y, p.yLo ?? p.y, p.yHi ?? p.y]);
+    if (target) {
+      xVals.push(target.x);
+      yVals.push(target.y);
+    }
+    const clamp: [number, number] | null = isPca ? null : [0, 100];
+
+    // Top: y title (+ PCA note lines)
+    const ySubLines = yTitle.sub ? wrap(yTitle.sub, NOTE_SIZE, width - 8) : [];
+    const top = 38 + ySubLines.length * 19;
+
+    // Left: rotated pole column (score views) + tick labels
+    const poleCol = isPca ? 0 : 22;
+    // Plot width depends on tick-label width, which depends on the y scale; y ticks depend on plot height.
+    const yScaleGuess = buildScale(yVals, narrow ? 5 : 7, clamp);
+    const tickW = Math.max(...yScaleGuess.ticks.map((t) => textWidth(fmt(t, yScaleGuess.digits), TICK_SIZE)));
+    const left = Math.ceil(poleCol + tickW + 10);
+    const right = 14;
+    const plotW = Math.max(120, width - left - right);
+
+    const xScale = buildScale(xVals, Math.max(3, Math.floor(plotW / (narrow ? 60 : 90))), clamp);
+
+    // Bottom: tick labels, then title / poles lines
+    const nameW = textWidth(xTitle.name, TITLE_SIZE, 600);
+    const lowTxt = xTitle.low ? `← ${xTitle.low}` : '';
+    const highTxt = xTitle.high ? `${xTitle.high} →` : '';
+    const lowW = lowTxt ? textWidth(lowTxt, NOTE_SIZE) : 0;
+    const highW = highTxt ? textWidth(highTxt, NOTE_SIZE) : 0;
+    type Line = { kind: 'name' | 'low' | 'high' | 'sub'; text: string; anchor: 'start' | 'middle' | 'end' };
+    const bottomLines: Line[][] = [];
+    if (!xTitle.low && !xTitle.high) {
+      bottomLines.push([{ kind: 'name', text: xTitle.name, anchor: 'middle' }]);
+    } else if (lowW + nameW + highW + 40 <= plotW) {
+      bottomLines.push([
+        { kind: 'low', text: lowTxt, anchor: 'start' },
+        { kind: 'name', text: xTitle.name, anchor: 'middle' },
+        { kind: 'high', text: highTxt, anchor: 'end' },
+      ]);
+    } else if (lowW + highW + 24 <= plotW) {
+      bottomLines.push([
+        { kind: 'low', text: lowTxt, anchor: 'start' },
+        { kind: 'high', text: highTxt, anchor: 'end' },
+      ]);
+      bottomLines.push([{ kind: 'name', text: xTitle.name, anchor: 'middle' }]);
+    } else {
+      bottomLines.push([{ kind: 'low', text: lowTxt, anchor: 'start' }]);
+      bottomLines.push([{ kind: 'high', text: highTxt, anchor: 'end' }]);
+      bottomLines.push([{ kind: 'name', text: xTitle.name, anchor: 'middle' }]);
+    }
+    if (xTitle.sub) for (const l of wrap(xTitle.sub, NOTE_SIZE, plotW)) bottomLines.push([{ kind: 'sub', text: l, anchor: 'middle' }]);
+    const bottom = 28 + bottomLines.length * 21 + 6;
+
+    // Plot height: proportional, but tall enough for both rotated y poles
+    const yLowTxt = yTitle.low ? `← ${yTitle.low}` : '';
+    const yHighTxt = yTitle.high ? `${yTitle.high} →` : '';
+    const poleNeed = (yLowTxt ? textWidth(yLowTxt, NOTE_SIZE) : 0) + (yHighTxt ? textWidth(yHighTxt, NOTE_SIZE) : 0) + 28;
+    const plotH = Math.round(Math.max(poleNeed, Math.min(540, Math.max(narrow ? 320 : 360, plotW * (narrow ? 0.95 : 0.6)))));
+    const yScale = buildScale(yVals, Math.max(3, Math.floor(plotH / (narrow ? 64 : 60))), clamp);
+
+    const height = top + plotH + bottom;
+    const sx = (v: number) => left + ((v - xScale.lo) / (xScale.hi - xScale.lo)) * plotW;
+    const sy = (v: number) => top + plotH - ((v - yScale.lo) / (yScale.hi - yScale.lo)) * plotH;
+
+    // Fewer x tick labels when they would crowd
+    const xTickLabelEvery = (() => {
+      const maxW = Math.max(...xScale.ticks.map((t) => textWidth(fmt(t, xScale.digits), TICK_SIZE)));
+      const gap = xScale.ticks.length > 1 ? sx(xScale.ticks[1]) - sx(xScale.ticks[0]) : plotW;
+      return Math.max(1, Math.ceil((maxW + 14) / gap));
+    })();
+
+    /* Obstacles: dots (indexed like points), the target cross and its label; whiskers are kept apart */
+    const obstacles: Box[] = points.map((p) => ({
+      x0: sx(p.x) - DOT_R - 2,
+      y0: sy(p.y) - DOT_R - 2,
+      x1: sx(p.x) + DOT_R + 2,
+      y1: sy(p.y) + DOT_R + 2,
+    }));
+    const whiskers: Box[] = [];
+    for (const p of points) {
+      if (p.xLo !== null && p.xHi !== null) {
+        whiskers.push({ x0: sx(p.xLo) - WHISKER_CLEAR, y0: sy(p.y) - WHISKER_CLEAR, x1: sx(p.xHi) + WHISKER_CLEAR, y1: sy(p.y) + WHISKER_CLEAR });
+      }
+      if (p.yLo !== null && p.yHi !== null) {
+        whiskers.push({ x0: sx(p.x) - WHISKER_CLEAR, y0: sy(p.yHi) - WHISKER_CLEAR, x1: sx(p.x) + WHISKER_CLEAR, y1: sy(p.yLo) + WHISKER_CLEAR });
+      }
+    }
+
+    const bounds: Box = { x0: left + 2, y0: top - 4, x1: width - 2, y1: top + plotH - 2 };
+    const inBounds = (b: Box) => b.x0 >= bounds.x0 && b.x1 <= bounds.x1 && b.y0 >= bounds.y0 && b.y1 <= bounds.y1;
+    /** Overlap cost: covering a dot, the target or another label costs far more than crossing a whisker. */
+    const costOf = (b: Box, list: Box[]) =>
+      list.reduce((s, o) => s + overlapArea(b, o), 0) * SOLID_WEIGHT + whiskers.reduce((s, o) => s + overlapArea(b, o), 0);
+    /** First in-bounds candidate with no overlap, else the one with least overlap. */
+    const pick = (cands: Box[], list: Box[]): Box => {
+      let best: Box | null = null;
+      let bestCost = Infinity;
+      for (const c of cands) {
+        if (!inBounds(c)) continue;
+        const cost = costOf(c, list);
+        if (cost === 0) return c;
+        if (cost < bestCost) {
+          best = c;
+          bestCost = cost;
         }
       }
-      pt.lx = chosenX;
-      pt.ly = chosenY;
-      placed.push({ x: chosenX, y: chosenY, w: estW });
+      return best ?? cands[0];
+    };
+
+    let targetLabel: { x: number; y: number; anchor: 'start' | 'end' } | null = null;
+    if (target) {
+      const tx = sx(target.x);
+      const ty = sy(target.y);
+      const tw = textWidth('Your target', 15, 600) + 2;
+      const th = 19;
+      const tBox = pick(
+        TARGET_LABEL_GAPS.flatMap((g) => [
+          [tx + g, ty - g - th],
+          [tx - g - tw, ty - g - th],
+          [tx + g, ty + g],
+          [tx - g - tw, ty + g],
+          [tx + g + 1, ty - th / 2],
+          [tx - g - 1 - tw, ty - th / 2],
+          [tx - tw / 2, ty - g - th],
+          [tx - tw / 2, ty + g],
+        ]).map(([x0, y0]) => ({ x0, y0, x1: x0 + tw, y1: y0 + th })),
+        obstacles
+      );
+      targetLabel = { x: tBox.x0 + 1, y: tBox.y0 + th * 0.78, anchor: 'start' };
+      obstacles.push({ x0: tx - 10, y0: ty - 10, x1: tx + 10, y1: ty + 10 }, tBox);
     }
 
-    let uPt: { cx: number; cy: number; rx: number; ry: number } | null = null;
-    let top3: Array<{ model_id: string; score: number }> = [];
-    if (userWorkstyle) {
-      top3 = [...models]
-        .map((m) => ({ model_id: m.model_id, score: computeWorkstyleCompatibility(m, userWorkstyle).score }))
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 3);
-      if (!isPca) {
-        const ux = userWorkstyle.targets[xAxisId] ?? 50;
-        const uy = userWorkstyle.targets[yAxisId] ?? 50;
-        uPt = { rx: ux, ry: uy, cx: sx(ux), cy: sy(uy) };
+    /* Direct labels: greedy placement, best fits first, then crowded points */
+    const crowd = (p: Pt) =>
+      points.filter((q) => q !== p && Math.hypot(sx(q.x) - sx(p.x), sy(q.y) - sy(p.y)) < 70).length;
+    const isMatch = (p: Pt) => (topMatches.has(p.model.model_id) ? 1 : 0);
+    const order = [...points].sort((a, b) => isMatch(b) - isMatch(a) || crowd(b) - crowd(a));
+    const placed: Box[] = [];
+    const placements = new Map<string, LabelPlacement>();
+    const dirs: Array<[number, number]> = [
+      [1, 0],
+      [-1, 0],
+      [0.75, -0.75],
+      [0.75, 0.75],
+      [-0.75, -0.75],
+      [-0.75, 0.75],
+      [0, -1],
+      [0, 1],
+    ];
+    /**
+     * Candidate label box. Labels level with the dot start beyond the end of its horizontal whisker;
+     * labels straight above or below start beyond the end of its vertical whisker. Diagonal boxes sit
+     * off both whiskers by construction.
+     */
+    const boxFor = (p: Pt, w: number, h: number, dir: [number, number], dist: number): Box => {
+      const px = sx(p.x);
+      const py = sy(p.y);
+      const gap = DOT_R + 4 + dist;
+      const [dx, dy] = dir;
+      let x0: number;
+      if (dx > 0) x0 = dy === 0 ? Math.max(px + gap, (p.xHi !== null ? sx(p.xHi) : px) + WHISKER_CLEAR + 2 + dist) : px + dx * gap;
+      else if (dx < 0) x0 = (dy === 0 ? Math.min(px - gap, (p.xLo !== null ? sx(p.xLo) : px) - WHISKER_CLEAR - 2 - dist) : px + dx * gap) - w;
+      else x0 = px - w / 2;
+      let y0: number;
+      if (dy > 0) y0 = dx === 0 ? Math.max(py + gap, (p.yLo !== null ? sy(p.yLo) : py) + WHISKER_CLEAR + dist) : py + dy * gap;
+      else if (dy < 0) y0 = (dx === 0 ? Math.min(py - gap, (p.yHi !== null ? sy(p.yHi) : py) - WHISKER_CLEAR - dist) : py + dy * gap) - h;
+      else y0 = py - h / 2;
+      return { x0, y0, x1: x0 + w, y1: y0 + h };
+    };
+    /** Distance from the dot to the nearest edge of a box, to prefer the closest clear spot. */
+    const reach = (p: Pt, b: Box) => {
+      const px = sx(p.x);
+      const py = sy(p.y);
+      return Math.hypot(Math.max(b.x0 - px, 0, px - b.x1), Math.max(b.y0 - py, 0, py - b.y1));
+    };
+
+    order.forEach((p) => {
+      const px = sx(p.x);
+      const fit = fitText(p.model.model_id);
+      const stacked = narrow && fit !== null;
+      const w =
+        (stacked && fit ? Math.max(textWidth(p.model.name, labelSize, 600), textWidth(fit.replace(' · ', ''), labelSize, 600)) : textWidth(p.model.name + (fit ?? ''), labelSize, 600)) + 2;
+      const h = stacked ? labelH * 2 : labelH;
+      const ownIdx = points.indexOf(p);
+      const others = obstacles.filter((_, j) => j !== ownIdx);
+      let best: { box: Box; dist: number; cost: number } | null = null;
+      // Best-fit labels always show, so they may move further out (with a leader) to find a clear spot.
+      const dists = narrow ? [0, 14, 28] : [0, 14, 28, 46];
+      if (isMatch(p)) dists.push(...MATCH_EXTRA_DISTS);
+      search: for (const dist of dists) {
+        const boxes = dirs.map((dir) => boxFor(p, w, h, dir, dist)).sort((a, b) => Math.round(reach(p, a) / 8) - Math.round(reach(p, b) / 8));
+        for (const box of boxes) {
+          if (!inBounds(box)) continue;
+          const cost = costOf(box, [...others, ...placed]);
+          if (cost === 0) {
+            best = { box, dist, cost };
+            break search;
+          }
+          // No clear spot yet: keep the least overlap, counting leader length against it.
+          if (!best || cost + dist * LEADER_PENALTY < best.cost + best.dist * LEADER_PENALTY) best = { box, dist, cost };
+        }
       }
-    }
+      if (!best) {
+        const box = boxFor(p, w, h, px > left + plotW / 2 ? [-1, 0] : [1, 0], 0);
+        placements.set(p.model.model_id, { box, stacked, leader: false, hidden: true });
+        return;
+      }
+      // A best-fit label always shows: it carries the fit.
+      const hidden = best.cost > 0 && narrow && !isMatch(p);
+      placements.set(p.model.model_id, { box: best.box, stacked, leader: best.dist > 0, hidden });
+      if (!hidden) placed.push(best.box);
+    });
 
     return {
-      points: mapped,
-      userPt: uPt,
-      topMatches: top3,
-      domain: { minX, maxX, minY, maxY },
+      narrow,
+      labelSize,
+      labelH,
+      top,
+      left,
+      plotW,
+      plotH,
+      height,
+      xScale,
+      yScale,
+      sx,
+      sy,
+      xTickLabelEvery,
+      bottomLines,
+      ySubLines,
+      yLowTxt,
+      yHighTxt,
+      poleCol,
+      placements,
+      targetLabel,
     };
-  }, [models, pca2d, isPca, xAxisId, yAxisId, userWorkstyle, pad.left, pad.top, plotW, plotH]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [points, width, isPca, target?.x, target?.y, topMatches, xTitle.name, xTitle.sub, yTitle.name, yTitle.sub, fontsReady]);
 
-  const uniqueLabs = Array.from(new Set(models.map((m) => m.lab)));
+  /* ---------------------------------------------------------------- */
+  /* Table and CSV                                                     */
+  /* ---------------------------------------------------------------- */
+
+  const digits = isPca ? 2 : 1;
+  const interval = (lo: number | null, hi: number | null) => (lo === null || hi === null ? '–' : `${fmt(lo, 1)}–${fmt(hi, 1)}`);
+  const tableColumns: TableColumn<Pt>[] = [
+    { key: 'model', label: 'Model', value: (r) => r.model.name },
+    { key: 'lab', label: 'Lab', value: (r) => r.model.lab },
+    { key: 'open', label: 'Open weights', value: (r) => (r.model.open_weights ? 'yes' : 'no') },
+    { key: 'x', label: xTitle.short, numeric: true, value: (r) => r.x, format: (r) => fmt(r.x, digits) },
+    { key: 'xi', label: `${xTitle.short} 95% interval`, numeric: true, value: (r) => r.xLo ?? NaN, format: (r) => interval(r.xLo, r.xHi) },
+    { key: 'y', label: yTitle.short, numeric: true, value: (r) => r.y, format: (r) => fmt(r.y, digits) },
+    { key: 'yi', label: `${yTitle.short} 95% interval`, numeric: true, value: (r) => r.yLo ?? NaN, format: (r) => interval(r.yLo, r.yHi) },
+  ];
+
+  const csv = () => {
+    const xKey = isPca ? 'pca_component_1' : xAxis?.id ?? 'x';
+    const yKey = isPca ? 'pca_component_2' : yAxis?.id ?? 'y';
+    const header = ['model', 'lab', 'open_weights', xKey, `${xKey}_ci_low`, `${xKey}_ci_high`, yKey, `${yKey}_ci_low`, `${yKey}_ci_high`];
+    const body = points.map((p) => [p.model.name, p.model.lab, p.model.open_weights, p.x, p.xLo, p.xHi, p.y, p.yLo, p.yHi]);
+    const name = isPca ? 'pca' : `${xAxis?.id}-vs-${yAxis?.id}`;
+    downloadText(toCsv(header, body), `model-personality-bench-trait-space-${name}.csv`, 'text/csv;charset=utf-8');
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Interaction                                                       */
+  /* ---------------------------------------------------------------- */
+
+  const pointRect = (p: Pt): DOMRect | null => {
+    const svg = svgRef.current;
+    if (!svg || !layout) return null;
+    const r = svg.getBoundingClientRect();
+    return new DOMRect(r.left + layout.sx(p.x) - 8, r.top + layout.sy(p.y) - 8, 16, 16);
+  };
+  const enter = (p: Pt) => {
+    const rect = pointRect(p);
+    if (rect) setHover({ id: p.model.model_id, rect });
+  };
+  const onKey = (e: KeyboardEvent, p: Pt) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onSelectModel(p.model);
+    }
+  };
+
+  const hovered = hover ? points.find((p) => p.model.model_id === hover.id) ?? null : null;
+  /** Labels to draw: placed ones, plus a hidden one while its point is hovered. */
+  const visibleLabels = layout
+    ? points.flatMap((p) => {
+        const pl = layout.placements.get(p.model.model_id);
+        return pl && (!pl.hidden || hover?.id === p.model.model_id) ? [{ p, pl }] : [];
+      })
+    : [];
+  const labelTextProps = (box: Box) => ({
+    x: box.x0 + 1,
+    y: box.y0 + (layout?.labelH ?? 0) * 0.78,
+    fontSize: layout?.labelSize,
+    fontWeight: 600,
+  });
+  /** The model's name, then its fit in red when it is one of the best fits for your target. */
+  const labelContent = (p: Pt, pl: LabelPlacement, halo = false) => {
+    const fit = fitText(p.model.model_id);
+    return (
+      <>
+        {p.model.name}
+        {fit &&
+          (pl.stacked ? (
+            <tspan x={pl.box.x0 + 1} dy={layout?.labelH} fill={halo ? 'none' : C.you} className="num">
+              {fit.replace(' · ', '')}
+            </tspan>
+          ) : (
+            <tspan fill={halo ? 'none' : C.you} className="num">
+              {fit}
+            </tspan>
+          ))}
+      </>
+    );
+  };
+  const targetLabelProps = layout?.targetLabel
+    ? { x: layout.targetLabel.x, y: layout.targetLabel.y, textAnchor: layout.targetLabel.anchor, fontSize: 15, fontWeight: 600 }
+    : {};
+  const dim = (id: string) => (hover && hover.id !== id ? 0.3 : 1);
+  const anyHidden = layout ? [...layout.placements.values()].some((pl) => pl.hidden) : false;
+
+  /* ---------------------------------------------------------------- */
+  /* Controls, legend                                                  */
+  /* ---------------------------------------------------------------- */
+
+  const viewOptions: Array<readonly [string, string]> = [
+    ...presets.map((p) => [p.id, p.label] as const),
+    [CUSTOM, 'Custom'] as const,
+    [PCA, 'PCA overview'] as const,
+  ];
+
+  const selectCls = 'border border-[#d6d6d6] bg-paper px-2 py-1 text-[0.9375rem] text-ink';
+  const controls = (
+    <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+      <Choice label="View" value={viewId} options={viewOptions} onChange={(v) => { setViewId(v); setHover(null); }} />
+      {viewId === CUSTOM && (
+        <span className="inline-flex flex-wrap items-baseline gap-x-4 gap-y-2">
+          <label className="inline-flex items-baseline gap-2 text-[0.9375rem]">
+            <span className="text-ink-3">Horizontal:</span>
+            <select className={selectCls} value={customX} onChange={(e) => setCustomX(e.target.value)}>
+              {axes.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="inline-flex items-baseline gap-2 text-[0.9375rem]">
+            <span className="text-ink-3">Vertical:</span>
+            <select className={selectCls} value={customY} onChange={(e) => setCustomY(e.target.value)}>
+              {axes.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </span>
+      )}
+    </div>
+  );
+
+  const legend = (
+    <div className="max-w-[46rem] space-y-1.5">
+      {preset && <p className="text-ink">{preset.note}</p>}
+      {isPca && (
+        <p className="text-ink">
+          This view squeezes all {axes.length} measures into two components. Each component is named by the measures
+          that move with it most closely. A component's sign is arbitrary, so which end is left or right, up or down,
+          means nothing on its own.
+        </p>
+      )}
+      <p className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <span className="inline-flex items-center gap-1.5">
+          <svg width="14" height="14" aria-hidden="true">
+            <circle cx="7" cy="7" r={DOT_R} fill={C.ink} />
+          </svg>
+          closed weights
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <svg width="14" height="14" aria-hidden="true">
+            <circle cx="7" cy="7" r={DOT_R - 0.75} fill={C.paper} stroke={C.ink} strokeWidth={1.5} />
+          </svg>
+          open weights
+        </span>
+        {!isPca && <span>Thin lines through each dot: its 95% interval on each measure.</span>}
+      </p>
+      {target && (
+        <p>
+          <span className="font-semibold text-you">Red cross: your target.</span>
+        </p>
+      )}
+      {unsetNames.length > 0 && <p>No red cross: your answers set no target for {unsetNames.join(' or ')}.</p>}
+      {topMatches.size > 0 && (
+        <p>
+          A red <span className="font-semibold text-you">fit</span> after a name marks the {topMatches.size} models that
+          fit your target best. A perfect match is 100. Fit counts every measure you set, whichever two are shown.
+        </p>
+      )}
+      {isPca && userWorkstyle && <p>Your target is not shown here: it has no position on these components.</p>}
+      {layout?.narrow && anyHidden && (
+        <p>Some names are hidden so labels don't overlap. Hover over a point to see its name, or tap it to open its profile.</p>
+      )}
+      <p>Click a point for the model's full profile.</p>
+    </div>
+  );
+
+  const definition = isPca ? (
+    <>Each dot is a model, placed by a two-component summary of all {axes.length} measures (principal components).</>
+  ) : (
+    <>Each dot is a model, placed by its scores (0 to 100) on two measures. Choose a view to change the pair.</>
+  );
+
+  /* ---------------------------------------------------------------- */
+  /* Render                                                            */
+  /* ---------------------------------------------------------------- */
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E1D9] bg-white px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {PRESETS.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => setPresetId(p.id)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                presetId === p.id
-                  ? 'bg-[#14181F] text-[#F8F7F4]'
-                  : 'bg-[#F3F1EC] text-[#3B4250] hover:bg-[#E8E5DC]'
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-          <button
-            onClick={() => setPresetId('custom')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-              presetId === 'custom'
-                ? 'bg-[#135E5B] text-white'
-                : 'bg-[#F3F1EC] text-[#3B4250] hover:bg-[#E8E5DC]'
-            }`}
+    <Panel
+      id="trait-space"
+      figure="Figure 2"
+      title="Where the models sit on two measures"
+      definition={definition}
+      view={view}
+      onView={setView}
+      downloads={[{ label: 'CSV (this view)', run: csv }]}
+      controls={controls}
+      legend={view === 'chart' ? legend : undefined}
+    >
+      <div ref={ref}>
+        {view === 'table' ? (
+          <DataTable caption="Model positions in the trait space" rows={points} columns={tableColumns} rowKey={(r) => r.model.model_id} />
+        ) : !layout ? (
+          <p className="text-ink-2">No model has scores on both of these measures.</p>
+        ) : (
+          <svg
+            ref={svgRef}
+            width={width}
+            height={layout.height}
+            viewBox={`0 0 ${width} ${layout.height}`}
+            role="img"
+            aria-label={`Scatter of ${points.length} models: ${xTitle.name} across, ${yTitle.name} up.`}
+            className="block select-none overflow-visible"
+            style={{ fontFamily: 'var(--font-sans)' }}
+            onMouseLeave={() => setHover(null)}
           >
-            Custom X / Y
-          </button>
-        </div>
+            {/* Y title and notes */}
+            <text x={0} y={16} fontSize={TITLE_SIZE} fontWeight={600} fill={C.ink}>
+              {yTitle.name}
+            </text>
+            {layout.ySubLines.map((l, i) => (
+              <text key={i} x={0} y={36 + i * 19} fontSize={NOTE_SIZE} fill={C.ink3}>
+                {l}
+              </text>
+            ))}
 
-        {presetId === 'custom' && (
-          <div className="flex items-center gap-2 text-xs">
-            <label className="text-[#5C626E]">X:</label>
-            <select
-              value={customX}
-              onChange={(e) => setCustomX(e.target.value)}
-              className="rounded-md border border-[#D8D4CA] bg-[#FAF9F6] px-2 py-1 text-xs"
-            >
-              {axes.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-            <label className="text-[#5C626E] ml-1">Y:</label>
-            <select
-              value={customY}
-              onChange={(e) => setCustomY(e.target.value)}
-              className="rounded-md border border-[#D8D4CA] bg-[#FAF9F6] px-2 py-1 text-xs"
-            >
-              {axes.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </div>
+            {/* Gridlines */}
+            {layout.xScale.ticks.map((t) => (
+              <line key={`gx${t}`} x1={layout.sx(t)} x2={layout.sx(t)} y1={layout.top} y2={layout.top + layout.plotH} stroke={C.grid} />
+            ))}
+            {layout.yScale.ticks.map((t) => (
+              <line key={`gy${t}`} x1={layout.left} x2={layout.left + layout.plotW} y1={layout.sy(t)} y2={layout.sy(t)} stroke={C.grid} />
+            ))}
+
+            {/* Tick labels */}
+            {layout.xScale.ticks.map((t, i) =>
+              i % layout.xTickLabelEvery === 0 ? (
+                <text key={`tx${t}`} x={layout.sx(t)} y={layout.top + layout.plotH + 20} textAnchor="middle" fontSize={TICK_SIZE} fill={C.ink3} className="num">
+                  {fmt(t, layout.xScale.digits)}
+                </text>
+              ) : null
+            )}
+            {layout.yScale.ticks.map((t) => (
+              <text key={`ty${t}`} x={layout.left - 8} y={layout.sy(t) + 5} textAnchor="end" fontSize={TICK_SIZE} fill={C.ink3} className="num">
+                {fmt(t, layout.yScale.digits)}
+              </text>
+            ))}
+
+            {/* X title and poles */}
+            {layout.bottomLines.map((line, li) =>
+              line.map((item) => {
+                const y = layout.top + layout.plotH + 28 + 21 * li + 14;
+                const x = item.anchor === 'start' ? layout.left : item.anchor === 'end' ? layout.left + layout.plotW : layout.left + layout.plotW / 2;
+                const isName = item.kind === 'name';
+                return (
+                  <text
+                    key={`${li}${item.kind}${item.text}`}
+                    x={x}
+                    y={y}
+                    textAnchor={item.anchor}
+                    fontSize={isName ? TITLE_SIZE : NOTE_SIZE}
+                    fontWeight={isName ? 600 : 400}
+                    fill={isName ? C.ink : C.ink3}
+                  >
+                    {item.text}
+                  </text>
+                );
+              })
+            )}
+
+            {/* Y poles, rotated along the axis */}
+            {layout.yLowTxt && (
+              <text
+                transform={`translate(${layout.poleCol - 6}, ${layout.top + layout.plotH}) rotate(-90)`}
+                textAnchor="start"
+                fontSize={NOTE_SIZE}
+                fill={C.ink3}
+              >
+                {layout.yLowTxt}
+              </text>
+            )}
+            {layout.yHighTxt && (
+              <text transform={`translate(${layout.poleCol - 6}, ${layout.top}) rotate(-90)`} textAnchor="end" fontSize={NOTE_SIZE} fill={C.ink3}>
+                {layout.yHighTxt}
+              </text>
+            )}
+
+            {/* Label halos sit under the whiskers and dots, so a halo never hides a whisker */}
+            {visibleLabels.map(({ p, pl }) => (
+              <text
+                key={`lh${p.model.model_id}`}
+                {...labelTextProps(pl.box)}
+                fill="none"
+                stroke={C.paper}
+                strokeWidth={4}
+                strokeLinejoin="round"
+                opacity={dim(p.model.model_id)}
+                aria-hidden="true"
+                pointerEvents="none"
+              >
+                {labelContent(p, pl, true)}
+              </text>
+            ))}
+            {target && layout.targetLabel && (
+              <text {...targetLabelProps} fill="none" stroke={C.paper} strokeWidth={4} strokeLinejoin="round" aria-hidden="true" pointerEvents="none">
+                Your target
+              </text>
+            )}
+
+            {/* 95% interval crosshairs */}
+            {points.map((p) =>
+              p.xLo === null || p.xHi === null || p.yLo === null || p.yHi === null ? null : (
+                <g key={`ci${p.model.model_id}`} stroke={C.ink} strokeWidth={1} opacity={0.45 * dim(p.model.model_id)} style={{ transition: 'opacity 120ms' }}>
+                  <line x1={layout.sx(p.xLo)} x2={layout.sx(p.xHi)} y1={layout.sy(p.y)} y2={layout.sy(p.y)} />
+                  <line x1={layout.sx(p.x)} x2={layout.sx(p.x)} y1={layout.sy(p.yLo)} y2={layout.sy(p.yHi)} />
+                </g>
+              )
+            )}
+
+            {/* Your target */}
+            {target && layout.targetLabel && (
+              <g stroke={C.you} strokeWidth={2.5}>
+                <line x1={layout.sx(target.x) - 8} x2={layout.sx(target.x) + 8} y1={layout.sy(target.y)} y2={layout.sy(target.y)} />
+                <line x1={layout.sx(target.x)} x2={layout.sx(target.x)} y1={layout.sy(target.y) - 8} y2={layout.sy(target.y) + 8} />
+              </g>
+            )}
+
+            {/* Dots */}
+            {points.map((p) => {
+              const cx = layout.sx(p.x);
+              const cy = layout.sy(p.y);
+              const fit = topMatches.get(p.model.model_id);
+              const fitNote = fit === undefined ? '' : ` Fit for your target ${fit.toFixed(1)}.`;
+              const label = isPca
+                ? `${p.model.name}, ${p.model.lab}. Component 1 ${fmt(p.x, 2)}, component 2 ${fmt(p.y, 2)}.${fitNote} Open the profile.`
+                : `${p.model.name}, ${p.model.lab}. ${xTitle.name} ${p.x.toFixed(1)}, ${yTitle.name} ${p.y.toFixed(1)}.${fitNote} Open the profile.`;
+              return (
+                <g
+                  key={`pt${p.model.model_id}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={label}
+                  className="cursor-pointer outline-none"
+                  opacity={dim(p.model.model_id)}
+                  style={{ transition: 'opacity 120ms' }}
+                  onMouseEnter={() => enter(p)}
+                  onFocus={() => enter(p)}
+                  onBlur={() => setHover(null)}
+                  onClick={() => onSelectModel(p.model)}
+                  onKeyDown={(e) => onKey(e, p)}
+                >
+                  <circle cx={cx} cy={cy} r={14} fill="transparent" />
+                  {hover?.id === p.model.model_id && <circle cx={cx} cy={cy} r={DOT_R + 4} fill="none" stroke={C.accent} strokeWidth={2} />}
+                  {p.model.open_weights ? (
+                    <circle cx={cx} cy={cy} r={DOT_R - 0.75} fill={C.paper} stroke={C.ink} strokeWidth={1.75} />
+                  ) : (
+                    <circle cx={cx} cy={cy} r={DOT_R} fill={C.ink} />
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Direct labels with leader lines (their halos are drawn above, under the whiskers) */}
+            {visibleLabels.map(({ p, pl }) => {
+              const cx = layout.sx(p.x);
+              const cy = layout.sy(p.y);
+              const nx = Math.max(pl.box.x0, Math.min(cx, pl.box.x1));
+              const ny = Math.max(pl.box.y0, Math.min(cy, pl.box.y1));
+              const d = Math.hypot(nx - cx, ny - cy);
+              return (
+                <g key={`lb${p.model.model_id}`} opacity={dim(p.model.model_id)} style={{ transition: 'opacity 120ms' }} pointerEvents="none">
+                  {pl.leader && d > DOT_R + 3 && (
+                    <line
+                      x1={cx + ((nx - cx) / d) * (DOT_R + 2)}
+                      y1={cy + ((ny - cy) / d) * (DOT_R + 2)}
+                      x2={nx}
+                      y2={ny}
+                      stroke={C.ink3}
+                      strokeWidth={1}
+                    />
+                  )}
+                  <text {...labelTextProps(pl.box)} fill={C.ink}>
+                    {labelContent(p, pl)}
+                  </text>
+                </g>
+              );
+            })}
+
+            {target && layout.targetLabel && (
+              <text {...targetLabelProps} fill={C.you}>
+                Your target
+              </text>
+            )}
+          </svg>
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 rounded-2xl border border-[#E4E1D9] bg-white p-4 shadow-[0_2px_10px_rgba(20,24,31,0.04)]">
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-xs text-[#5C626E]">
-              {activePreset?.description ?? 'Compare any two behavioral dimensions directly.'}
-            </p>
-            <span className="text-[11px] text-[#7A818E]">Click any dot for full profile</span>
+      {hover && hovered && view === 'chart' && (
+        <FloatingTip rect={hover.rect} width={320}>
+          <div className="font-semibold">
+            {hovered.model.name} <span className="font-normal text-ink-3">· {hovered.model.lab}</span>
           </div>
-
-          <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto select-none">
-            {/* Gridlines & Numeric Tick Labels */}
-            {[0, 0.25, 0.5, 0.75, 1].map((t) => {
-              const gx = pad.left + t * plotW;
-              const gy = pad.top + (1 - t) * plotH;
-              const xTickVal = domain.minX + t * (domain.maxX - domain.minX);
-              const yTickVal = domain.minY + t * (domain.maxY - domain.minY);
-              return (
-                <g key={t}>
-                  <line
-                    x1={gx}
-                    y1={pad.top}
-                    x2={gx}
-                    y2={pad.top + plotH}
-                    stroke={t === 0.5 ? '#D6D2C7' : '#F0EDE6'}
-                    strokeDasharray={t === 0.5 ? '4 4' : undefined}
-                  />
-                  <line
-                    x1={pad.left}
-                    y1={gy}
-                    x2={pad.left + plotW}
-                    y2={gy}
-                    stroke={t === 0.5 ? '#D6D2C7' : '#F0EDE6'}
-                    strokeDasharray={t === 0.5 ? '4 4' : undefined}
-                  />
-                  <text
-                    x={gx}
-                    y={pad.top + plotH + 16}
-                    textAnchor="middle"
-                    className="fill-[#7A818E] text-[10px] font-mono-num"
-                  >
-                    {isPca ? xTickVal.toFixed(1) : Math.round(xTickVal)}
-                  </text>
-                  <text
-                    x={pad.left - 8}
-                    y={gy + 3}
-                    textAnchor="end"
-                    className="fill-[#7A818E] text-[10px] font-mono-num"
-                  >
-                    {isPca ? yTickVal.toFixed(1) : Math.round(yTickVal)}
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* Axes Frame */}
-            <rect
-              x={pad.left}
-              y={pad.top}
-              width={plotW}
-              height={plotH}
-              fill="none"
-              stroke="#D8D4CA"
-              rx="4"
-            />
-
-            {/* Axis Labels */}
-            <text
-              x={pad.left + plotW / 2}
-              y={H - 14}
-              textAnchor="middle"
-              className="fill-[#14181F] text-[12px] font-semibold"
-            >
-              {isPca
-                ? 'Principal Component 1 (Primary Behavioral Variance)'
-                : `${xAxisCfg?.name} (${xAxisCfg?.low_pole} -> ${xAxisCfg?.high_pole})`}
-            </text>
-            <text
-              x={18}
-              y={pad.top + plotH / 2}
-              textAnchor="middle"
-              transform={`rotate(-90 18 ${pad.top + plotH / 2})`}
-              className="fill-[#14181F] text-[12px] font-semibold"
-            >
-              {isPca
-                ? 'Principal Component 2'
-                : `${yAxisCfg?.name} (${yAxisCfg?.low_pole} -> ${yAxisCfg?.high_pole})`}
-            </text>
-
-            {/* Affinity Lines from User Target to Top 3 Models */}
-            {userPt &&
-              topMatches.map((tm) => {
-                const target = points.find((p) => p.model.model_id === tm.model_id);
-                if (!target) return null;
-                return (
-                  <line
-                    key={tm.model_id}
-                    x1={userPt.cx}
-                    y1={userPt.cy}
-                    x2={target.cx}
-                    y2={target.cy}
-                    stroke="#135E5B"
-                    strokeWidth={1.5}
-                    strokeDasharray="4 4"
-                    opacity={0.45}
-                  />
-                );
-              })}
-
-            {/* Model Points */}
-            {points.map((pt) => {
-              const color = labAccentColor(pt.model.lab);
-              const isHover = hoveredId === pt.model.model_id;
-              return (
-                <g
-                  key={pt.model.model_id}
-                  className="cursor-pointer"
-                  onMouseEnter={() => setHoveredId(pt.model.model_id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                  onClick={() => onSelectModel(pt.model)}
-                >
-                  {pt.model.open_weights && (
-                    <circle
-                      cx={pt.cx}
-                      cy={pt.cy}
-                      r={isHover ? 12 : 9.5}
-                      fill="none"
-                      stroke={color}
-                      strokeWidth={1.5}
-                      strokeDasharray="2 2"
-                    />
-                  )}
-                  <circle
-                    cx={pt.cx}
-                    cy={pt.cy}
-                    r={isHover ? 8 : 6}
-                    fill={color}
-                    stroke="#FFFFFF"
-                    strokeWidth={1.8}
-                  />
-                  <text
-                    x={pt.lx}
-                    y={pt.ly}
-                    textAnchor="middle"
-                    style={{ paintOrder: 'stroke', stroke: '#FFFFFF', strokeWidth: 3.5 }}
-                    className={`text-[10.5px] ${
-                      isHover ? 'fill-[#14181F] font-bold' : 'fill-[#374151] font-medium'
-                    }`}
-                  >
-                    {pt.model.name}
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* User Workstyle Target Star */}
-            {userPt && (
-              <g>
-                <circle
-                  cx={userPt.cx}
-                  cy={userPt.cy}
-                  r={11}
-                  fill="#135E5B"
-                  stroke="#FFFFFF"
-                  strokeWidth={2}
-                />
-                <text
-                  x={userPt.cx}
-                  y={userPt.cy + 4}
-                  textAnchor="middle"
-                  className="fill-white text-[12px] font-bold"
-                >
-                  ★
-                </text>
-                <text
-                  x={userPt.cx}
-                  y={userPt.cy - 15}
-                  textAnchor="middle"
-                  className="fill-[#135E5B] text-[11px] font-bold"
-                >
-                  Your Workstyle
-                </text>
-              </g>
-            )}
-          </svg>
-        </div>
-
-        {/* Right Panel: Lab Legend & Hovered Details */}
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-[#E4E1D9] bg-white p-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-3">
-              Lab Color Key
-            </h3>
-            <div className="grid grid-cols-2 gap-2">
-              {uniqueLabs.map((lab) => (
-                <div key={lab} className="flex items-center gap-2 text-xs text-[#14181F]">
-                  <span
-                    className="h-3 w-3 rounded-full shrink-0"
-                    style={{ backgroundColor: labAccentColor(lab) }}
-                  />
-                  <span>{lab}</span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-3 pt-3 border-t border-[#ECE9E1] text-[11px] text-[#5C626E]">
-              Dashed outer ring indicates open-weight models.
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-[#E4E1D9] bg-[#FDFCFA] p-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-2">
-              Point Inspector
-            </h3>
-            {(() => {
-              const target = points.find((p) => p.model.model_id === hoveredId) ?? points[0];
-              if (!target) return null;
-              return (
-                <div className="space-y-2">
-                  <div className="text-sm font-semibold text-[#14181F]">
-                    {target.model.name}{' '}
-                    <span className="text-xs font-normal text-[#6B7280]">({target.model.lab})</span>
-                  </div>
-                  <p className="text-xs text-[#4B5563] leading-relaxed">{target.model.summary}</p>
-                  <div className="grid grid-cols-2 gap-2 pt-1 font-mono-num text-xs">
-                    <div className="rounded-lg bg-white border border-[#ECE9E1] p-2">
-                      <div className="text-[10px] text-[#6B7280]">{isPca ? 'PC1' : xAxisCfg?.short_name}</div>
-                      <div className="font-semibold text-[#14181F]">{target.rx.toFixed(isPca ? 2 : 1)}</div>
-                    </div>
-                    <div className="rounded-lg bg-white border border-[#ECE9E1] p-2">
-                      <div className="text-[10px] text-[#6B7280]">{isPca ? 'PC2' : yAxisCfg?.short_name}</div>
-                      <div className="font-semibold text-[#14181F]">{target.ry.toFixed(isPca ? 2 : 1)}</div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-        </div>
-      </div>
-    </section>
+          <div className="text-ink-3">{hovered.model.open_weights ? 'Open weights' : 'Closed weights'}</div>
+          <dl className="num mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+            <dt className="text-ink-2">{xTitle.short}</dt>
+            <dd>
+              <span className="font-semibold">{fmt(hovered.x, digits)}</span>
+              {hovered.xLo !== null && hovered.xHi !== null && (
+                <span className="text-ink-3"> (95% interval {interval(hovered.xLo, hovered.xHi)})</span>
+              )}
+            </dd>
+            <dt className="text-ink-2">{yTitle.short}</dt>
+            <dd>
+              <span className="font-semibold">{fmt(hovered.y, digits)}</span>
+              {hovered.yLo !== null && hovered.yHi !== null && (
+                <span className="text-ink-3"> (95% interval {interval(hovered.yLo, hovered.yHi)})</span>
+              )}
+            </dd>
+          </dl>
+          {hovered.model.summary && <p className="mt-2 text-ink-2">{firstSentence(hovered.model.summary)}</p>}
+          <p className="mt-2 text-accent">Click for the full profile</p>
+        </FloatingTip>
+      )}
+    </Panel>
   );
 }
