@@ -286,7 +286,11 @@ async def run_judge_panel(
             for attempt in range(settings.retries):
                 try:
                     res = await provider.complete(
-                        judge.id, msgs, settings.temperature, settings.max_tokens
+                        judge.id,
+                        msgs,
+                        settings.temperature,
+                        settings.max_tokens,
+                        reasoning_effort=settings.reasoning_effort,
                     )
                     cand_parsed = parse_judge_json(
                         res.content,

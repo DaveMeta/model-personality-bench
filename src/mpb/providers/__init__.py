@@ -29,6 +29,7 @@ class ChatProvider(Protocol):
         messages: list[MessageTurn],
         temperature: float,
         max_tokens: int,
+        reasoning_effort: str | None = None,
     ) -> CompletionResult: ...
 
     async def aclose(self) -> None: ...

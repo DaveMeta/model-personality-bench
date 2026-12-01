@@ -34,7 +34,8 @@ panel:
 
 settings:
   temperature: 0.0
-  max_tokens: 450
+  max_tokens: 2048
+  reasoning_effort: "low"
   retries: 3
   require_evidence_quote: true
   verify_evidence_quote_substring: true

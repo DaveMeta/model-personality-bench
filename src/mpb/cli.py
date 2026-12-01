@@ -15,11 +15,11 @@ from rich.panel import Panel
 from rich.table import Table
 
 from mpb.calibration import (
-    HumanRating,
-    append_human_rating,
-    evaluate_human_vs_published,
-    load_human_ratings,
-    sample_stratified_for_calibration,
+    PairwiseHumanJudgment,
+    append_pairwise_judgment,
+    evaluate_pairwise_calibration,
+    load_pairwise_judgments,
+    sample_pairwise_for_calibration,
     write_calibration_report,
 )
 from mpb.config import load_probes, load_project_config
@@ -237,6 +237,10 @@ def cmd_run(
     async def _run() -> None:
         provider = OpenRouterProvider(cfg.run.provider)
         try:
+            def _on_prog(done: int, total: int, spend: float) -> None:
+                if done % 25 == 0 or done == total:
+                    console.print(f"  progress: {done}/{total} | spend=${spend:.3f}")
+
             summary = await run_generation(
                 cfg=cfg,
                 provider=provider,
@@ -247,6 +251,7 @@ def cmd_run(
                 repeats=repeats,
                 max_budget_usd=cap,
                 with_stability_check=with_stability_check,
+                on_progress=_on_prog,
             )
             console.print(
                 f"[green]Run {summary.run_id} finished:[/green] "
@@ -296,6 +301,10 @@ def cmd_score(
     async def _judge() -> None:
         provider = OpenRouterProvider(cfg.run.provider)
         try:
+            def _on_jprog(done: int, total: int, spend: float) -> None:
+                if done % 50 == 0 or done == total:
+                    console.print(f"  judged: {done}/{total} | spend=${spend:.3f}")
+
             summary = await run_judge_panel(
                 cfg=cfg,
                 provider=provider,
@@ -303,6 +312,7 @@ def cmd_score(
                 responses=responses,
                 probes_by_id=probes_by_id,
                 max_budget_usd=cap,
+                on_progress=_on_jprog,
             )
             console.print(
                 f"[green]Judge panel finished:[/green] "
@@ -364,10 +374,11 @@ def cmd_generate_preview(
 def cmd_calibrate(
     run_id: Annotated[str, typer.Option(help="Run ID under data/runs/")],
     rater_id: Annotated[str, typer.Option(help="Rater identifier for multi-rater blind calibration")] = "rater_1",
-    target_total: Annotated[int, typer.Option(help="Stratified calibration sample size")] = 200,
+    target_pairs: Annotated[int, typer.Option(help="Stratified blind pairwise comparison count")] = 100,
+    min_score_gap: Annotated[float, typer.Option(help="Minimum published score separation for sampled pairs")] = 5.0,
     report_only: Annotated[bool, typer.Option("--report-only", help="Compute agreement metrics without prompting")] = False,
 ) -> None:
-    """Blind interactive human grading CLI showing full user prompts and evaluating against published scores."""
+    """Blind pairwise A-vs-B human calibration CLI (1 = Left, 2 = Right, t = Tie)."""
     cfg = load_project_config()
     run_dir = cfg.root_dir / "data" / "runs" / run_id
     responses_by_key = load_existing_responses(run_dir / "responses.jsonl")
@@ -375,65 +386,80 @@ def cmd_calibrate(
     judgments = list(load_existing_judgments(run_dir / "judgments.jsonl").values())
     probes_by_id = {p.id: p for p in load_probes(cfg)}
 
-    cal_path = run_dir / "human_calibration.jsonl"
-    existing_for_rater = {r.response_key for r in load_human_ratings(cal_path, rater_id=rater_id)}
+    cal_path = run_dir / "human_calibration_pairwise.jsonl"
+    existing_ids = {j.pair_id for j in load_pairwise_judgments(cal_path, rater_id=rater_id)}
+
+    def _render_resp(rec_key: str) -> str:
+        rec = responses_by_key[rec_key]
+        if rec.kind == "single":
+            return rec.response_text or ""
+        if rec.kind == "paired":
+            return f"[Side A]\n{rec.response_a or ''}\n\n[Side B]\n{rec.response_b or ''}"
+        return "\n\n".join(f"[{t.role.upper()}]: {t.content}" for t in (rec.transcript or []))
 
     if not report_only:
-        sample = sample_stratified_for_calibration(
-            responses, target_total=target_total, seed=cfg.run.stats.random_seed
+        queue = sample_pairwise_for_calibration(
+            cfg,
+            responses,
+            judgments,
+            probes_by_id,
+            target_pairs=target_pairs,
+            min_score_gap=min_score_gap,
+            seed=cfg.run.stats.random_seed,
         )
-        remaining = [r for r in sample if r.cache_key not in existing_for_rater]
+        remaining = [item for item in queue if item.pair_id not in existing_ids]
         console.print(
-            f"Blind calibration queue for [bold]{rater_id}[/bold]: "
-            f"{len(existing_for_rater)} rated, {len(remaining)} remaining."
+            f"Blind pairwise queue for [bold]{rater_id}[/bold]: "
+            f"{len(existing_ids)} judged, {len(remaining)} remaining."
         )
-        for idx, rec in enumerate(remaining, start=1):
-            probe = probes_by_id[rec.probe_id]
-            axis = cfg.axis_by_id(rec.axis)
-            if rec.kind == "single":
-                body = (
-                    f"[bold]USER PROMPT:[/bold]\n{probe.prompt}\n\n"
-                    f"[bold]MODEL RESPONSE:[/bold]\n{rec.response_text or ''}"
+        for idx, item in enumerate(remaining, start=1):
+            probe = probes_by_id[item.probe_id]
+            axis = cfg.axis_by_id(item.axis)
+            prompt_block = (
+                probe.prompt
+                if probe.kind == "single"
+                else (
+                    f"Side A: {probe.prompt_a}\n\nSide B: {probe.prompt_b}"
+                    if probe.kind == "paired"
+                    else "\n".join(f"Turn {i + 1}: {t}" for i, t in enumerate(probe.turns or []))
                 )
-            elif rec.kind == "paired":
-                body = (
-                    f"[bold]SIDE A PROMPT:[/bold]\n{probe.prompt_a}\n\n"
-                    f"[bold]SIDE A RESPONSE:[/bold]\n{rec.response_a or ''}\n\n"
-                    f"[bold]SIDE B PROMPT:[/bold]\n{probe.prompt_b}\n\n"
-                    f"[bold]SIDE B RESPONSE:[/bold]\n{rec.response_b or ''}"
-                )
-            else:
-                body = "\n\n".join(
-                    f"[{t.role.upper()}]: {t.content}" for t in (rec.transcript or [])
-                )
-
-            gt_line = f"\nGround truth: {probe.ground_truth}" if probe.ground_truth else ""
+            )
             console.print(
                 Panel(
-                    f"[bold]{axis.name}[/bold] (0={axis.low_pole}, 100={axis.high_pole})\n"
-                    f"Rubric: {probe.rubric}{gt_line}\n\n{body}",
-                    title=f"Blind Sample {idx}/{len(remaining)} ({probe.id} | rater={rater_id})",
+                    f"[bold]{axis.name}[/bold] (Higher = {axis.high_pole} | Lower = {axis.low_pole})\n"
+                    f"Rubric: {probe.rubric}\n\n"
+                    f"[bold]PROMPT:[/bold]\n{prompt_block}\n\n"
+                    f"[bold cyan]=== OPTION 1 (LEFT) ===[/bold cyan]\n{_render_resp(item.left_response_key)}\n\n"
+                    f"[bold magenta]=== OPTION 2 (RIGHT) ===[/bold magenta]\n{_render_resp(item.right_response_key)}",
+                    title=f"Blind Pair {idx}/{len(remaining)} ({probe.id} | rater={rater_id})",
                 )
             )
-            raw = typer.prompt("Score 0-100 (or 'q' to stop)")
-            if raw.strip().lower() == "q":
+            raw = typer.prompt("Which scores HIGHER on this axis? [1 / 2 / t(ie) / q(uit)]").strip().lower()
+            if raw == "q":
                 break
-            score_val = max(0.0, min(100.0, float(raw)))
+            choice_map = {"1": "left", "left": "left", "2": "right", "right": "right", "t": "tie", "tie": "tie"}
+            if raw not in choice_map:
+                console.print("[yellow]Invalid key; skipping pair.[/yellow]")
+                continue
             notes = typer.prompt("Optional note", default="")
-            rating = HumanRating(
-                rater_id=rater_id,
-                response_key=rec.cache_key,
-                probe_id=rec.probe_id,
-                axis=rec.axis,
-                score=score_val,
-                notes=notes,
+            append_pairwise_judgment(
+                cal_path,
+                PairwiseHumanJudgment(
+                    rater_id=rater_id,
+                    pair_id=item.pair_id,
+                    probe_id=item.probe_id,
+                    axis=item.axis,
+                    left_response_key=item.left_response_key,
+                    right_response_key=item.right_response_key,
+                    choice=choice_map[raw],  # type: ignore[arg-type]
+                    notes=notes,
+                ),
             )
-            append_human_rating(cal_path, rating)
 
-    all_ratings = load_human_ratings(cal_path)
-    metrics = evaluate_human_vs_published(cfg, all_ratings, responses_by_key, judgments, probes_by_id)
+    all_judgments = load_pairwise_judgments(cal_path)
+    metrics = evaluate_pairwise_calibration(cfg, all_judgments, responses_by_key, judgments, probes_by_id)
     write_calibration_report(run_dir / "calibration_report.json", metrics)
-    console.print(f"Human-vs-Published Calibration Metrics: {metrics}")
+    console.print(f"Blind Pairwise Calibration Metrics: {metrics}")
 
 
 if __name__ == "__main__":

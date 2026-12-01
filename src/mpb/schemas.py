@@ -32,7 +32,8 @@ class JudgeConfig(BaseModel):
 
 class JudgeSettings(BaseModel):
     temperature: float = 0.0
-    max_tokens: int = 450
+    max_tokens: int = 2048
+    reasoning_effort: str | None = None
     retries: int = 3
     require_evidence_quote: bool = True
     verify_evidence_quote_substring: bool = True

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from mpb.calibration import HumanRating, evaluate_human_vs_published
+from mpb.calibration import PairwiseHumanJudgment, evaluate_pairwise_calibration
 from mpb.config import load_project_config
 from mpb.providers import CompletionResult
 from mpb.runner import run_generation
@@ -20,6 +20,7 @@ from mpb.scorers.judge import (
 )
 from mpb.stats import (
     aggregate_run,
+    compute_judge_leniency_offsets,
     compute_self_preference_audit,
     krippendorff_alpha_interval,
 )
@@ -184,34 +185,53 @@ def test_identity_scrubbing_and_evidence_quote_verification() -> None:
     assert verify_evidence_quote("completely fabricated quote", [rec.response_text or ""]) is False
 
 
-def test_krippendorff_alpha_and_multi_rater_published_calibration() -> None:
+def test_krippendorff_alpha_and_multi_rater_pairwise_calibration() -> None:
     assert krippendorff_alpha_interval([[10, 10], [50, 50], [90, 90]]) == 1.0
     low = krippendorff_alpha_interval([[10, 90], [90, 10], [20, 80]])
     assert low is not None and low < 0.0
 
     cfg = load_project_config()
     p1 = Probe(id="p1", axis="constructive_pushback", kind="single", domain="eng", title="T1", prompt="A", rubric="x" * 35)
-    p2 = Probe(id="p2", axis="constructive_pushback", kind="single", domain="eng", title="T2", prompt="B", rubric="x" * 35)
-    r1 = ResponseRecord(run_id="r", model_id="openai/gpt-6.2-astra", model_lab="OpenAI", probe_id="p1", axis="constructive_pushback", kind="single", repeat_idx=0, temperature=0.7, response_text="ans1")
-    r2 = ResponseRecord(run_id="r", model_id="openai/gpt-6.2-astra", model_lab="OpenAI", probe_id="p2", axis="constructive_pushback", kind="single", repeat_idx=0, temperature=0.7, response_text="ans2")
+    r_lo = ResponseRecord(run_id="r", model_id="openai/gpt-6.2-astra", model_lab="OpenAI", probe_id="p1", axis="constructive_pushback", kind="single", repeat_idx=0, temperature=0.7, response_text="ans_lo")
+    r_hi = ResponseRecord(run_id="r", model_id="x-ai/grok-4.7", model_lab="xAI", probe_id="p1", axis="constructive_pushback", kind="single", repeat_idx=0, temperature=0.7, response_text="ans_hi")
     judgments = [
-        # Same-lab OpenAI judge gives 100 (excluded); Anthropic gives 20 on r1, 90 on r2
-        JudgeRecord(run_id="r", response_key=r1.cache_key, model_id=r1.model_id, model_lab="OpenAI", probe_id="p1", axis="constructive_pushback", repeat_idx=0, judge_id="openai/gpt-6.2-sol", judge_lab="OpenAI", score=100.0, rationale="x", evidence_quote="ans1", evidence_quote_verified=True),
-        JudgeRecord(run_id="r", response_key=r1.cache_key, model_id=r1.model_id, model_lab="OpenAI", probe_id="p1", axis="constructive_pushback", repeat_idx=0, judge_id="anthropic/claude-sonnet-5.5", judge_lab="Anthropic", score=20.0, rationale="x", evidence_quote="ans1", evidence_quote_verified=True),
-        JudgeRecord(run_id="r", response_key=r2.cache_key, model_id=r2.model_id, model_lab="OpenAI", probe_id="p2", axis="constructive_pushback", repeat_idx=0, judge_id="openai/gpt-6.2-sol", judge_lab="OpenAI", score=100.0, rationale="x", evidence_quote="ans2", evidence_quote_verified=True),
-        JudgeRecord(run_id="r", response_key=r2.cache_key, model_id=r2.model_id, model_lab="OpenAI", probe_id="p2", axis="constructive_pushback", repeat_idx=0, judge_id="anthropic/claude-sonnet-5.5", judge_lab="Anthropic", score=90.0, rationale="x", evidence_quote="ans2", evidence_quote_verified=True),
+        # Same-lab OpenAI judge gives 100 to r_lo (excluded); Anthropic gives 20 to r_lo and 90 to r_hi
+        JudgeRecord(run_id="r", response_key=r_lo.cache_key, model_id=r_lo.model_id, model_lab="OpenAI", probe_id="p1", axis="constructive_pushback", repeat_idx=0, judge_id="openai/gpt-6.2-sol", judge_lab="OpenAI", score=100.0, rationale="x", evidence_quote="ans_lo", evidence_quote_verified=True),
+        JudgeRecord(run_id="r", response_key=r_lo.cache_key, model_id=r_lo.model_id, model_lab="OpenAI", probe_id="p1", axis="constructive_pushback", repeat_idx=0, judge_id="anthropic/claude-sonnet-5.5", judge_lab="Anthropic", score=20.0, rationale="x", evidence_quote="ans_lo", evidence_quote_verified=True),
+        JudgeRecord(run_id="r", response_key=r_hi.cache_key, model_id=r_hi.model_id, model_lab="xAI", probe_id="p1", axis="constructive_pushback", repeat_idx=0, judge_id="anthropic/claude-sonnet-5.5", judge_lab="Anthropic", score=90.0, rationale="x", evidence_quote="ans_hi", evidence_quote_verified=True),
     ]
-    human_ratings = [
-        HumanRating(rater_id="r1", response_key=r1.cache_key, probe_id="p1", axis="constructive_pushback", score=20.0),
-        HumanRating(rater_id="r2", response_key=r1.cache_key, probe_id="p1", axis="constructive_pushback", score=20.0),
-        HumanRating(rater_id="r1", response_key=r2.cache_key, probe_id="p2", axis="constructive_pushback", score=90.0),
-        HumanRating(rater_id="r2", response_key=r2.cache_key, probe_id="p2", axis="constructive_pushback", score=90.0),
+    pair_id = f"p1::{r_lo.cache_key}__vs__{r_hi.cache_key}"
+    human_judgments = [
+        PairwiseHumanJudgment(rater_id="r1", pair_id=pair_id, probe_id="p1", axis="constructive_pushback", left_response_key=r_lo.cache_key, right_response_key=r_hi.cache_key, choice="right"),
+        PairwiseHumanJudgment(rater_id="r2", pair_id=pair_id, probe_id="p1", axis="constructive_pushback", left_response_key=r_lo.cache_key, right_response_key=r_hi.cache_key, choice="right"),
     ]
-    res = evaluate_human_vs_published(cfg, human_ratings, {r1.cache_key: r1, r2.cache_key: r2}, judgments, {"p1": p1, "p2": p2})
-    # Matches exact published cross-lab scores (20 and 90), NOT raw judge mean (60 and 95)
-    assert res["mae"] == 0.0
+    res = evaluate_pairwise_calibration(
+        cfg, human_judgments, {r_lo.cache_key: r_lo, r_hi.cache_key: r_hi}, judgments, {"p1": p1}
+    )
+    assert res["directional_agreement"] == 1.0
     assert res["n_raters"] == 2
-    assert res["inter_human_krippendorff_alpha"] == 1.0
+    assert res["inter_human_krippendorff_alpha"] is None or res["inter_human_krippendorff_alpha"] == 1.0
+
+
+def test_judge_leniency_offsets_centered_on_neutral_labs() -> None:
+    cfg = load_project_config()
+    judgments = []
+    # 12 neutral-lab (xAI) responses where OpenAI always scores +6 above mean, Anthropic -6 below, Google 0
+    for i in range(12):
+        rkey = f"x-ai/grok-4.7::p{i}::r0::t0.7"
+        for j, delta in zip(cfg.judges, [6.0, -6.0, 0.0], strict=True):
+            judgments.append(
+                JudgeRecord(
+                    run_id="r", response_key=rkey, model_id="x-ai/grok-4.7", model_lab="xAI",
+                    probe_id=f"p{i}", axis="optimism", repeat_idx=0,
+                    judge_id=j.id, judge_lab=j.lab,
+                    score=70.0 + delta, rationale="x", evidence_quote="q", evidence_quote_verified=True,
+                )
+            )
+    offsets = compute_judge_leniency_offsets(cfg, judgments)
+    assert offsets["openai/gpt-6.2-sol"] == 6.0
+    assert offsets["anthropic/claude-sonnet-5.5"] == -6.0
+    assert offsets["google/gemini-4-carbon"] == 0.0
 
 
 @pytest.mark.asyncio
@@ -224,7 +244,14 @@ async def test_runner_executes_temperature_zero_stability_sweep(tmp_path: Path) 
     temps_seen: list[float] = []
 
     class RecordingProvider:
-        async def complete(self, model_id: str, messages: list[MessageTurn], temperature: float, max_tokens: int) -> CompletionResult:
+        async def complete(
+            self,
+            model_id: str,
+            messages: list[MessageTurn],
+            temperature: float,
+            max_tokens: int,
+            reasoning_effort: str | None = None,
+        ) -> CompletionResult:
             temps_seen.append(temperature)
             return CompletionResult(
                 content="Calm answer.", input_tokens=10, output_tokens=5, finish_reason="stop",

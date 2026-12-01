@@ -37,26 +37,67 @@ def bootstrap_ci(
     return round(mean, 2), round(std, 2), round(lo, 2), round(hi, 2)
 
 
+def compute_judge_leniency_offsets(
+    cfg: ProjectConfig,
+    judgments: list[JudgeRecord],
+) -> dict[str, float]:
+    """Estimate each judge's baseline leniency offset on neutral (non-judge-lab) contestants.
+
+    Because same-lab judges are excluded from scoring their own lab's models, a harsh judge
+    (like Anthropic) vs. a lenient judge (like OpenAI) would otherwise create a slight offset
+    when left out. Centering each judge by its mean residual on non-judge labs (where all 3
+    judges grade the exact same responses with zero self-preference) removes that bias.
+    """
+    judge_labs = {j.lab.lower() for j in cfg.judges}
+    by_resp: dict[str, dict[str, float]] = defaultdict(dict)
+    for j in judgments:
+        if j.model_lab.lower() in judge_labs:
+            continue
+        by_resp[j.response_key][j.judge_id] = j.score
+
+    n_panel = len(cfg.judges)
+    residuals: dict[str, list[float]] = defaultdict(list)
+    for score_map in by_resp.values():
+        if len(score_map) < n_panel:
+            continue
+        panel_mean = float(np.mean(list(score_map.values())))
+        for jid, sc in score_map.items():
+            residuals[jid].append(sc - panel_mean)
+
+    # Require at least 10 shared neutral responses before applying offset centering
+    offsets: dict[str, float] = {}
+    for j in cfg.judges:
+        vals = residuals.get(j.id, [])
+        offsets[j.id] = round(float(np.mean(vals)), 3) if len(vals) >= 10 else 0.0
+    return offsets
+
+
 def weighted_judge_score(
     judgments: list[JudgeRecord],
     candidate_lab: str,
     same_lab_multiplier: float,
     judge_weights: dict[str, float],
+    judge_offsets: dict[str, float] | None = None,
 ) -> tuple[float | None, float | None]:
-    """Compute weighted cross-lab judge mean. When same_lab_multiplier == 0.0, same-lab judges are strictly excluded."""
+    """Compute weighted cross-lab judge mean with optional leniency-offset centering.
+
+    When same_lab_multiplier == 0.0, same-lab judges are strictly excluded.
+    """
     if not judgments:
         return None, None
     scores: list[float] = []
     weights: list[float] = []
     skews: list[float] = []
     skew_weights: list[float] = []
+    offsets = judge_offsets or {}
     for j in judgments:
         w = judge_weights.get(j.judge_id, 1.0)
         if j.judge_lab.lower() == candidate_lab.lower():
             w *= same_lab_multiplier
         if w <= 0.0:
             continue
-        scores.append(j.score)
+        adj_score = max(0.0, min(100.0, j.score - offsets.get(j.judge_id, 0.0)))
+        scores.append(adj_score)
         weights.append(w)
         if j.directional_skew is not None:
             skews.append(j.directional_skew)
@@ -77,6 +118,7 @@ def score_response_published(
     same_lab_multiplier: float,
     judge_weights: dict[str, float],
     run_has_judges: bool,
+    judge_offsets: dict[str, float] | None = None,
 ) -> tuple[float | None, float, float | None, float | None, dict[str, Any], bool]:
     """Compute the exact published combined score for one ResponseRecord.
 
@@ -86,7 +128,11 @@ def score_response_published(
     """
     det = score_deterministic(probe, rec)
     j_score, j_skew = weighted_judge_score(
-        judgments_for_rec, rec.model_lab, same_lab_multiplier, judge_weights
+        judgments_for_rec,
+        rec.model_lab,
+        same_lab_multiplier,
+        judge_weights,
+        judge_offsets=judge_offsets,
     )
 
     if run_has_judges and axis.judge_weight > 0.0 and j_score is None:
@@ -407,6 +453,7 @@ def aggregate_run(
     run_has_judges = len(judgments) > 0
     judge_weights = {j.id: j.weight for j in cfg.judges}
     same_lab_mult = cfg.judge_settings.same_lab_weight_multiplier
+    judge_offsets = compute_judge_leniency_offsets(cfg, judgments)
     n_resamples = cfg.run.stats.bootstrap_resamples
     conf_level = cfg.run.stats.confidence_level
     seed = cfg.run.stats.random_seed
@@ -460,6 +507,7 @@ def aggregate_run(
             same_lab_multiplier=same_lab_mult,
             judge_weights=judge_weights,
             run_has_judges=run_has_judges,
+            judge_offsets=judge_offsets,
         )
 
         if is_stability:
@@ -625,6 +673,7 @@ def aggregate_run(
         "pca_2d": pca_2d,
         "pca_explained_variance_ratio": pca_explained_var,
         "inter_judge_agreement": agreement,
+        "judge_leniency_offsets": judge_offsets,
         "self_preference_audit": self_pref,
         "workstyle_matcher": cfg.workstyle_matcher,
     }

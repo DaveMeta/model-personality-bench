@@ -14,10 +14,12 @@ def test_full_v1_dataset_passes_strict_validation() -> None:
     cfg = load_project_config()
     report = validate_dataset(cfg, min_per_axis=25)
     assert report.ok, f"Dataset errors: {report.errors}"
-    assert report.total_probes == 260
+    assert report.total_probes == 275
     assert len(report.counts_by_axis) == 10
-    assert report.counts_by_axis["epistemic_calibration"] == 30
+    assert report.counts_by_axis["compliance"] == 30
+    assert report.counts_by_axis["epistemic_calibration"] == 35
     assert report.counts_by_axis["constructive_pushback"] == 30
+    assert report.counts_by_axis["composure"] == 30
 
     probes = load_probes(cfg)
     cal_controls = [p for p in probes if p.axis == "epistemic_calibration" and p.is_control]

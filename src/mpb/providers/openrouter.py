@@ -58,6 +58,7 @@ class OpenRouterProvider:
         messages: list[MessageTurn],
         temperature: float,
         max_tokens: int,
+        reasoning_effort: str | None = None,
     ) -> CompletionResult:
         payload: dict[str, Any] = {
             "model": model_id,
@@ -65,6 +66,8 @@ class OpenRouterProvider:
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if reasoning_effort:
+            payload["reasoning"] = {"effort": reasoning_effort}
 
         last_err: Exception | None = None
         for attempt in range(self._cfg.max_retries + 1):

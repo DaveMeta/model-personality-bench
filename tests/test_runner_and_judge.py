@@ -26,6 +26,7 @@ class FakeProvider:
         messages: list[MessageTurn],
         temperature: float,
         max_tokens: int,
+        reasoning_effort: str | None = None,
     ) -> CompletionResult:
         self.calls.append((model_id, messages))
         if self.mode == "judge":
