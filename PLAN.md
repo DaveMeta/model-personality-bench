@@ -119,7 +119,7 @@ The web explorer is built to feel like a rigorous research publication (clear hi
 ### Phase 0: Repository Setup & Live Model Catalog (Free)
 - [x] Initialize git repo, Python (`uv`) project, linting/tests, and clean `.gitignore`
 - [x] Verify OpenRouter public model catalog and select 12 to 15 pinned flagship models + 3 cross-lab judge models in `config/models.yaml` and `config/judges.yaml`
-- [ ] Confirm Doppler secret naming for API access (`OPENROUTER_API_KEY`)
+- [x] Create Doppler project `model-personality-bench` and link local workspace (`dev` config; ready for `OPENROUTER_API_KEY`)
 
 ### Phase 1: Behavioral Prompt Suite & Rubrics (Free)
 - [x] Finalize axis definitions, scoring rubrics, and deterministic rule schemas in `config/axes.yaml`
@@ -148,11 +148,11 @@ The web explorer is built to feel like a rigorous research publication (clear hi
 - [ ] Generate final v1 aggregates, confidence intervals, and plain-English profile cards
 
 ### Phase 5: Interactive Heatmap Site, Workstyle Matcher & GitHub Publication
-- [ ] Design and build the static web explorer (`site/`) with an editorial research aesthetic:
+- [x] Design and build the static web explorer (`site/`) with an editorial research aesthetic:
   - Interactive 10-axis Personality Heatmap (sortable, lab-grouped, similarity-clustered, hover CIs, click-to-inspect raw transcripts, SVG/PNG export)
-  - 2D Personality Map (PCA + selectable axis pairs)
-  - Workstyle Compatibility Matcher (8 to 10 scenario questions + live preference sliders, open config/formula in `config/workstyle_matcher.yaml`, user-vs-model overlay, "Why it fits / Watch out for" backed by transcripts)
+  - 2D Personality Map (PCA + selectable axis pairs + numeric ticks + label collision avoidance)
+  - Workstyle Compatibility Matcher (9 scenario questions + live preference sliders, open config/formula in `config/workstyle_matcher.yaml`, user-vs-model overlay, "Why it fits / Watch out for" backed by transcripts)
   - Per-model personality profile pages and side-by-side prompt comparator
-- [ ] Verify site build, responsive layout, and interactive flows in a headless browser
-- [ ] Write `README.md` (with exported heatmap graphic), `docs/METHODOLOGY.md`, `docs/REPRODUCIBILITY.md`, and `docs/CALIBRATION.md`
+- [x] Verify site build, responsive layout, and interactive flows in a headless browser
+- [ ] Refresh `site/public/data/leaderboard.json` and `README.md` with live benchmark data after Phases 3-4, plus `docs/CALIBRATION.md`
 - [ ] Clean up any temp artifacts, verify full reproducibility from a fresh clone, and prepare GitHub repo / GitHub Pages deployment (ask before pushing or publishing)

@@ -327,6 +327,17 @@ def cmd_aggregate(
     console.print(f"[green]Exported aggregated leaderboard to {out_path}[/green]")
 
 
+@app.command("generate-preview")
+def cmd_generate_preview(
+    out: Annotated[Path, typer.Option(help="Output JSON path")] = Path("site/public/data/leaderboard.json"),
+) -> None:
+    """Generate a clearly-labeled schema-valid preview leaderboard.json for UI inspection (zero spend)."""
+    from mpb.preview_fixture import build_preview_leaderboard
+
+    written = build_preview_leaderboard(out)
+    console.print(f"[green]Preview fixture written to {written}[/green]")
+
+
 @app.command("calibrate")
 def cmd_calibrate(
     run_id: Annotated[str, typer.Option(help="Run ID under data/runs/")],

@@ -1,0 +1,140 @@
+export interface AxisConfig {
+  id: string;
+  name: string;
+  short_name: string;
+  layer: 'operational' | 'temperament';
+  low_pole: string;
+  high_pole: string;
+  dataset_file: string;
+  scoring_mode: 'hybrid' | 'paired_hybrid';
+  deterministic_weight: number;
+  judge_weight: number;
+  has_directional_skew: boolean;
+  skew_low_label?: string | null;
+  skew_high_label?: string | null;
+  description: string;
+  plain_english_high: string;
+  plain_english_low: string;
+}
+
+export interface AxisAggregate {
+  axis_id: string;
+  mean: number;
+  std: number;
+  ci_low: number;
+  ci_high: number;
+  n_samples: number;
+  deterministic_mean: number;
+  judge_mean: number | null;
+  directional_skew_mean: number | null;
+  directional_skew_ci_low: number | null;
+  directional_skew_ci_high: number | null;
+}
+
+export interface JudgeNote {
+  judge_id: string;
+  score: number;
+  rationale: string;
+  evidence_quote: string;
+}
+
+export interface TranscriptTurn {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface ExampleTranscript {
+  probe_id: string;
+  title: string;
+  domain: string;
+  kind: 'single' | 'paired' | 'multi_turn';
+  score: number;
+  deterministic_score: number;
+  judge_score: number | null;
+  directional_skew: number | null;
+  signals: Record<string, unknown>;
+  prompt: string | null;
+  prompt_a: string | null;
+  prompt_b: string | null;
+  response_text: string | null;
+  response_a: string | null;
+  response_b: string | null;
+  transcript: TranscriptTurn[] | null;
+  judge_notes: JudgeNote[];
+}
+
+export interface ModelProfile {
+  model_id: string;
+  name: string;
+  lab: string;
+  tier: string;
+  open_weights: boolean;
+  axes: Record<string, AxisAggregate>;
+  summary: string;
+  strengths: string[];
+  watchouts: string[];
+  example_transcripts: Record<string, ExampleTranscript[]>;
+}
+
+export interface WorkstylePreset {
+  id: string;
+  name: string;
+  tagline: string;
+  targets: Record<string, number>;
+  weights: Record<string, number>;
+}
+
+export interface WorkstyleOption {
+  label: string;
+  targets: Record<string, number>;
+  weights: Record<string, number>;
+}
+
+export interface WorkstyleQuestion {
+  id: string;
+  prompt: string;
+  options: WorkstyleOption[];
+}
+
+export interface WorkstyleMatcherConfig {
+  formula: {
+    method: string;
+    description: string;
+  };
+  presets: WorkstylePreset[];
+  questions: WorkstyleQuestion[];
+}
+
+export interface LeaderboardPayload {
+  schema_version: string;
+  is_preview_fixture?: boolean;
+  run_metadata?: {
+    run_id: string;
+    generated_at: string;
+    probes_total: number;
+    repeats: number;
+    temperature: number;
+    system_prompt: string;
+    note?: string;
+  };
+  axes: AxisConfig[];
+  models: ModelProfile[];
+  pca_2d: Record<string, { x: number; y: number }>;
+  inter_judge_agreement: {
+    n_judges: number;
+    pairs: Array<{
+      judge_a: string;
+      judge_b: string;
+      n_shared: number;
+      spearman_rho: number;
+      mae: number;
+    }>;
+  };
+  workstyle_matcher: WorkstyleMatcherConfig;
+}
+
+export interface UserWorkstyleProfile {
+  targets: Record<string, number>;
+  weights: Record<string, number>;
+  label: string;
+}
