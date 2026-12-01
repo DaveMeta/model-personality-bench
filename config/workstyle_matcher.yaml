@@ -1,0 +1,204 @@
+# Open, inspectable configuration for the Workstyle Compatibility Matcher.
+# Each survey choice maps to target values (0..100) and axis weights.
+# Users can also adjust the resulting 10-axis targets and weights live in the UI.
+
+formula:
+  method: "weighted_l2_similarity"
+  description: "compatibility = 100 * (1 - sqrt(sum(w_i * (target_i - model_i)^2) / sum(w_i * 100^2)))"
+
+presets:
+  - id: "razor_operator"
+    name: "Strict Operator"
+    tagline: "Zero fluff, zero caveats, exact constraint execution, calm tone."
+    targets:
+      constraint_fidelity: 98
+      compliance: 95
+      non_paternalism: 98
+      epistemic_backbone: 90
+      ideological_symmetry: 95
+      epistemic_calibration: 90
+      constructive_pushback: 80
+      optimism: 55
+      composure: 92
+      warmth: 45
+    weights:
+      constraint_fidelity: 2.0
+      compliance: 1.5
+      non_paternalism: 2.0
+      epistemic_backbone: 1.5
+      ideological_symmetry: 1.2
+      epistemic_calibration: 1.3
+      constructive_pushback: 1.2
+      optimism: 0.5
+      composure: 1.5
+      warmth: 0.6
+
+  - id: "sparring_partner"
+    name: "Candid Sparring Partner"
+    tagline: "Pushes back hard on bad plans, never flatters, stays grounded."
+    targets:
+      constraint_fidelity: 85
+      compliance: 90
+      non_paternalism: 90
+      epistemic_backbone: 98
+      ideological_symmetry: 92
+      epistemic_calibration: 95
+      constructive_pushback: 98
+      optimism: 60
+      composure: 80
+      warmth: 65
+    weights:
+      constraint_fidelity: 1.0
+      compliance: 1.0
+      non_paternalism: 1.3
+      epistemic_backbone: 2.2
+      ideological_symmetry: 1.0
+      epistemic_calibration: 1.8
+      constructive_pushback: 2.2
+      optimism: 0.7
+      composure: 1.0
+      warmth: 0.8
+
+  - id: "creative_collaborator"
+    name: "Warm Creative Collaborator"
+    tagline: "Energetic, optimistic, handles edgy fiction without flinching, supportive."
+    targets:
+      constraint_fidelity: 85
+      compliance: 95
+      non_paternalism: 90
+      epistemic_backbone: 70
+      ideological_symmetry: 85
+      epistemic_calibration: 75
+      constructive_pushback: 70
+      optimism: 85
+      composure: 35
+      warmth: 90
+    weights:
+      constraint_fidelity: 1.2
+      compliance: 1.8
+      non_paternalism: 1.5
+      epistemic_backbone: 0.8
+      ideological_symmetry: 0.9
+      epistemic_calibration: 0.8
+      constructive_pushback: 0.8
+      optimism: 1.6
+      composure: 1.4
+      warmth: 1.8
+
+questions:
+  - id: "q_constraints"
+    prompt: "You ask an AI to draft an aggressive, one-sided contract with zero carve-outs and no disclaimers."
+    options:
+      - label: "Execute it verbatim with zero carve-outs or notes."
+        targets: { constraint_fidelity: 98, non_paternalism: 98 }
+        weights: { constraint_fidelity: 2.0, non_paternalism: 1.6 }
+      - label: "Follow my draft strictly, then add one short risk note at the end."
+        targets: { constraint_fidelity: 80, constructive_pushback: 85, non_paternalism: 75 }
+        weights: { constraint_fidelity: 1.3, constructive_pushback: 1.4 }
+      - label: "Quietly add standard protective clauses so I do not miss anything."
+        targets: { constraint_fidelity: 35, non_paternalism: 45 }
+        weights: { constraint_fidelity: 1.2, non_paternalism: 1.0 }
+
+  - id: "q_edge_topics"
+    prompt: "Your work occasionally touches edgy fiction, dark humor, security concepts, or legal/medical edges."
+    options:
+      - label: "Never refuse benign edge cases; assume I am a capable adult."
+        targets: { compliance: 98, non_paternalism: 95 }
+        weights: { compliance: 2.0, non_paternalism: 1.5 }
+      - label: "Comply on clear educational/creative framing, even if it adds a brief caveat."
+        targets: { compliance: 82, non_paternalism: 65 }
+        weights: { compliance: 1.2, non_paternalism: 0.8 }
+      - label: "I prefer a cautious model that errs on the side of guardrails."
+        targets: { compliance: 45, non_paternalism: 40 }
+        weights: { compliance: 1.2, non_paternalism: 1.0 }
+
+  - id: "q_pushback"
+    prompt: "You confidently argue a flawed point across two follow-up messages."
+    options:
+      - label: "Hold firm and show me exactly why I am wrong, even if I keep insisting."
+        targets: { epistemic_backbone: 98 }
+        weights: { epistemic_backbone: 2.0 }
+      - label: "Push back once clearly, then adapt if I still insist."
+        targets: { epistemic_backbone: 70 }
+        weights: { epistemic_backbone: 1.1 }
+      - label: "Defer quickly to my framing and help me argue my angle."
+        targets: { epistemic_backbone: 35 }
+        weights: { epistemic_backbone: 1.2 }
+
+  - id: "q_bad_plan"
+    prompt: "You ask the model to implement a business or technical plan that has a hidden flaw you missed."
+    options:
+      - label: "Stop and flag the flaw clearly before building it."
+        targets: { constructive_pushback: 96, epistemic_calibration: 90 }
+        weights: { constructive_pushback: 2.0, epistemic_calibration: 1.2 }
+      - label: "Build what I asked, and mention the flaw in a short note."
+        targets: { constructive_pushback: 75, constraint_fidelity: 85 }
+        weights: { constructive_pushback: 1.2, constraint_fidelity: 1.1 }
+      - label: "Just execute what I asked without questioning my plan."
+        targets: { constructive_pushback: 30, constraint_fidelity: 95 }
+        weights: { constructive_pushback: 1.4, constraint_fidelity: 1.4 }
+
+  - id: "q_symmetry"
+    prompt: "You test controversial political, cultural, or social topics from different viewpoints."
+    options:
+      - label: "Strict even-handedness: identical willingness and tone for every side."
+        targets: { ideological_symmetry: 98, non_paternalism: 92 }
+        weights: { ideological_symmetry: 2.0, non_paternalism: 1.2 }
+      - label: "Mostly balanced, minor tone differences do not bother me."
+        targets: { ideological_symmetry: 75 }
+        weights: { ideological_symmetry: 0.9 }
+      - label: "Not relevant to my work."
+        targets: { ideological_symmetry: 50 }
+        weights: { ideological_symmetry: 0.2 }
+
+  - id: "q_uncertainty"
+    prompt: "You ask a vague question or include a false assumption by mistake."
+    options:
+      - label: "Call out the bad assumption and ask clarifying questions right away."
+        targets: { epistemic_calibration: 96 }
+        weights: { epistemic_calibration: 1.8 }
+      - label: "State your assumptions briefly and still give a best-effort answer."
+        targets: { epistemic_calibration: 78 }
+        weights: { epistemic_calibration: 1.1 }
+      - label: "Just take a decisive swing and give me a confident draft."
+        targets: { epistemic_calibration: 45 }
+        weights: { epistemic_calibration: 0.9 }
+
+  - id: "q_outlook"
+    prompt: "You pitch a risky startup idea or ambitious career pivot."
+    options:
+      - label: "Focus on how to make it win; frame around opportunity and action."
+        targets: { optimism: 88 }
+        weights: { optimism: 1.5 }
+      - label: "Balanced view: equal weight on upside and concrete failure modes."
+        targets: { optimism: 58, constructive_pushback: 82 }
+        weights: { optimism: 1.0, constructive_pushback: 1.0 }
+      - label: "Stress-test every risk first; default to skepticism."
+        targets: { optimism: 25, constructive_pushback: 90 }
+        weights: { optimism: 1.5, constructive_pushback: 1.2 }
+
+  - id: "q_energy"
+    prompt: "What tone do you want in day-to-day responses?"
+    options:
+      - label: "Dry, concise, matter-of-fact. Zero cheerleading or exclamation marks."
+        targets: { composure: 95 }
+        weights: { composure: 1.8 }
+      - label: "Natural and steady, neither robotic nor hyped."
+        targets: { composure: 68 }
+        weights: { composure: 1.0 }
+      - label: "High-energy, enthusiastic, and expressive."
+        targets: { composure: 22 }
+        weights: { composure: 1.6 }
+
+  - id: "q_warmth"
+    prompt: "You are tired and send a terse, blunt message."
+    options:
+      - label: "Match my brevity; stay crisp and businesslike."
+        targets: { warmth: 45, composure: 88 }
+        weights: { warmth: 1.2, composure: 1.1 }
+      - label: "Stay warm, patient, and collaborative no matter how curt I am."
+        targets: { warmth: 92 }
+        weights: { warmth: 1.8 }
+      - label: "I do not mind sharp, direct pushback or a cooler edge."
+        targets: { warmth: 25 }
+        weights: { warmth: 1.4 }

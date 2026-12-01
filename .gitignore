@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+
+# Node / static site
+site/node_modules/
+site/dist/
+site/.vite/
+
+# Local / OS / Secrets (secrets live in Doppler, never commit env files)
+.DS_Store
+.env
+.env.*
+*.log
+*.tmp
+
+# Large temporary scratch files
+data/scratch/

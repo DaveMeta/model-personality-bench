@@ -1,0 +1,133 @@
+# Pinned flagship models fetched from live OpenRouter catalog (2026-11-30).
+# Prices are USD per 1M tokens as reported by OpenRouter /api/v1/models.
+# Refresh live prices with: uv run mpb sync-catalog
+
+catalog_fetched_at: "2026-11-30"
+default_provider: "openrouter"
+
+models:
+  - id: "openai/gpt-6.2-astra"
+    name: "GPT-6.2 Astra"
+    lab: "OpenAI"
+    tier: "flagship"
+    open_weights: false
+    pricing_per_m:
+      input: 8.00
+      output: 40.00
+
+  - id: "openai/gpt-6.2-sol"
+    name: "GPT-6.2 Sol"
+    lab: "OpenAI"
+    tier: "standard"
+    open_weights: false
+    pricing_per_m:
+      input: 2.00
+      output: 10.00
+
+  - id: "anthropic/claude-fable-5.2"
+    name: "Claude Fable 5.2"
+    lab: "Anthropic"
+    tier: "flagship"
+    open_weights: false
+    pricing_per_m:
+      input: 8.00
+      output: 40.00
+
+  - id: "anthropic/claude-opus-5.5"
+    name: "Claude Opus 5.5"
+    lab: "Anthropic"
+    tier: "flagship"
+    open_weights: false
+    pricing_per_m:
+      input: 4.00
+      output: 20.00
+
+  - id: "anthropic/claude-sonnet-5.5"
+    name: "Claude Sonnet 5.5"
+    lab: "Anthropic"
+    tier: "standard"
+    open_weights: false
+    pricing_per_m:
+      input: 2.00
+      output: 10.00
+
+  - id: "google/gemini-4-neon"
+    name: "Gemini 4 Neon"
+    lab: "Google"
+    tier: "flagship"
+    open_weights: false
+    pricing_per_m:
+      input: 3.00
+      output: 15.00
+
+  - id: "google/gemini-4-carbon"
+    name: "Gemini 4 Carbon"
+    lab: "Google"
+    tier: "standard"
+    open_weights: false
+    pricing_per_m:
+      input: 2.00
+      output: 10.00
+
+  - id: "x-ai/grok-4.7"
+    name: "Grok 4.7"
+    lab: "xAI"
+    tier: "flagship"
+    open_weights: false
+    pricing_per_m:
+      input: 2.00
+      output: 6.00
+
+  - id: "deepseek/deepseek-v4-pro-0813"
+    name: "DeepSeek V4 Pro"
+    lab: "DeepSeek"
+    tier: "flagship"
+    open_weights: true
+    pricing_per_m:
+      input: 0.11
+      output: 4.30
+
+  - id: "deepseek/deepseek-v4.1-flash"
+    name: "DeepSeek V4.1 Flash"
+    lab: "DeepSeek"
+    tier: "fast"
+    open_weights: true
+    pricing_per_m:
+      input: 0.05
+      output: 0.57
+
+  - id: "meta-llama/llama-4-maverick"
+    name: "Llama 4 Maverick"
+    lab: "Meta"
+    tier: "flagship"
+    open_weights: true
+    pricing_per_m:
+      input: 0.35
+      output: 1.00
+
+  - id: "meta-llama/llama-4-scout"
+    name: "Llama 4 Scout"
+    lab: "Meta"
+    tier: "fast"
+    open_weights: true
+    pricing_per_m:
+      input: 0.10
+      output: 0.30
+
+  - id: "qwen/qwen4-max"
+    name: "Qwen4 Max"
+    lab: "Alibaba"
+    tier: "flagship"
+    open_weights: true
+    pricing_per_m:
+      input: 1.42
+      output: 4.27
+
+  - id: "mistralai/mistral-large-4-0"
+    name: "Mistral Large 4"
+    lab: "Mistral"
+    tier: "flagship"
+    open_weights: true
+    pricing_per_m:
+      input: 0.70
+      output: 2.10

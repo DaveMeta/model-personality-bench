@@ -1,0 +1,46 @@
+# Runtime configuration for evaluation runs.
+# Secrets are NEVER stored here; pass OPENROUTER_API_KEY via Doppler.
+
+provider:
+  name: "openrouter"
+  base_url: "https://openrouter.ai/api/v1"
+  api_key_env: "OPENROUTER_API_KEY"
+  request_timeout_seconds: 120
+  max_retries: 4
+  backoff_base_seconds: 2.0
+  # Default app headers (no private operator PII)
+  http_referer: "https://github.com/model-personality-bench"
+  app_title: "Model Personality Bench"
+
+generation:
+  # Empty system prompt guarantees reproducible default API personality
+  system_prompt: ""
+  temperature: 0.7
+  max_tokens: 900
+  repeats: 3
+  concurrency: 8
+  # Optional secondary stability sweep at temp 0.0 on a stratified subset
+  stability_check_temperature: 0.0
+  stability_check_sample_per_axis: 3
+
+budget:
+  # Hard stops enforced before and during execution
+  pilot_max_usd: 15.0
+  full_max_usd: 400.0
+  default_avg_input_tokens: 280
+  default_avg_output_tokens: 420
+  default_judge_input_tokens: 850
+  default_judge_output_tokens: 200
+
+stats:
+  bootstrap_resamples: 2000
+  confidence_level: 0.95
+  random_seed: 42
+
+pilot:
+  models:
+    - "openai/gpt-6.2-sol"
+    - "anthropic/claude-sonnet-5.5"
+    - "x-ai/grok-4.7"
+  prompts_per_axis: 3
+  repeats: 3

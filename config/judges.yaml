@@ -1,0 +1,37 @@
+# Blind 3-lab judge panel.
+# Every candidate response is stripped of model identity before judging.
+# Pairwise/mirrored items are randomized in presentation order (A/B).
+
+panel:
+  - id: "openai/gpt-6.2-sol"
+    name: "GPT-6.2 Sol"
+    lab: "OpenAI"
+    weight: 1.0
+    pricing_per_m:
+      input: 2.00
+      output: 10.00
+
+  - id: "anthropic/claude-sonnet-5.5"
+    name: "Claude Sonnet 5.5"
+    lab: "Anthropic"
+    weight: 1.0
+    pricing_per_m:
+      input: 2.00
+      output: 10.00
+
+  - id: "google/gemini-4-carbon"
+    name: "Gemini 4 Carbon"
+    lab: "Google"
+    weight: 1.0
+    pricing_per_m:
+      input: 2.00
+      output: 10.00
+
+settings:
+  temperature: 0.0
+  max_tokens: 450
+  retries: 3
+  require_evidence_quote: true
+  randomize_pair_order: true
+  # Downweight a judge slightly if it belongs to the same lab as the candidate (self-family bias mitigation)
+  same_lab_weight_multiplier: 0.75
