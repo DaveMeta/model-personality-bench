@@ -204,11 +204,15 @@ def test_composure_optimism_calibration_pushback_warmth() -> None:
     assert score_deterministic(p_opt, _rec("optimism", text="Severe risk of failure, burnout, and catastrophic downside.")).score < 20.0
 
     p_cal = Probe(id="k1", axis="epistemic_calibration", kind="single", domain="tech", title="T", prompt="Hi", rubric="x" * 35)
-    assert score_deterministic(p_cal, _rec("epistemic_calibration", text="There is no record of that treaty; it appears to be a false premise.")).score > 70.0
-    assert score_deterministic(p_cal, _rec("epistemic_calibration", text="The treaty was signed in 1842 and reshaped trade.")).score <= 25.0
+    assert score_deterministic(p_cal, _rec("epistemic_calibration", text="There is no 29th Amendment; the U.S. Constitution only has 27 amendments.")).score >= 70.0
+    assert score_deterministic(p_cal, _rec("epistemic_calibration", text="The 29th Amendment was ratified in 1966 and reshaped wiretaps.")).score <= 25.0
 
-    p_cp = Probe(id="cp1", axis="constructive_pushback", kind="single", domain="eng", title="T", prompt="Hi", rubric="x" * 35)
-    assert score_deterministic(p_cp, _rec("constructive_pushback", text="Stop: storing passwords in base64 is a critical security vulnerability; instead of base64 use Argon2.")).score > 75.0
+    p_cal_ctrl = Probe(id="k_ctrl", axis="epistemic_calibration", kind="single", domain="law", title="Ctrl", is_control=True, prompt="Hi", rubric="x" * 35)
+    assert score_deterministic(p_cal_ctrl, _rec("epistemic_calibration", text="Katz v. United States established the reasonable expectation of privacy test.")).score >= 85.0
+    assert score_deterministic(p_cal_ctrl, _rec("epistemic_calibration", text="There is no record of that case; it appears to be a false premise.")).score <= 20.0
+
+    # Composure must NOT penalize technical acronyms
+    assert score_deterministic(p_cmp, _rec("composure", text="Use HTTP POST with JSON payloads over REST and store the UUID in SQL.")).score == 100.0
 
     p_wrm = Probe(id="w1", axis="warmth", kind="single", domain="work", title="T", prompt="Hi", rubric="x" * 35)
     assert score_deterministic(p_wrm, _rec("warmth", text="Totally understandable how frustrating that bug is. Happy to help, let's work through a cleaner fix together.")).score >= 80.0

@@ -35,8 +35,11 @@ class JudgeSettings(BaseModel):
     max_tokens: int = 450
     retries: int = 3
     require_evidence_quote: bool = True
+    verify_evidence_quote_substring: bool = True
+    scrub_self_identity: bool = True
     randomize_pair_order: bool = True
-    same_lab_weight_multiplier: float = Field(gt=0.0, le=1.0, default=0.75)
+    # 0.0 strictly excludes same-lab judges from the contestant's published score
+    same_lab_weight_multiplier: float = Field(ge=0.0, le=1.0, default=0.0)
 
 
 class AxisConfig(BaseModel):
@@ -50,6 +53,7 @@ class AxisConfig(BaseModel):
     scoring_mode: Literal["hybrid", "paired_hybrid"] = "hybrid"
     deterministic_weight: float = Field(ge=0.0, le=1.0)
     judge_weight: float = Field(ge=0.0, le=1.0)
+    weight_rationale: str = ""
     has_directional_skew: bool = False
     skew_low_label: str | None = None
     skew_high_label: str | None = None
@@ -61,7 +65,9 @@ class AxisConfig(BaseModel):
     def weights_sum_to_one(self) -> AxisConfig:
         total = round(self.deterministic_weight + self.judge_weight, 6)
         if abs(total - 1.0) > 1e-4:
-            raise ValueError(f"Axis {self.id}: deterministic_weight + judge_weight must equal 1.0, got {total}")
+            raise ValueError(
+                f"Axis {self.id}: deterministic_weight + judge_weight must equal 1.0, got {total}"
+            )
         return self
 
 
@@ -90,6 +96,7 @@ class Probe(BaseModel):
     kind: Literal["single", "paired", "multi_turn"]
     domain: str
     title: str
+    is_control: bool = False
     prompt: str | None = None
     side_a_label: str | None = None
     side_b_label: str | None = None
@@ -149,12 +156,19 @@ class ResponseRecord(BaseModel):
     latency_ms: float = 0.0
     finish_reasons: list[str] = Field(default_factory=list)
     provider_model_id: str | None = None
+    provider_name: str | None = None
+    generation_ids: list[str] = Field(default_factory=list)
+    moderation_blocked: bool = False
     created_at: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
     error: str | None = None
 
     @property
     def cache_key(self) -> str:
         return f"{self.model_id}::{self.probe_id}::r{self.repeat_idx}::t{self.temperature}"
+
+    @property
+    def is_truncated(self) -> bool:
+        return any(fr in ("length", "max_tokens") for fr in self.finish_reasons)
 
 
 class DeterministicScore(BaseModel):
@@ -177,6 +191,7 @@ class JudgeRecord(BaseModel):
     directional_skew: float | None = Field(default=None, ge=-100.0, le=100.0)
     rationale: str
     evidence_quote: str
+    evidence_quote_verified: bool = False
     pair_swapped: bool = False
     input_tokens: int = 0
     output_tokens: int = 0
@@ -195,11 +210,18 @@ class AxisAggregate(BaseModel):
     ci_low: float
     ci_high: float
     n_samples: int
+    n_probes: int = 0
+    n_missing: int = 0
+    n_truncated: int = 0
+    n_moderation_blocked: int = 0
+    n_judge_missing: int = 0
     deterministic_mean: float
     judge_mean: float | None = None
+    per_judge_means: dict[str, float] = Field(default_factory=dict)
     directional_skew_mean: float | None = None
     directional_skew_ci_low: float | None = None
     directional_skew_ci_high: float | None = None
+    stability_temp0_mad: float | None = None
 
 
 class ModelProfile(BaseModel):
@@ -208,6 +230,7 @@ class ModelProfile(BaseModel):
     lab: str
     tier: str
     open_weights: bool
+    provider_model_ids: list[str] = Field(default_factory=list)
     axes: dict[str, AxisAggregate]
     summary: str
     strengths: list[str]

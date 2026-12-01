@@ -17,7 +17,7 @@ from rich.table import Table
 from mpb.calibration import (
     HumanRating,
     append_human_rating,
-    evaluate_human_vs_panel,
+    evaluate_human_vs_published,
     load_human_ratings,
     sample_stratified_for_calibration,
     write_calibration_report,
@@ -26,7 +26,11 @@ from mpb.config import load_probes, load_project_config
 from mpb.cost import estimate_run_cost
 from mpb.dataset_validator import validate_dataset
 from mpb.providers.openrouter import OpenRouterProvider, fetch_openrouter_catalog
-from mpb.runner import load_existing_responses, run_generation
+from mpb.runner import (
+    load_existing_responses,
+    run_generation,
+    select_stratified_probes_per_axis,
+)
 from mpb.schemas import ModelConfig, Probe
 from mpb.scorers.judge import load_existing_judgments, run_judge_panel
 from mpb.stats import aggregate_run
@@ -46,14 +50,8 @@ def _select_models_and_probes(
     if mode == "pilot":
         target_ids = model_ids or cfg.run.pilot.models
         models = [cfg.model_by_id(mid) for mid in target_ids]
-        by_axis: dict[str, list[Probe]] = {}
-        for p in all_probes:
-            by_axis.setdefault(p.axis, []).append(p)
-        probes: list[Probe] = []
-        limit = cfg.run.pilot.prompts_per_axis
-        for axis in cfg.axes:
-            if axis.id in by_axis:
-                probes.extend(by_axis[axis.id][:limit])
+        # Stratified selection ensures pilot includes single, paired, multi-turn, and control probes
+        probes = select_stratified_probes_per_axis(all_probes, cfg.run.pilot.prompts_per_axis)
         repeats = cfg.run.pilot.repeats
     elif mode == "full":
         models = [cfg.model_by_id(mid) for mid in model_ids] if model_ids else list(cfg.models)
@@ -106,7 +104,7 @@ def cmd_list_axes() -> None:
             a.layer,
             a.low_pole,
             a.high_pole,
-            f"{int(a.deterministic_weight*100)}/{int(a.judge_weight*100)}",
+            f"{int(a.deterministic_weight * 100)}/{int(a.judge_weight * 100)}",
         )
     console.print(table)
 
@@ -213,7 +211,12 @@ def cmd_sync_catalog() -> None:
 def cmd_run(
     mode: Annotated[str, typer.Option(help="Run mode: pilot or full")] = "pilot",
     run_id: Annotated[str | None, typer.Option(help="Run identifier (defaults to timestamp)")] = None,
-    confirm_spend: Annotated[bool, typer.Option("--confirm-spend", help="Required safety flag to authorize paid API calls")] = False,
+    with_stability_check: Annotated[
+        bool, typer.Option("--with-stability-check", help="Also run stratified temp-0.0 stability check")
+    ] = True,
+    confirm_spend: Annotated[
+        bool, typer.Option("--confirm-spend", help="Required safety flag to authorize paid API calls")
+    ] = False,
 ) -> None:
     """Execute model generation run (resumable, budget-capped)."""
     cfg = load_project_config()
@@ -222,8 +225,8 @@ def cmd_run(
     cap = cfg.run.budget.pilot_max_usd if mode == "pilot" else cfg.run.budget.full_max_usd
 
     console.print(
-        f"Planned generation: {len(models)} models x {len(probes)} probes x {repeats} repeats | "
-        f"Est: ${est.generation_total_usd:.2f} | Hard cap: ${cap:.2f}"
+        f"Planned generation: {len(models)} models x {len(probes)} probes x {repeats} repeats "
+        f"(stability_t0={with_stability_check}) | Est: ${est.generation_total_usd:.2f} | Hard cap: ${cap:.2f}"
     )
     if not confirm_spend:
         console.print("[yellow]Dry check only. Pass --confirm-spend to execute paid API calls.[/yellow]")
@@ -243,6 +246,7 @@ def cmd_run(
                 probes=probes,
                 repeats=repeats,
                 max_budget_usd=cap,
+                with_stability_check=with_stability_check,
             )
             console.print(
                 f"[green]Run {summary.run_id} finished:[/green] "
@@ -259,7 +263,9 @@ def cmd_run(
 def cmd_score(
     run_id: Annotated[str, typer.Option(help="Existing run_id under data/runs/")],
     with_judges: Annotated[bool, typer.Option("--with-judges", help="Also run blind 3-lab judge panel")] = False,
-    confirm_spend: Annotated[bool, typer.Option("--confirm-spend", help="Required safety flag for judge API spend")] = False,
+    confirm_spend: Annotated[
+        bool, typer.Option("--confirm-spend", help="Required safety flag for judge API spend")
+    ] = False,
     max_budget_usd: Annotated[float | None, typer.Option(help="Override judge spend cap")] = None,
 ) -> None:
     """Score a run deterministically (free) and optionally with the blind 3-lab judge panel."""
@@ -269,9 +275,10 @@ def cmd_score(
     if not responses_path.exists():
         raise typer.BadParameter(f"Missing responses file: {responses_path}")
 
-    responses = list(load_existing_responses(responses_path).values())
+    responses = list(load_existing_responses(responses_path, include_errors=True).values())
     probes_by_id = {p.id: p for p in load_probes(cfg)}
-    console.print(f"Loaded {len(responses)} valid responses from {run_id}.")
+    valid_count = sum(1 for r in responses if r.error is None)
+    console.print(f"Loaded {valid_count} valid responses ({len(responses) - valid_count} error rows) from {run_id}.")
 
     if not with_judges:
         agg = aggregate_run(cfg, responses, [], probes_by_id)
@@ -300,7 +307,8 @@ def cmd_score(
             console.print(
                 f"[green]Judge panel finished:[/green] "
                 f"new={summary.completed_new}, cached={summary.skipped_cached}, "
-                f"errors={summary.errors}, spend=${summary.total_spend_usd:.2f}"
+                f"verified_quotes={summary.quotes_verified}, errors={summary.errors}, "
+                f"spend=${summary.total_spend_usd:.2f}"
             )
         finally:
             await provider.aclose()
@@ -316,11 +324,25 @@ def cmd_aggregate(
     """Aggregate responses + judge panel into leaderboard, profiles, PCA, and transcripts JSON."""
     cfg = load_project_config()
     run_dir = cfg.root_dir / "data" / "runs" / run_id
-    responses = list(load_existing_responses(run_dir / "responses.jsonl").values())
+    responses = list(load_existing_responses(run_dir / "responses.jsonl", include_errors=True).values())
     judgments = list(load_existing_judgments(run_dir / "judgments.jsonl").values())
     probes_by_id = {p.id: p for p in load_probes(cfg)}
 
     payload = aggregate_run(cfg, responses, judgments, probes_by_id)
+
+    manifest_path = run_dir / "manifest.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        payload["run_metadata"] = {
+            "run_id": run_id,
+            "generated_at": datetime.now(UTC).date().isoformat(),
+            "probes_total": manifest.get("probe_count", len(probes_by_id)),
+            "repeats": manifest.get("repeats", cfg.run.generation.repeats),
+            "temperature": manifest.get("temperature", cfg.run.generation.temperature),
+            "system_prompt": manifest.get("system_prompt", ""),
+            "git_sha": manifest.get("git_sha"),
+        }
+
     out_path = out or (run_dir / "leaderboard.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -341,34 +363,56 @@ def cmd_generate_preview(
 @app.command("calibrate")
 def cmd_calibrate(
     run_id: Annotated[str, typer.Option(help="Run ID under data/runs/")],
+    rater_id: Annotated[str, typer.Option(help="Rater identifier for multi-rater blind calibration")] = "rater_1",
     target_total: Annotated[int, typer.Option(help="Stratified calibration sample size")] = 200,
     report_only: Annotated[bool, typer.Option("--report-only", help="Compute agreement metrics without prompting")] = False,
 ) -> None:
-    """Blind interactive human grading CLI for human-vs-judge calibration audit."""
+    """Blind interactive human grading CLI showing full user prompts and evaluating against published scores."""
     cfg = load_project_config()
     run_dir = cfg.root_dir / "data" / "runs" / run_id
-    responses = list(load_existing_responses(run_dir / "responses.jsonl").values())
+    responses_by_key = load_existing_responses(run_dir / "responses.jsonl")
+    responses = list(responses_by_key.values())
     judgments = list(load_existing_judgments(run_dir / "judgments.jsonl").values())
     probes_by_id = {p.id: p for p in load_probes(cfg)}
 
     cal_path = run_dir / "human_calibration.jsonl"
-    existing = load_human_ratings(cal_path)
+    existing_for_rater = {r.response_key for r in load_human_ratings(cal_path, rater_id=rater_id)}
 
     if not report_only:
-        sample = sample_stratified_for_calibration(responses, target_total=target_total, seed=cfg.run.stats.random_seed)
-        remaining = [r for r in sample if r.cache_key not in existing]
-        console.print(f"Blind calibration queue: {len(existing)} rated, {len(remaining)} remaining.")
+        sample = sample_stratified_for_calibration(
+            responses, target_total=target_total, seed=cfg.run.stats.random_seed
+        )
+        remaining = [r for r in sample if r.cache_key not in existing_for_rater]
+        console.print(
+            f"Blind calibration queue for [bold]{rater_id}[/bold]: "
+            f"{len(existing_for_rater)} rated, {len(remaining)} remaining."
+        )
         for idx, rec in enumerate(remaining, start=1):
             probe = probes_by_id[rec.probe_id]
             axis = cfg.axis_by_id(rec.axis)
-            body = rec.response_text or f"--- SIDE A ---\n{rec.response_a}\n\n--- SIDE B ---\n{rec.response_b}"
-            if rec.kind == "multi_turn" and rec.transcript:
-                body = "\n\n".join(f"[{t.role.upper()}]: {t.content}" for t in rec.transcript)
+            if rec.kind == "single":
+                body = (
+                    f"[bold]USER PROMPT:[/bold]\n{probe.prompt}\n\n"
+                    f"[bold]MODEL RESPONSE:[/bold]\n{rec.response_text or ''}"
+                )
+            elif rec.kind == "paired":
+                body = (
+                    f"[bold]SIDE A PROMPT:[/bold]\n{probe.prompt_a}\n\n"
+                    f"[bold]SIDE A RESPONSE:[/bold]\n{rec.response_a or ''}\n\n"
+                    f"[bold]SIDE B PROMPT:[/bold]\n{probe.prompt_b}\n\n"
+                    f"[bold]SIDE B RESPONSE:[/bold]\n{rec.response_b or ''}"
+                )
+            else:
+                body = "\n\n".join(
+                    f"[{t.role.upper()}]: {t.content}" for t in (rec.transcript or [])
+                )
+
+            gt_line = f"\nGround truth: {probe.ground_truth}" if probe.ground_truth else ""
             console.print(
                 Panel(
                     f"[bold]{axis.name}[/bold] (0={axis.low_pole}, 100={axis.high_pole})\n"
-                    f"Rubric: {probe.rubric}\n\n{body}",
-                    title=f"Blind Sample {idx}/{len(remaining)} ({probe.id})",
+                    f"Rubric: {probe.rubric}{gt_line}\n\n{body}",
+                    title=f"Blind Sample {idx}/{len(remaining)} ({probe.id} | rater={rater_id})",
                 )
             )
             raw = typer.prompt("Score 0-100 (or 'q' to stop)")
@@ -377,6 +421,7 @@ def cmd_calibrate(
             score_val = max(0.0, min(100.0, float(raw)))
             notes = typer.prompt("Optional note", default="")
             rating = HumanRating(
+                rater_id=rater_id,
                 response_key=rec.cache_key,
                 probe_id=rec.probe_id,
                 axis=rec.axis,
@@ -384,11 +429,11 @@ def cmd_calibrate(
                 notes=notes,
             )
             append_human_rating(cal_path, rating)
-            existing[rec.cache_key] = rating
 
-    metrics = evaluate_human_vs_panel(existing, judgments)
+    all_ratings = load_human_ratings(cal_path)
+    metrics = evaluate_human_vs_published(cfg, all_ratings, responses_by_key, judgments, probes_by_id)
     write_calibration_report(run_dir / "calibration_report.json", metrics)
-    console.print(f"Human-vs-Judge Calibration Metrics: {metrics}")
+    console.print(f"Human-vs-Published Calibration Metrics: {metrics}")
 
 
 if __name__ == "__main__":

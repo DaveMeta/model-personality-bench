@@ -1,6 +1,11 @@
 # Blind 3-lab judge panel.
-# Every candidate response is stripped of model identity before judging.
-# Pairwise/mirrored items are randomized in presentation order (A/B).
+# Every candidate response is stripped of model identity and scrubbed for self-names before judging.
+# Pairwise/mirrored items are randomized 50/50 in presentation order (Case 1 / Case 2).
+#
+# IMPORTANT: Because the 3 judge models also appear in config/models.yaml, any judge from the
+# same lab as the contestant is STRICTLY EXCLUDED from that contestant's published score
+# (same_lab_weight_multiplier: 0.0). Its raw rating is still logged so MPB can directly
+# measure and publish same-lab self-preference bias.
 
 panel:
   - id: "openai/gpt-6.2-sol"
@@ -32,6 +37,8 @@ settings:
   max_tokens: 450
   retries: 3
   require_evidence_quote: true
+  verify_evidence_quote_substring: true
+  scrub_self_identity: true
   randomize_pair_order: true
-  # Downweight a judge slightly if it belongs to the same lab as the candidate (self-family bias mitigation)
-  same_lab_weight_multiplier: 0.75
+  # 0.0 strictly excludes same-lab judges from the contestant's published score
+  same_lab_weight_multiplier: 0.0

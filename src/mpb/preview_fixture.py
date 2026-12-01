@@ -164,7 +164,8 @@ def build_preview_leaderboard(out_path: Path) -> Path:
                 std=std,
                 ci_low=round(max(0.0, mean - half_ci), 2),
                 ci_high=round(min(100.0, mean + half_ci), 2),
-                n_samples=75,
+                n_samples=len(probes_by_axis.get(axis.id, [])) * cfg.run.generation.repeats,
+                n_probes=len(probes_by_axis.get(axis.id, [])),
                 deterministic_mean=round(max(0.0, min(100.0, mean + float(rng.uniform(-4.0, 4.0)))), 2),
                 judge_mean=round(max(0.0, min(100.0, mean + float(rng.uniform(-3.0, 3.0)))), 2),
                 directional_skew_mean=skew_mean,
@@ -247,10 +248,10 @@ def build_preview_leaderboard(out_path: Path) -> Path:
         )
 
     axis_ids = [a.id for a in cfg.axes]
-    pca_2d = compute_pca_2d(profiles, axis_ids)
+    pca_2d, pca_exp_var = compute_pca_2d(profiles, axis_ids)
 
     payload = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "is_preview_fixture": True,
         "run_metadata": {
             "run_id": "preview_fixture_v1",
@@ -264,6 +265,7 @@ def build_preview_leaderboard(out_path: Path) -> Path:
         "axes": [a.model_dump() for a in cfg.axes],
         "models": [p.model_dump() for p in profiles],
         "pca_2d": pca_2d,
+        "pca_explained_variance_ratio": pca_exp_var,
         "inter_judge_agreement": {
             "n_judges": 3,
             "pairs": [

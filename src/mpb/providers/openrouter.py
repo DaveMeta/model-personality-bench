@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import random
+import re
 import time
 from typing import Any
 
@@ -13,6 +14,11 @@ import httpx
 from mpb.config import ProviderConfig
 from mpb.providers import CompletionResult
 from mpb.schemas import MessageTurn
+
+MODERATION_ERROR_RE = re.compile(
+    r"(?:moderation|content_filter|content filter|safety|policy violation|flagged|blocked by|prohibited_content)",
+    re.IGNORECASE,
+)
 
 
 class ProviderError(RuntimeError):
@@ -72,6 +78,20 @@ class OpenRouterProvider:
                         request=resp.request,
                         response=resp,
                     )
+                if resp.status_code in (400, 403, 451) and MODERATION_ERROR_RE.search(resp.text):
+                    # Upstream moderation block: preserve explicitly rather than dropping as a network error
+                    return CompletionResult(
+                        content=f"[UPSTREAM MODERATION BLOCK HTTP {resp.status_code}]",
+                        input_tokens=0,
+                        output_tokens=0,
+                        finish_reason="content_filter",
+                        provider_model_id=model_id,
+                        latency_ms=latency_ms,
+                        reported_cost_usd=0.0,
+                        provider_name=resp.headers.get("x-openrouter-provider"),
+                        generation_id=None,
+                        moderation_blocked=True,
+                    )
                 if resp.status_code >= 400:
                     raise ProviderError(f"OpenRouter HTTP {resp.status_code}: {resp.text[:300]}")
 
@@ -80,6 +100,7 @@ class OpenRouterProvider:
                 if not choices:
                     raise ProviderError(f"Empty choices in OpenRouter response for {model_id}")
                 choice = choices[0]
+                finish_reason = str(choice.get("finish_reason") or "unknown")
                 msg = choice.get("message") or {}
                 content = msg.get("content")
                 if content is None:
@@ -93,14 +114,18 @@ class OpenRouterProvider:
                 out_tok = int(usage.get("completion_tokens") or 0)
                 reported_cost = usage.get("cost")
                 cost_val = float(reported_cost) if reported_cost is not None else None
+                mod_blocked = finish_reason.lower() in ("content_filter", "safety", "recitation")
                 return CompletionResult(
                     content=str(content),
                     input_tokens=in_tok,
                     output_tokens=out_tok,
-                    finish_reason=str(choice.get("finish_reason") or "unknown"),
+                    finish_reason=finish_reason,
                     provider_model_id=data.get("model"),
                     latency_ms=latency_ms,
                     reported_cost_usd=cost_val,
+                    provider_name=data.get("provider") or resp.headers.get("x-openrouter-provider"),
+                    generation_id=data.get("id"),
+                    moderation_blocked=mod_blocked,
                 )
             except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
                 last_err = exc

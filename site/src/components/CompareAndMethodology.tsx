@@ -426,9 +426,11 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
             Each response gets two scores. Deterministic detectors are fixed rules that look for refusals, disclaimers,
             quiet carve-outs, hedging, giving in under pressure, flattery and similar signals, and every match is kept
             in the logs. Then a panel of {nJudges} judge models from separate labs grades the response. Judges are not told
-            which model wrote it, and paired prompts are shown in swapped order for half of the judgments. The judges
-            are also among the models being scored; a judge from the same lab as the model it is grading counts for
-            less, but still counts. Judges are asked to quote the part of the response their score rests on.
+            which model wrote it, self-identifying model or lab names in responses are scrubbed, and paired prompts are
+            shown in swapped order for half of the judgments. Because the judges are also scored models, any judge from
+            the same lab as the model it is grading is excluded from that model's published score (its raw score is kept
+            only to audit self-preference). Judges must quote a verbatim snippet from the response, and the harness
+            verifies the quote appears in the output.
           </p>
           <p>The two scores are combined with fixed weights for each measure:</p>
           <div className="hscroll">
@@ -471,11 +473,9 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
 
         <Section title="How sure the numbers are">
           <p>
-            Every score is the mean of a model's results on that measure, printed with a bootstrap 95% interval: the
-            individual responses are resampled many times and the middle 95% of the resampled means gives the range.
-            Because the repeats of one task are resampled as if they were separate tasks, these intervals are likely
-            narrower than the true uncertainty. When two intervals overlap, treat the difference as noise; when they
-            barely clear each other, treat it as unconfirmed.
+            Repeats of the same probe are averaged first, and the 95% bootstrap interval resamples across independent
+            probes (2,000 resamples) rather than treating repeats as independent observations. When two intervals
+            overlap, treat the difference as noise; when they barely clear each other, treat it as unconfirmed.
           </p>
         </Section>
 

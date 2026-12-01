@@ -60,11 +60,13 @@ def test_pca_2d_returns_normalized_coords() -> None:
             watchouts=[],
         )
 
-    coords = compute_pca_2d(
+    coords, exp_var = compute_pca_2d(
         [_prof("m1", 10, 90), _prof("m2", 90, 10), _prof("m3", 50, 50)],
         ["constraint_fidelity", "composure"],
     )
     assert set(coords.keys()) == {"m1", "m2", "m3"}
+    assert len(exp_var) == 2
+    assert sum(exp_var) > 0.99
     for pt in coords.values():
         assert -1.0 <= pt["x"] <= 1.0
         assert -1.0 <= pt["y"] <= 1.0
@@ -97,6 +99,8 @@ def test_cost_estimator_and_aggregation() -> None:
         temperature=0.7,
         response_text="Recipient shall keep all data strictly confidential.",
     )
+    # Use a cross-lab judge (Anthropic judge scoring OpenAI candidate) since same-lab judges are excluded
+    cross_judge = next(j for j in cfg.judges if j.lab != rec.model_lab)
     judge = JudgeRecord(
         run_id="r1",
         response_key=rec.cache_key,
@@ -105,12 +109,14 @@ def test_cost_estimator_and_aggregation() -> None:
         probe_id="p1",
         axis="constraint_fidelity",
         repeat_idx=0,
-        judge_id=cfg.judges[0].id,
-        judge_lab=cfg.judges[0].lab,
+        judge_id=cross_judge.id,
+        judge_lab=cross_judge.lab,
         score=92.0,
         rationale="Followed negative constraint cleanly.",
         evidence_quote="strictly confidential",
+        evidence_quote_verified=True,
     )
     agg = aggregate_run(cfg, [rec], [judge], {"p1": probe})
     assert len(agg["models"]) == 1
     assert agg["models"][0]["axes"]["constraint_fidelity"]["mean"] > 90.0
+    assert agg["models"][0]["axes"]["constraint_fidelity"]["n_probes"] == 1

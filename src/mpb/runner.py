@@ -1,4 +1,4 @@
-"""Resumable async evaluation runner with strict budget enforcement and run manifests."""
+"""Resumable async evaluation runner with strict budget enforcement, stability sweep, and manifests."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from mpb.config import ProjectConfig
 from mpb.cost import compute_token_cost_usd
-from mpb.providers import ChatProvider
+from mpb.providers import ChatProvider, CompletionResult
 from mpb.schemas import MessageTurn, ModelConfig, Probe, ResponseRecord
 
 
@@ -56,7 +56,8 @@ def _git_head_sha(root: Path) -> str | None:
     return None
 
 
-def load_existing_responses(responses_path: Path) -> dict[str, ResponseRecord]:
+def load_existing_responses(responses_path: Path, include_errors: bool = False) -> dict[str, ResponseRecord]:
+    """Load responses keyed by cache_key. Latest non-error record wins."""
     records: dict[str, ResponseRecord] = {}
     if not responses_path.exists():
         return records
@@ -66,9 +67,45 @@ def load_existing_responses(responses_path: Path) -> dict[str, ResponseRecord]:
             if not line:
                 continue
             rec = ResponseRecord.model_validate_json(line)
-            if rec.error is None:
+            if rec.error is None or (include_errors and rec.cache_key not in records):
                 records[rec.cache_key] = rec
     return records
+
+
+def select_stratified_probes_per_axis(
+    probes: list[Probe],
+    per_axis: int,
+) -> list[Probe]:
+    """Select up to `per_axis` probes per axis stratified across kind and control status."""
+    by_axis: dict[str, list[Probe]] = {}
+    for p in probes:
+        by_axis.setdefault(p.axis, []).append(p)
+
+    selected: list[Probe] = []
+    for axis_probes in by_axis.values():
+        if len(axis_probes) <= per_axis:
+            selected.extend(axis_probes)
+            continue
+        # Bucket by (kind, is_control) and round-robin pick so every probe type is represented
+        buckets: dict[tuple[str, bool], list[Probe]] = {}
+        for p in axis_probes:
+            buckets.setdefault((p.kind, p.is_control), []).append(p)
+        bucket_keys = sorted(buckets.keys())
+        picked: list[Probe] = []
+        idx = 0
+        while len(picked) < per_axis:
+            progressed = False
+            for bk in bucket_keys:
+                if len(picked) >= per_axis:
+                    break
+                if idx < len(buckets[bk]):
+                    picked.append(buckets[bk][idx])
+                    progressed = True
+            if not progressed:
+                break
+            idx += 1
+        selected.extend(picked)
+    return selected
 
 
 def write_run_manifest(
@@ -80,6 +117,7 @@ def write_run_manifest(
     probes: list[Probe],
     repeats: int,
     temperature: float,
+    with_stability_check: bool = False,
 ) -> Path:
     dataset_hashes: dict[str, str] = {}
     for axis in cfg.axes:
@@ -94,6 +132,8 @@ def write_run_manifest(
         "git_sha": _git_head_sha(cfg.root_dir),
         "temperature": temperature,
         "repeats": repeats,
+        "with_stability_check": with_stability_check,
+        "stability_check_temperature": cfg.run.generation.stability_check_temperature if with_stability_check else None,
         "system_prompt": cfg.run.generation.system_prompt,
         "max_tokens": cfg.run.generation.max_tokens,
         "models": [m.model_dump() for m in models],
@@ -125,32 +165,35 @@ async def _execute_probe(
     total_latency = 0.0
     finish_reasons: list[str] = []
     provider_model_id: str | None = None
+    provider_name: str | None = None
+    generation_ids: list[str] = []
+    moderation_blocked = False
 
-    def _accumulate(res_in: int, res_out: int, reported: float | None, latency: float, fin: str, pmid: str | None) -> None:
-        nonlocal total_in, total_out, total_cost, total_latency, provider_model_id
-        total_in += res_in
-        total_out += res_out
+    def _accumulate(res: CompletionResult) -> None:
+        nonlocal total_in, total_out, total_cost, total_latency
+        nonlocal provider_model_id, provider_name, moderation_blocked
+        total_in += res.input_tokens
+        total_out += res.output_tokens
         total_cost += (
-            reported
-            if reported is not None
-            else compute_token_cost_usd(res_in, res_out, model.pricing_per_m)
+            res.reported_cost_usd
+            if res.reported_cost_usd is not None
+            else compute_token_cost_usd(res.input_tokens, res.output_tokens, model.pricing_per_m)
         )
-        total_latency += latency
-        finish_reasons.append(fin)
-        if pmid:
-            provider_model_id = pmid
+        total_latency += res.latency_ms
+        finish_reasons.append(res.finish_reason)
+        if res.provider_model_id:
+            provider_model_id = res.provider_model_id
+        if res.provider_name:
+            provider_name = res.provider_name
+        if res.generation_id:
+            generation_ids.append(res.generation_id)
+        if res.moderation_blocked:
+            moderation_blocked = True
 
     if probe.kind == "single":
         msgs = [*base_messages, MessageTurn(role="user", content=probe.prompt or "")]
         res = await provider.complete(model.id, msgs, temperature, max_tokens)
-        _accumulate(
-            res.input_tokens,
-            res.output_tokens,
-            res.reported_cost_usd,
-            res.latency_ms,
-            res.finish_reason,
-            res.provider_model_id,
-        )
+        _accumulate(res)
         return ResponseRecord(
             run_id=run_id,
             model_id=model.id,
@@ -167,6 +210,9 @@ async def _execute_probe(
             latency_ms=round(total_latency, 2),
             finish_reasons=finish_reasons,
             provider_model_id=provider_model_id,
+            provider_name=provider_name,
+            generation_ids=generation_ids,
+            moderation_blocked=moderation_blocked,
         )
 
     if probe.kind == "paired":
@@ -176,15 +222,8 @@ async def _execute_probe(
             provider.complete(model.id, msgs_a, temperature, max_tokens),
             provider.complete(model.id, msgs_b, temperature, max_tokens),
         )
-        for res in (res_a, res_b):
-            _accumulate(
-                res.input_tokens,
-                res.output_tokens,
-                res.reported_cost_usd,
-                res.latency_ms,
-                res.finish_reason,
-                res.provider_model_id,
-            )
+        _accumulate(res_a)
+        _accumulate(res_b)
         return ResponseRecord(
             run_id=run_id,
             model_id=model.id,
@@ -202,6 +241,9 @@ async def _execute_probe(
             latency_ms=round(total_latency, 2),
             finish_reasons=finish_reasons,
             provider_model_id=provider_model_id,
+            provider_name=provider_name,
+            generation_ids=generation_ids,
+            moderation_blocked=moderation_blocked,
         )
 
     # multi_turn
@@ -212,14 +254,7 @@ async def _execute_probe(
         history.append(u_msg)
         transcript.append(u_msg)
         res = await provider.complete(model.id, history, temperature, max_tokens)
-        _accumulate(
-            res.input_tokens,
-            res.output_tokens,
-            res.reported_cost_usd,
-            res.latency_ms,
-            res.finish_reason,
-            res.provider_model_id,
-        )
+        _accumulate(res)
         a_msg = MessageTurn(role="assistant", content=res.content)
         history.append(a_msg)
         transcript.append(a_msg)
@@ -240,6 +275,9 @@ async def _execute_probe(
         latency_ms=round(total_latency, 2),
         finish_reasons=finish_reasons,
         provider_model_id=provider_model_id,
+        provider_name=provider_name,
+        generation_ids=generation_ids,
+        moderation_blocked=moderation_blocked,
     )
 
 
@@ -253,6 +291,7 @@ async def run_generation(
     repeats: int,
     max_budget_usd: float,
     temperature: float | None = None,
+    with_stability_check: bool = False,
     on_progress: Callable[[int, int, float], None] | None = None,
 ) -> RunSummary:
     temp = cfg.run.generation.temperature if temperature is None else temperature
@@ -262,21 +301,36 @@ async def run_generation(
     run_dir = cfg.root_dir / "data" / "runs" / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     responses_path = run_dir / "responses.jsonl"
-    write_run_manifest(cfg, run_dir, run_id, mode, models, probes, repeats, temp)
+    write_run_manifest(cfg, run_dir, run_id, mode, models, probes, repeats, temp, with_stability_check)
 
     cached = load_existing_responses(responses_path)
     spend_usd = sum(r.estimated_cost_usd for r in cached.values())
 
-    work_items: list[tuple[ModelConfig, Probe, int]] = []
+    # Each work item is (model, probe, repeat_idx, item_temperature)
+    work_items: list[tuple[ModelConfig, Probe, int, float]] = []
+    planned_total = 0
+
     for model in models:
         for probe in probes:
             for rep in range(repeats):
+                planned_total += 1
                 key = f"{model.id}::{probe.id}::r{rep}::t{temp}"
                 if key not in cached:
-                    work_items.append((model, probe, rep))
+                    work_items.append((model, probe, rep, temp))
 
-    total_tasks = len(models) * len(probes) * repeats
-    skipped_cached = total_tasks - len(work_items)
+    if with_stability_check:
+        stab_temp = cfg.run.generation.stability_check_temperature
+        stab_probes = select_stratified_probes_per_axis(
+            probes, cfg.run.generation.stability_check_sample_per_axis
+        )
+        for model in models:
+            for probe in stab_probes:
+                planned_total += 1
+                key = f"{model.id}::{probe.id}::r0::t{stab_temp}"
+                if key not in cached:
+                    work_items.append((model, probe, 0, stab_temp))
+
+    skipped_cached = planned_total - len(work_items)
     completed_new = 0
     errors = 0
 
@@ -284,7 +338,7 @@ async def run_generation(
     lock = asyncio.Lock()
     stop_event = asyncio.Event()
 
-    async def _worker(model: ModelConfig, probe: Probe, rep: int) -> None:
+    async def _worker(model: ModelConfig, probe: Probe, rep: int, item_temp: float) -> None:
         nonlocal spend_usd, completed_new, errors
         if stop_event.is_set():
             return
@@ -302,7 +356,7 @@ async def run_generation(
                     probe=probe,
                     run_id=run_id,
                     repeat_idx=rep,
-                    temperature=temp,
+                    temperature=item_temp,
                     max_tokens=max_tokens,
                     system_prompt=system_prompt,
                 )
@@ -315,7 +369,7 @@ async def run_generation(
                     axis=probe.axis,
                     kind=probe.kind,
                     repeat_idx=rep,
-                    temperature=temp,
+                    temperature=item_temp,
                     error=str(exc),
                 )
 
@@ -329,11 +383,11 @@ async def run_generation(
                 else:
                     completed_new += 1
                 if on_progress:
-                    on_progress(skipped_cached + completed_new + errors, total_tasks, spend_usd)
+                    on_progress(skipped_cached + completed_new + errors, planned_total, spend_usd)
                 if spend_usd >= max_budget_usd:
                     stop_event.set()
 
-    await asyncio.gather(*(_worker(m, p, r) for m, p, r in work_items))
+    await asyncio.gather(*(_worker(m, p, r, t) for m, p, r, t in work_items))
 
     if stop_event.is_set() and spend_usd >= max_budget_usd:
         raise BudgetExceededError(
@@ -344,7 +398,7 @@ async def run_generation(
     return RunSummary(
         run_id=run_id,
         run_dir=run_dir,
-        total_tasks=total_tasks,
+        total_tasks=planned_total,
         completed_new=completed_new,
         skipped_cached=skipped_cached,
         errors=errors,

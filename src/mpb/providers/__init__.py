@@ -17,6 +17,9 @@ class CompletionResult:
     provider_model_id: str | None
     latency_ms: float
     reported_cost_usd: float | None = None
+    provider_name: str | None = None
+    generation_id: str | None = None
+    moderation_blocked: bool = False
 
 
 class ChatProvider(Protocol):
