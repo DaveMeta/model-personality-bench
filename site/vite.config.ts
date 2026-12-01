@@ -1,8 +1,63 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
+import { resolve } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import siteConfig from './site.config.json';
+import { buildOgPng, pageDescription, pageTitle, readPayload } from './scripts/ogImage';
+
+const DATA_PATH = resolve(__dirname, 'public/data/leaderboard.json');
+const FONT_DIR = resolve(__dirname, 'scripts/fonts');
+
+/** Social link previews (manual §10b): meta tags in index.html and og.png, both from leaderboard.json. */
+function socialPreview(): Plugin {
+  const siteUrl = siteConfig.siteUrl.replace(/\/$/, '');
+  const abs = (path: string) => (siteUrl ? `${siteUrl}/${path}` : `./${path}`);
+  let isBuild = false;
+  return {
+    name: 'mpb-social-preview',
+    configResolved(config) {
+      isBuild = config.command === 'build';
+      if (isBuild && !siteUrl) {
+        config.logger.warn(
+          '\n[mpb] site.config.json has no siteUrl: link previews will use relative URLs, which X and LinkedIn ignore. Set it before launch.\n'
+        );
+      }
+    },
+    transformIndexHtml() {
+      const data = readPayload(DATA_PATH);
+      const title = `${pageTitle(data)} · Model Personality Bench`;
+      const description = pageDescription(data);
+      const meta = (attr: 'name' | 'property', key: string, content: string) => ({
+        tag: 'meta',
+        attrs: { [attr]: key, content },
+        injectTo: 'head' as const,
+      });
+      return [
+        { tag: 'title', children: title, injectTo: 'head' as const },
+        meta('name', 'description', description),
+        meta('property', 'og:type', 'website'),
+        meta('property', 'og:title', pageTitle(data)),
+        meta('property', 'og:description', description),
+        meta('property', 'og:image', abs('og.png')),
+        meta('property', 'og:image:width', '1200'),
+        meta('property', 'og:image:height', '630'),
+        meta('property', 'og:image:alt', `Heatmap of ${data.models.length} AI models across ${data.axes.length} behavioral measures`),
+        ...(siteUrl ? [meta('property', 'og:url', `${siteUrl}/`)] : []),
+        meta('name', 'twitter:card', 'summary_large_image'),
+        meta('name', 'twitter:title', pageTitle(data)),
+        meta('name', 'twitter:description', description),
+        meta('name', 'twitter:image', abs('og.png')),
+      ];
+    },
+    generateBundle() {
+      const data = readPayload(DATA_PATH);
+      const address = (siteUrl || 'Model Personality Bench').replace(/^https?:\/\//, '');
+      this.emitFile({ type: 'asset', fileName: 'og.png', source: buildOgPng(data, address, FONT_DIR) });
+    },
+  };
+}
 
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss()],
-})
+  plugins: [react(), tailwindcss(), socialPreview()],
+});

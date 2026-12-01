@@ -13,6 +13,7 @@ import {
   skewSideText,
 } from '../utils/analytics';
 import { downloadHeatmap } from '../utils/svgExport';
+import { heatmapFinding } from '../utils/findings';
 import { DISPLAY } from '../config';
 import {
   Choice,
@@ -171,12 +172,18 @@ export function PersonalityHeatmap({
   ];
 
   const GROUP_GAP = 10;
+  const headline = heatmapFinding(rows, columns);
 
   return (
     <Panel
       id="heatmap"
-      figure="Figure 1"
-      title="Behavioral personality by model"
+      figure="Figure 1 · Personality heatmap"
+      title={headline}
+      headlineText={headline}
+      share={{
+        format: 'portrait',
+        caption: `Scores 0 to 100, with 95% intervals. Darker means further toward the behavior named under each column.`,
+      }}
       definition={
         <>
           Scores from 0 to 100 on {axes.length} measures. The ± figure under each score is its 95% interval. Darker
@@ -285,7 +292,7 @@ export function PersonalityHeatmap({
         <>
         <p className="mb-2 text-[0.875rem] text-ink-3 lg:hidden">Scroll the table sideways to see every measure.</p>
         <div className="hscroll" onMouseLeave={() => setHover(null)}>
-          <table className="border-separate border-spacing-[2px] text-left">
+          <table data-share-target className="border-separate border-spacing-[2px] bg-paper text-left">
             <thead>
               <tr>
                 <th className="sticky left-0 z-20 bg-paper shadow-[2px_0_0_0_#fff]" />

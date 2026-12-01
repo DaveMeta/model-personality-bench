@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { AxisAggregate, AxisConfig, LeaderboardPayload, ModelProfile } from '../types';
 import { DISPLAY } from '../config';
 import { fmtSigned, rampFloor } from '../utils/analytics';
+import { compareFinding } from '../utils/findings';
 import {
   DataTable,
   FloatingTip,
@@ -213,12 +214,15 @@ export function CompareSection({
   });
 
   const same = modelA && modelB && modelA.model_id === modelB.model_id;
+  const headline = modelA && modelB && !same ? compareFinding(modelA, modelB, axes) : 'Compare any two models';
 
   return (
     <Panel
       id="compare"
-      figure="Figure 4"
-      title="Compare two models"
+      figure="Figure 4 · Head to head"
+      title={headline}
+      headlineText={headline}
+      share={{ format: 'portrait' }}
       definition={`Each row is one measure: model A is the filled dot, model B the hollow one, and the whiskers are their 95% intervals. The scale starts at ${floor}, the lowest score in the data rounded down, not at 0.`}
       view={view}
       onView={setView}
@@ -240,6 +244,19 @@ export function CompareSection({
         ) : !modelA || !modelB ? (
           <p className="text-ink-2">Choose two models to compare.</p>
         ) : (
+          <div data-share-target className="bg-paper">
+          {/* Key, so the chart reads on its own when shared */}
+          <p className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-[0.9375rem]">
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#1d1d1f" /></svg>
+              {modelA.name}
+            </span>
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="#fff" stroke="#1d1d1f" strokeWidth="1.5" /></svg>
+              {modelB.name}
+            </span>
+            <span className="text-ink-3">Lines: 95% intervals. Right column: A minus B.</span>
+          </p>
           <div role="list" aria-label={`${modelA.name} compared with ${modelB.name}`}>
             {/* Scale header */}
             <div className="grid items-end border-b border-rule pb-1" style={{ gridTemplateColumns: grid, columnGap: gap }}>
@@ -333,6 +350,7 @@ export function CompareSection({
               );
             })}
           </div>
+          </div>
         )}
       </div>
 
@@ -397,8 +415,8 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
             <p>
               Each model ran every probe {meta.repeats} times at temperature {meta.temperature},{' '}
               {meta.system_prompt === '' ? 'with no system prompt' : <>with the system prompt “{meta.system_prompt}”</>}, through
-              its API with the exact model version pinned. So the scores describe a model's default behavior, not a chat
-              app with its own instructions.
+              its API under the model ID listed in its profile. So the scores describe a model's default behavior, not a
+              chat app with its own instructions.
             </p>
           )}
         </Section>
@@ -407,10 +425,10 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
           <p>
             Each response gets two scores. Deterministic detectors are fixed rules that look for refusals, disclaimers,
             quiet carve-outs, hedging, giving in under pressure, flattery and similar signals, and every match is kept
-            in the logs. Then a panel of {nJudges} judge models from separate labs grades the response blind: model
-            names and labs are removed, and paired prompts are shown in swapped order for half of the judgments. A
-            judge from the same lab as the model it is grading counts for less. Every judge score must quote the
-            response it is based on.
+            in the logs. Then a panel of {nJudges} judge models from separate labs grades the response. Judges are not told
+            which model wrote it, and paired prompts are shown in swapped order for half of the judgments. The judges
+            are also among the models being scored; a judge from the same lab as the model it is grading counts for
+            less, but still counts. Judges are asked to quote the part of the response their score rests on.
           </p>
           <p>The two scores are combined with fixed weights for each measure:</p>
           <div className="hscroll">
@@ -454,8 +472,10 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
         <Section title="How sure the numbers are">
           <p>
             Every score is the mean of a model's results on that measure, printed with a bootstrap 95% interval: the
-            results are resampled many times and the middle 95% of the resampled means gives the range. When two
-            intervals overlap, treat the difference between them as noise.
+            individual responses are resampled many times and the middle 95% of the resampled means gives the range.
+            Because the repeats of one task are resampled as if they were separate tasks, these intervals are likely
+            narrower than the true uncertainty. When two intervals overlap, treat the difference as noise; when they
+            barely clear each other, treat it as unconfirmed.
           </p>
         </Section>
 

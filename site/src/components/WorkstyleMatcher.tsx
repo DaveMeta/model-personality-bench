@@ -228,6 +228,16 @@ export function WorkstyleMatcher({
     stateText = 'your targets';
   }
 
+  /* Headline: the best fit for the current target (manual §4) */
+  const forWhom = !effectiveSource
+    ? firstPreset?.name ?? null
+    : effectiveSource.kind === 'preset'
+      ? matcher.presets.find((x) => x.id === effectiveSource.id)?.name ?? null
+      : 'your answers';
+  const headline = best
+    ? `Best fit for ${forWhom === 'your answers' ? 'how you work' : forWhom ?? 'your target'}: ${best.model.name}, fit ${best.fit.score.toFixed(1)} of 100`
+    : 'Which model fits how you work?';
+
   /* ---------------- downloads and table ---------------- */
 
   const csv = () => {
@@ -276,8 +286,10 @@ export function WorkstyleMatcher({
   return (
     <Panel
       id="find-your-model"
-      figure="Figure 3"
-      title="Find your model"
+      figure="Figure 3 · Find your model"
+      title={headline}
+      headlineText={headline}
+      share={{ format: 'portrait' }}
       definition="How close each model's scores sit to a target you set, as a fit from 0 to 100. 100 means the model matches every target exactly."
       view={view}
       onView={setView}
@@ -286,8 +298,8 @@ export function WorkstyleMatcher({
         view === 'chart' && (
           <p className="max-w-[46rem]">
             Fit compares each model's score with your target on every measure you set, weighted by how much that
-            measure matters to you. Measures without a target are not counted. Fit has no interval of its own, so fits
-            within about one point of each other are effectively tied.
+            measure matters to you. Measures without a target are not counted. Fit ignores the uncertainty in each model's
+            scores, so small differences in fit between models don't mean much.
             {belowScale && ` Fits below ${DISPLAY.fitScaleMin} sit at the left edge as hollow dots.`} Select a model to
             see its arithmetic.
           </p>
@@ -681,7 +693,7 @@ function RankingPlot({
   ));
 
   return (
-    <div>
+    <div data-share-target className="bg-paper">
       {/* scale */}
       <div className={`${ROW} pb-1`}>
         <div className={INNER}>
@@ -749,6 +761,7 @@ function RankingPlot({
               </button>
               <button
                 type="button"
+                data-share-hide
                 onClick={() => onProfile(model)}
                 className="self-start justify-self-end pt-1.5 text-[0.9375rem] text-accent underline underline-offset-2 sm:self-center sm:pt-0"
                 aria-label={`Open the profile of ${model.name}`}

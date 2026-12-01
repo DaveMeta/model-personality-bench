@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { AxisConfig, ModelProfile, UserWorkstyleProfile } from '../types';
 import { DISPLAY, TRAIT_SPACE_VIEWS } from '../config';
 import { computeWorkstyleCompatibility, pearson } from '../utils/analytics';
+import { pairFinding, pcaFinding } from '../utils/findings';
 import {
   Choice,
   DataTable,
@@ -677,13 +678,32 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
 
   /* ---------------------------------------------------------------- */
   /* Render                                                            */
+  /* Headline: a finding for the current view (manual §4) */
+  const headline = useMemo(() => {
+    if (isPca) {
+      const withPca = models.filter((m) => pca2d[m.model_id]);
+      const lead = (comp: 'x' | 'y') =>
+        axes
+          .map((a) => {
+            const ms = withPca.filter((m) => m.axes[a.id]);
+            return { axis: a, r: pearson(ms.map((m) => m.axes[a.id].mean), ms.map((m) => pca2d[m.model_id][comp])) };
+          })
+          .filter((d) => Number.isFinite(d.r))
+          .sort((a, b) => Math.abs(b.r) - Math.abs(a.r))[0]?.axis.name ?? null;
+      return pcaFinding(lead('x'), lead('y'));
+    }
+    return xAxis && yAxis ? pairFinding(models, xAxis, yAxis) : 'Where the models sit on two measures';
+  }, [isPca, models, axes, pca2d, xAxis, yAxis]);
+
   /* ---------------------------------------------------------------- */
 
   return (
     <Panel
       id="trait-space"
-      figure="Figure 2"
-      title="Where the models sit on two measures"
+      figure="Figure 2 · Trait map"
+      title={headline}
+      headlineText={headline}
+      share={{ format: 'landscape', caption: isPca ? undefined : 'Each dot is a model. Lines through it are 95% intervals. Hollow dots are open-weight models.' }}
       definition={definition}
       view={view}
       onView={setView}
@@ -698,6 +718,8 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
           <p className="text-ink-2">No model has scores on both of these measures.</p>
         ) : (
           <svg
+            data-share-target
+            style={{ fontFamily: "'Source Sans 3 Variable', 'Source Sans 3', system-ui, sans-serif" }}
             ref={svgRef}
             width={width}
             height={layout.height}
@@ -705,7 +727,6 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
             role="img"
             aria-label={`Scatter of ${points.length} models: ${xTitle.name} across, ${yTitle.name} up.`}
             className="block select-none overflow-visible"
-            style={{ fontFamily: 'var(--font-sans)' }}
             onMouseLeave={() => setHover(null)}
           >
             {/* Y title and notes */}

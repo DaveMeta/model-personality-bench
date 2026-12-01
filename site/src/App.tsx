@@ -96,8 +96,6 @@ export function App() {
 
   const isPreview = Boolean(data.is_preview_fixture);
   const meta = data.run_metadata;
-  const nOperational = data.axes.filter((a) => a.layer === 'operational').length;
-  const nTemperament = data.axes.length - nOperational;
 
   const selectCell = (model: ModelProfile, axis: AxisConfig) => setSelectedCell({ model, axis });
 
@@ -114,17 +112,17 @@ export function App() {
         <header className="mx-auto max-w-[1180px] px-4 pt-10 pb-8 sm:px-8 sm:pt-14">
           <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
             <div className="max-w-[46rem]">
-              <h1 className="font-serif text-[2.125rem] leading-[1.1] sm:text-[2.75rem]">Model Personality Bench</h1>
-              <p className="mt-2 font-serif text-[1.3125rem] italic leading-snug text-ink-2">
-                How {data.models.length} language models behave when you hand them work
-              </p>
-              <p className="mt-5 text-[1.125rem]">
-                Each model got {meta ? `the same ${meta.probes_total} tasks` : 'the same tasks'}
-                {meta?.system_prompt === '' ? ' with no system prompt' : ''}
-                {meta ? `, ${meta.repeats} times each` : ''}. We scored what it actually did. Did it follow
-                instructions? Did it refuse, lecture, or cave when pushed? Did it treat both sides of an argument the
-                same? That gives {data.axes.length} measures: {nOperational} about how it works with you and{' '}
-                {nTemperament} about how it sounds. Click any score to read the transcripts behind it.
+              <div className="text-[0.875rem] font-semibold uppercase tracking-[0.08em] text-ink-3">Model Personality Bench</div>
+              <h1 className="mt-2 font-serif text-[2.125rem] leading-[1.1] sm:text-[2.75rem]">
+                The personalities of {data.models.length} leading AI models, charted
+              </h1>
+              <p className="mt-4 text-[1.1875rem] leading-relaxed">
+                Some models do exactly what you ask. Others add caveats you didn't want, lecture you, give in when you
+                push back, or treat one side of a debate differently from the other. We measured each of these behaviors
+                directly, from {meta ? `${meta.probes_total} real tasks` : 'real tasks'}
+                {meta ? ` run ${meta.repeats} times on every model` : ''}
+                {meta?.system_prompt === '' ? ' with no system prompt' : ''}. These are not self-report quizzes:{' '}
+                {data.axes.length} measures, each scored 0 to 100, and every score links to the transcripts behind it.
               </p>
             </div>
             {meta && (

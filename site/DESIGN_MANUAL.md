@@ -47,12 +47,15 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
   `#compare`, `#method`.
 - Page max width 1180px; side padding 32px (16px under 640px). Panels span the full content width.
 - **Panel anatomy, always in this order:**
-  1. Title (Source Serif 4, 28px).
-  2. One-line definition in plain words (Source Sans 3, 17px, ink-2).
-  3. Tab row: `Chart | Table | Download | Share`, then the figure's own controls on the same line or the next.
-  4. The chart (or the table).
-  5. Legend and notes (15px, ink-2).
-  6. Foot, above a rule: "Data source: Model Personality Bench, run <id>" on the left, the licence from `config.ts` on the right (MIT, as `pyproject.toml` declares).
+  1. Kicker: figure number and the figure's plain name ("Figure 1 · Personality heatmap"), 14px caps, ink-3.
+  2. Headline (Source Serif 4, 28px): **a finding computed from the data**, stated plainly so a reader knows what
+     to take away ("Models split most on composure: Llama 4 Scout 54, DeepSeek V4 Pro 89"). Never a
+     hardcoded claim; it must stay true when the data changes. If no finding applies, use a direct question.
+  3. One-line definition in plain words (Source Sans 3, 17px, ink-2).
+  4. Tab row: `Chart | Table | Download | Share`, then the figure's own controls on the same line or the next.
+  5. The chart (or the table).
+  6. Legend and notes (15px, ink-2).
+  7. Foot, above a rule: "Data source: Model Personality Bench, run <id>" on the left, the licence from `config.ts` on the right (MIT, as `pyproject.toml` declares).
 - Panel: 1px `rule` border, 24px padding (16px under 640px), no radius, no shadow. 32px between panels.
 - Prose inside panels and in the header stays under 46rem wide.
 
@@ -168,6 +171,29 @@ No lab colours anywhere. Labs are named in text.
   the source line ("Model Personality Bench, run <id>, <date> · MIT licence"). Preview data adds the red line
   "Preview data: placeholder scores, not measurements" and a faint diagonal watermark.
 - CSV: model, lab, open weights, axis, score, ci_low, ci_high, n, skew, skew_ci_low, skew_ci_high.
+
+## 10b. Sharing
+
+Every figure must survive being screenshotted, posted and seen out of context.
+
+- **Share menu** (the Share tab): Save image · Post on X · Post on LinkedIn · Copy link. On devices with the Web
+  Share API and file support, "Save image" becomes "Share image" and opens the system share sheet with the PNG.
+- **Social image** of any figure: a self-contained PNG card rendered from the live figure at 2x.
+  - Formats: 1200×675 (landscape) for scatter-like figures; 1080×1350 (portrait) for the heatmap, ranking,
+    compare and model cards, chosen per figure so text stays at least 13.5px at 1x.
+  - Card anatomy: "MODEL PERSONALITY BENCH" kicker; the figure's finding headline (serif, up to 2 lines); the
+    chart; a footer with the source line, the site address, and the date. Preview data adds the red line and a
+    faint diagonal "PREVIEW DATA" watermark, always.
+  - The card must read correctly with no surrounding page: the headline says what the chart shows, and axis or
+    pole labels are inside the image.
+- **Post text** for X and LinkedIn is the finding headline plus the section link. Links open the platform's own
+  share page in a new tab. Nothing is posted by the site itself.
+- **Link previews**: `index.html` carries Open Graph and Twitter card tags (title, description,
+  `summary_large_image`). The preview image `og.png` (1200×630) is generated from `leaderboard.json` at build
+  time, so new data gets a new preview with no code edit. The public site address comes from
+  `site/site.config.json` (`siteUrl`); when it is empty the build warns and uses relative URLs.
+- **Page headline**: the H1 states what the page is, definitively: "The personalities of N leading AI models,
+  charted", with N from the data. "Model Personality Bench" is the brand kicker above it.
 
 ## 11. Data contract
 

@@ -1,6 +1,9 @@
 import type { AxisConfig, ModelProfile } from '../types';
+import { useContext, useRef, useState } from 'react';
 import { readSkew } from '../utils/analytics';
-import { CloseButton, Overlay, Strip } from './ui';
+import { profileFinding } from '../utils/findings';
+import { canShareImages, deliverImage, renderSocialCard, sectionUrl } from '../utils/socialCard';
+import { CloseButton, Overlay, RunContext, Strip, sourceLine } from './ui';
 
 interface ModelProfileModalProps {
   model: ModelProfile;
@@ -12,6 +15,27 @@ interface ModelProfileModalProps {
 
 export function ModelProfileModal({ model, models, axes, onClose, onInspectAxis }: ModelProfileModalProps) {
   const others = models.filter((m) => m.model_id !== model.model_id);
+  const run = useContext(RunContext);
+  const fingerprintRef = useRef<HTMLElement | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const headline = profileFinding(model, models, axes);
+  const url = sectionUrl('heatmap');
+
+  const shareImage = async (mode: 'save' | 'share') => {
+    const node = fingerprintRef.current;
+    if (!node) return;
+    setStatus('Preparing image…');
+    try {
+      const blob = await renderSocialCard({ node, headline, format: 'portrait', source: sourceLine(run), isPreview: run.isPreview });
+      const slug = model.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const filename = `model-personality-bench-${slug}${run.isPreview ? '-preview' : ''}.png`;
+      setStatus(await deliverImage(blob, filename, mode, { title: headline, text: `${headline} ${url}` }));
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') setStatus(null);
+      else setStatus(`Image failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+  const canShareFiles = canShareImages();
 
   return (
     <Overlay label={`Profile of ${model.name}`} onClose={onClose} side="center">
@@ -22,6 +46,30 @@ export function ModelProfileModal({ model, models, axes, onClose, onInspectAxis 
             {model.open_weights ? 'open weights' : 'closed weights'}
           </div>
           <h2 className="mt-1 font-serif text-[2rem] leading-tight text-ink">{model.name}</h2>
+          <p className="mt-1 max-w-[42rem] text-[1.0625rem] text-ink-2">{headline}</p>
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[0.9375rem]">
+            <button type="button" className="text-accent underline underline-offset-2" onClick={() => shareImage('save')}>
+              Save profile image for social
+            </button>
+            {canShareFiles && (
+              <button type="button" className="text-accent underline underline-offset-2" onClick={() => shareImage('share')}>
+                Share image
+              </button>
+            )}
+            <a
+              href={`https://x.com/intent/post?text=${encodeURIComponent(headline)}&url=${encodeURIComponent(url)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-accent"
+            >
+              Post on X
+            </a>
+            {status && (
+              <span role="status" className="text-ink-2">
+                {status}
+              </span>
+            )}
+          </p>
         </div>
         <CloseButton label="Close profile" />
       </header>
@@ -34,13 +82,13 @@ export function ModelProfileModal({ model, models, axes, onClose, onInspectAxis 
           <TextList heading="Watch out for" items={model.watchouts} empty="Nothing flagged." />
         </div>
 
-        <section className="mt-7 border-t border-rule pt-5" aria-labelledby="profile-fingerprint">
+        <section ref={fingerprintRef} className="mt-7 border-t border-rule bg-paper pt-5" aria-labelledby="profile-fingerprint">
           <h3 id="profile-fingerprint" className="text-[1.125rem] font-semibold">
             Fingerprint
           </h3>
           <p className="mt-1 max-w-[46rem] text-[0.9375rem] text-ink-2">
-            The dark mark is this model, the blue band its 95% interval, and the grey ticks the other models. Select
-            a measure to read its transcripts.
+            The dark mark is this model, the blue band its 95% interval, and the grey ticks the other models.{' '}
+            <span data-share-hide>Select a measure to read its transcripts.</span>
           </p>
 
           <ul className="mt-3">

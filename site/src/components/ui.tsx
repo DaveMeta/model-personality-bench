@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { DISPLAY } from '../config';
+import { canShareImages, deliverImage, renderSocialCard, sectionUrl, type CardFormat } from '../utils/socialCard';
 
 /* ------------------------------------------------------------------ */
 /* Run context: what every figure's source line needs                  */
@@ -43,6 +44,8 @@ export function Panel({
   id,
   figure,
   title,
+  headlineText,
+  share,
   definition,
   view,
   onView,
@@ -52,8 +55,14 @@ export function Panel({
   children,
 }: {
   id: string;
+  /** Kicker: "Figure 1 · Personality heatmap". */
   figure?: string;
+  /** Headline: a finding computed from the data (manual §4). */
   title: ReactNode;
+  /** Plain-text headline for social images and post text. Required when the panel can be shared as an image. */
+  headlineText?: string;
+  /** Social image format; omit for panels without a chart (manual §10b). */
+  share?: { format: CardFormat; caption?: string };
   definition?: ReactNode;
   view?: PanelView;
   onView?: (v: PanelView) => void;
@@ -63,22 +72,47 @@ export function Panel({
   children: ReactNode;
 }) {
   const run = useContext(RunContext);
-  const [menu, setMenu] = useState<'download' | null>(null);
+  const [menu, setMenu] = useState<'download' | 'share' | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const chartRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!status) return;
-    const t = window.setTimeout(() => setStatus(null), 2400);
+    const t = window.setTimeout(() => setStatus(null), 3200);
     return () => window.clearTimeout(t);
   }, [status]);
 
-  const share = async () => {
-    const url = `${location.origin}${location.pathname}#${id}`;
+  const url = sectionUrl(id);
+  const postText = headlineText ?? (typeof title === 'string' ? title : 'Model Personality Bench');
+
+  const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(url);
       setStatus('Link copied');
     } catch {
       setStatus(url);
+    }
+  };
+
+  const shareImage = async (mode: 'save' | 'share') => {
+    const root = chartRef.current;
+    if (!root || !share) return;
+    const node = (root.querySelector('[data-share-target]') as HTMLElement | null) ?? root;
+    setStatus('Preparing image…');
+    try {
+      const blob = await renderSocialCard({
+        node,
+        headline: postText,
+        format: share.format,
+        caption: share.caption,
+        source: sourceLine(run),
+        isPreview: run.isPreview,
+      });
+      const filename = `model-personality-bench-${id}${run.isPreview ? '-preview' : ''}.png`;
+      setStatus(await deliverImage(blob, filename, mode, { title: postText, text: `${postText} ${url}` }));
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') setStatus(null);
+      else setStatus(`Image failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
@@ -92,11 +126,15 @@ export function Panel({
     }
   };
 
+  const canShareFiles = canShareImages();
+  const xUrl = `https://x.com/intent/post?text=${encodeURIComponent(postText)}&url=${encodeURIComponent(url)}`;
+  const liUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
+
   return (
     <section id={id} className="scroll-mt-16 border border-rule bg-paper px-4 py-5 sm:px-6 sm:py-6">
       {figure && <div className="text-[0.875rem] font-semibold uppercase tracking-[0.08em] text-ink-3">{figure}</div>}
-      <h2 className="font-serif text-[1.75rem] leading-tight text-ink">{title}</h2>
-      {definition && <p className="mt-1 max-w-[46rem] text-[1.0625rem] text-ink-2">{definition}</p>}
+      <h2 className="mt-1 max-w-[52rem] font-serif text-[1.75rem] leading-tight text-ink">{title}</h2>
+      {definition && <p className="mt-2 max-w-[46rem] text-[1.0625rem] text-ink-2">{definition}</p>}
 
       {(onView || downloads || controls) && (
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -122,7 +160,12 @@ export function Panel({
                   Download
                 </button>
               )}
-              <button type="button" onClick={share}>
+              <button
+                type="button"
+                aria-pressed={menu === 'share'}
+                aria-expanded={menu === 'share'}
+                onClick={() => setMenu(menu === 'share' ? null : 'share')}
+              >
                 Share
               </button>
             </div>
@@ -131,7 +174,7 @@ export function Panel({
         </div>
       )}
 
-      {(menu === 'download' || status) && (
+      {(menu || status) && (
         <div className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[0.9375rem]">
           {menu === 'download' &&
             downloads?.map((d) => (
@@ -139,6 +182,29 @@ export function Panel({
                 {d.label}
               </button>
             ))}
+          {menu === 'share' && (
+            <>
+              {share && (
+                <button type="button" className="text-accent underline underline-offset-2" onClick={() => shareImage('save')}>
+                  Save image for social
+                </button>
+              )}
+              {share && canShareFiles && (
+                <button type="button" className="text-accent underline underline-offset-2" onClick={() => shareImage('share')}>
+                  Share image
+                </button>
+              )}
+              <a href={xUrl} target="_blank" rel="noopener noreferrer" className="text-accent">
+                Post on X
+              </a>
+              <a href={liUrl} target="_blank" rel="noopener noreferrer" className="text-accent">
+                Post on LinkedIn
+              </a>
+              <button type="button" className="text-accent underline underline-offset-2" onClick={copyLink}>
+                Copy link
+              </button>
+            </>
+          )}
           {status && (
             <span role="status" className="text-ink-2">
               {status}
@@ -147,7 +213,9 @@ export function Panel({
         </div>
       )}
 
-      <div className="mt-5">{children}</div>
+      <div ref={chartRef} className="mt-5">
+        {children}
+      </div>
 
       {legend && <div className="mt-4 text-[0.9375rem] leading-relaxed text-ink-2">{legend}</div>}
 
