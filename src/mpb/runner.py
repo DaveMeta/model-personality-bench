@@ -368,6 +368,9 @@ async def run_generation(
                     reasoning_effort=cfg.run.generation.reasoning_effort,
                 )
             except Exception as exc:  # noqa: BLE001
+                err_text = str(exc)
+                if "HTTP 402" in err_text:
+                    stop_event.set()
                 rec = ResponseRecord(
                     run_id=run_id,
                     model_id=model.id,
@@ -377,7 +380,7 @@ async def run_generation(
                     kind=probe.kind,
                     repeat_idx=rep,
                     temperature=item_temp,
-                    error=str(exc),
+                    error=err_text,
                 )
 
             async with lock:
