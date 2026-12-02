@@ -1,0 +1,27 @@
+{
+  "name": "model-personality-bench",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-15",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "env": {
+    "staging": {
+      "name": "model-personality-bench-staging"
+    },
+    "production": {
+      "name": "model-personality-bench",
+      "routes": [
+        {
+          "pattern": "davidbarthwell.com/personality-bench",
+          "zone_name": "davidbarthwell.com"
+        },
+        {
+          "pattern": "davidbarthwell.com/personality-bench/*",
+          "zone_name": "davidbarthwell.com"
+        }
+      ]
+    }
+  }
+}

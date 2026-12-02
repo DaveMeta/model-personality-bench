@@ -1,5 +1,7 @@
 # Methodology audit (2026-12-01), for the harness owner
 
+> **Status (2026-12-02): Resolved in commits `d33c402` and `9665d77`.** All 7 Must-Fix items and the Should-Fix items below (probe-level cluster bootstrap CIs, strict same-lab judge exclusion + leniency centering + self-preference audit, identity scrubbing, verified evidence quotes, control probes on Calibration and Pushback, temp-0 stability sweep, explicit missing/truncated/moderation accounting, per-axis Krippendorff's alpha, standardized PCA with explained variance, tightened Constraint Fidelity regexes, and blind pairwise human calibration showing prompts) have been implemented and verified with 27 passing unit/regression tests and the `pilot_v1` run.
+
 An independent reviewer read `docs/`, `config/`, `src/mpb/` and `datasets/v1/` (read-only, no API calls). I
 re-checked the items marked **verified** in the code myself. Nothing here has been fixed: the harness was out
 of scope for the site pass. All of it can be fixed before the first paid run, because no real results exist yet.
