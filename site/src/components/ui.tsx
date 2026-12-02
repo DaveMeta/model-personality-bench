@@ -234,7 +234,7 @@ export function Panel({
 /* Controls                                                             */
 /* ------------------------------------------------------------------ */
 
-/** Inline text options: "Label: a · b · c". */
+/** Unified pill selector used across every figure: "Label: [a] [b] [c]". */
 export function Choice<T extends string>({
   label,
   value,
@@ -247,10 +247,10 @@ export function Choice<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <span className="inline-flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[0.9375rem]">
-      {label && <span className="text-ink-3">{label}:</span>}
+    <span className="inline-flex flex-wrap items-center gap-1.5 text-[0.9375rem]">
+      {label && <span className="mr-1 text-[0.875rem] text-ink-3">{label}:</span>}
       {options.map(([key, text]) => (
-        <button key={key} type="button" className="opt" aria-pressed={value === key} onClick={() => onChange(key)}>
+        <button key={key} type="button" className="pill" aria-pressed={value === key} onClick={() => onChange(key)}>
           {text}
         </button>
       ))}

@@ -181,9 +181,12 @@ Clicking any model opens its full profile card (`ModelProfileModal`), also direc
 
 ## 8. Interaction
 
-- Tabs are a joined row of text buttons with 1px borders. The active tab has `tab-on` background and `accent`
-  text. Figure controls are labelled selects or text options ("Order: similar together · by lab"), and the
-  active option is underlined in accent.
+- **Unified selection convention:** Every option selector across every chart (single-select or multi-select) uses
+  the exact same `.pill` style: warm paper border (`#e4e0d8` on `#faf8f4`) when inactive, switching to crisp teal
+  tint (`#e6f0f0` fill, `#1b5e63` border and semibold text) when selected. Multi-select controls that key chart
+  series colors (like the 10-axis fingerprint tracer) keep the same unified pill and place a small colored dot
+  swatch inside rather than multi-colored solid buttons. Underlines are reserved strictly for page navigation
+  (sticky section nav) and inline links.
 - Download: Figure 1 offers SVG and PNG of the current view plus CSV of all scores; other figures offer CSV of their
   table. Share copies the section's URL.
 - Hover detail appears next to the thing hovered, never in a distant banner. Touch: a tap opens the detail view.

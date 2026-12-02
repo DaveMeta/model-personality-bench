@@ -675,7 +675,7 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
               setViewId(CUSTOM);
               setHover(null);
             }}
-            className="border border-rule px-2.5 py-1 text-[0.875rem] text-ink-2 hover:border-ink-3 hover:text-ink"
+            className="pill"
           >
             Swap axes
           </button>

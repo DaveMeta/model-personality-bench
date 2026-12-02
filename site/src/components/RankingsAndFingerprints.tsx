@@ -221,8 +221,8 @@ export function RankingsAndFingerprints({
   };
 
   const controls = (
-    <div className="flex flex-wrap items-center gap-2 text-[0.9375rem]">
-      <span className="mr-1 text-ink-3">Scale:</span>
+    <div className="flex flex-wrap items-center gap-1.5 text-[0.9375rem]">
+      <span className="mr-1 text-[0.875rem] text-ink-3">Scale:</span>
       {orderedAxes.map((a) => {
         const active = a.id === axis?.id;
         return (
@@ -234,11 +234,7 @@ export function RankingsAndFingerprints({
               setAxisId(a.id);
               setHoverModelId(null);
             }}
-            className={`border px-2.5 py-1 text-[0.875rem] leading-tight transition-colors ${
-              active
-                ? 'border-ink bg-ink font-semibold text-paper'
-                : 'border-rule bg-canvas text-ink-2 hover:border-ink-3 hover:text-ink'
-            }`}
+            className="pill"
           >
             {SCALE_EXPLAINERS[a.id]?.chip ?? a.short_name}
           </button>
@@ -604,8 +600,8 @@ export function RankingsAndFingerprints({
               </div>
             </div>
 
-            {/* Multi-select model toggle pills */}
-            <div className="mb-4 flex flex-wrap gap-2">
+            {/* Multi-select model toggle pills (same unified pill convention; small swatch keys each thread color) */}
+            <div className="mb-4 flex flex-wrap gap-1.5">
               {models.map((m) => {
                 const active = tracedIds.includes(m.model_id);
                 const col = active ? colorForTraced(m.model_id) : undefined;
@@ -615,13 +611,16 @@ export function RankingsAndFingerprints({
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleTraced(m.model_id)}
-                    style={active ? { borderColor: col, backgroundColor: col, color: '#ffffff' } : undefined}
-                    className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-[0.875rem] transition-colors ${
-                      active
-                        ? 'font-semibold'
-                        : 'border-rule bg-canvas text-ink-2 hover:border-ink-3 hover:text-ink'
-                    }`}
+                    className="pill"
                   >
+                    <span
+                      aria-hidden="true"
+                      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{
+                        backgroundColor: active ? col : 'transparent',
+                        border: active ? `1.5px solid ${col}` : '1.5px solid #b5b0a5',
+                      }}
+                    />
                     {m.name}
                   </button>
                 );

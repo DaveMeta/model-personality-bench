@@ -329,20 +329,25 @@ export function WorkstyleMatcher({
                 )}
               </p>
               <GroupLabel>Start from</GroupLabel>
-              <ul className="mt-2 space-y-2.5">
+              <ul className="mt-2 space-y-2">
                 {matcher.presets.map((p) => {
                   const on = effectiveSource?.kind === 'preset' && effectiveSource.id === p.id;
                   return (
                     <li key={p.id}>
-                      <button type="button" aria-pressed={on} onClick={() => applyPreset(p)} className="group block text-left">
-                        <span
-                          className={`text-[1rem] font-semibold underline-offset-4 ${
-                            on ? 'text-accent underline decoration-2' : 'text-ink group-hover:underline'
-                          }`}
-                        >
+                      <button
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => applyPreset(p)}
+                        className={`block w-full border px-3 py-2 text-left transition-colors ${
+                          on
+                            ? 'border-accent bg-tab-on'
+                            : 'border-rule bg-canvas hover:border-ink-3'
+                        }`}
+                      >
+                        <span className={`block text-[0.9375rem] font-semibold ${on ? 'text-accent' : 'text-ink'}`}>
                           {p.name}
                         </span>
-                        <span className="block text-[0.9375rem] leading-snug text-ink-2">{p.tagline}</span>
+                        <span className="block text-[0.875rem] leading-snug text-ink-2">{p.tagline}</span>
                       </button>
                     </li>
                   );
