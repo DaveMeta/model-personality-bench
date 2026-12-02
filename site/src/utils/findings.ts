@@ -78,3 +78,29 @@ export function profileFinding(model: ModelProfile, models: ModelProfile[], axes
   if (below) parts.push(`“${below.axis.low_pole}” (${below.axis.short_name} −${fmt(-below.d)})`);
   return parts.length ? `${model.name} leans ${parts.join(' and ')}` : `${model.name} sits at the median on every measure`;
 }
+
+/** One model, Big Five proxy: the trait where it ranks most extreme among all models. */
+export function bigFiveFinding(model: ModelProfile, models: ModelProfile[]): string | null {
+  const own = model.psych_profile?.big_five;
+  if (!own || own.length === 0) return null;
+  const n = models.filter((m) => m.psych_profile).length;
+  let best: { name: string; score: number; rank: number; high: boolean; gap: number } | null = null;
+  for (const t of own) {
+    const field = models.map((m) => m.psych_profile?.big_five.find((b) => b.id === t.id)?.score).filter((v): v is number => v !== undefined);
+    const rankHigh = 1 + field.filter((v) => v > t.score).length;
+    const rankLow = 1 + field.filter((v) => v < t.score).length;
+    const high = rankHigh <= rankLow;
+    const rank = high ? rankHigh : rankLow;
+    const gap = Math.abs(t.score - median(field));
+    if (!best || rank < best.rank || (rank === best.rank && gap > best.gap)) best = { name: t.name, score: t.score, rank, high, gap };
+  }
+  if (!best) return null;
+  const pos = best.rank === 1 ? (best.high ? 'highest' : 'lowest') : `${ordinal(best.rank)} ${best.high ? 'highest' : 'lowest'}`;
+  return `${model.name}: ${pos} ${best.name} of the ${n} models (${best.score.toFixed(1)})`;
+}
+
+function ordinal(k: number): string {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = k % 100;
+  return `${k}${s[(v - 20) % 10] || s[v] || s[0]}`;
+}

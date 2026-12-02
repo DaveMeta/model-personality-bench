@@ -791,11 +791,7 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
               <div className="min-w-0">
                 <span className="font-semibold text-ink">{inspectedPt.model.name}</span>{' '}
                 <span className="text-ink-3">
-                  ({inspectedPt.model.lab}
-                  {inspectedPt.model.psych_profile?.enneagram
-                    ? ` · ${inspectedPt.model.psych_profile.enneagram.code} ${inspectedPt.model.psych_profile.enneagram.name}`
-                    : ''}
-                  )
+                  ({inspectedPt.model.lab})
                 </span>
               </div>
             </div>
@@ -1093,13 +1089,6 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
               </div>
             </div>
           </div>
-          {inspectedPt.model.psych_profile?.enneagram && (
-            <div className="mt-2.5 border-y border-rule py-2 text-[0.875rem]">
-              <span className="font-semibold text-ink">
-                {inspectedPt.model.psych_profile.enneagram.code}: {inspectedPt.model.psych_profile.enneagram.name}
-              </span>
-            </div>
-          )}
           <dl className="num mt-3 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-[0.9375rem]">
             <dt className="text-ink-2">{xTitle.short}</dt>
             <dd className="text-right">

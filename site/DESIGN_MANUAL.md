@@ -129,7 +129,7 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
   by default so markers stand out cleanly, revealing on hover/focus (or across all models via an optional
   "Show all intervals" toggle). Direct labels with leader lines when they have to move. Pole phrases at the axis
   ends, plus faint dashed median quadrant guides on 2-axis score views. Hovering fades other points to 30% and
-  shows the lab mark, Enneagram archetype, scores, and summary. Custom X and Y dropdowns sit directly in the
+  shows the lab mark, scores, and summary. Custom X and Y dropdowns sit directly in the
   controls so any 2-axis pair can be explored and clipped in one click.
 - **Spectrum & superlatives (Figure 2).** Clippable editorial infoboxes styled like print-magazine graphics:
   (a) an interactive axis spectrum ranking all models in order from low pole to high pole (with quick presets such
@@ -159,6 +159,11 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
 
 ## 7b. Model psychological profile card
 
+**Big Five only (David, 2026-12-02).** The Big Five (OCEAN) behavioral proxy is the only personality framework
+the site shows. No Enneagram, MBTI, temperaments, horoscopes or alignment charts, even though the payload still
+carries an `enneagram` field. Headlines use the model's most extreme Big Five rank ("lowest Agreeableness of the 14
+models (40.6)").
+
 Clicking any model opens its full profile card (`ModelProfileModal`), also directly addressable at
 `#model=<slug>` (so shared model links open that model's card immediately).
 
@@ -167,8 +172,6 @@ Clicking any model opens its full profile card (`ModelProfileModal`), also direc
      and click-to-read transcripts.
   2. **Derived psychological profile:** Computed deterministically from the 10 measured axes using open formulas
      and thresholds in `config/psych_profiles.yaml` (never generated freehand by an LLM):
-     - **Enneagram archetype & wing:** Closest type among the 9 behavioral centroids plus its stronger adjacent wing,
-       fit score (plain number with one decimal, no `%`), and one-sentence behavioral summary.
      - **Big Five (OCEAN) behavioral proxy:** Five 0-100 horizontal strips (Openness, Conscientiousness,
        Extraversion, Agreeableness, Neuroticism / Threat-Sensitivity) with exact numeric scores and collapsible
        formula breakdown.
@@ -177,7 +180,7 @@ Clicking any model opens its full profile card (`ModelProfileModal`), also direc
        exact axis score that triggered it and linking straight to transcripts. Always carries a plain one-line
        note: *"Mapped mathematically from measured axes in `config/psych_profiles.yaml`; behavioral analogies,
        not clinical human diagnoses."*
-- **Shareable portrait card (1080×1350):** Captures a clean, self-contained summary view (archetype + OCEAN
+- **Shareable portrait card (1080×1350):** Captures a clean, self-contained summary view (OCEAN
   proxy + triggered patterns + compact 10-axis strip fingerprint) with `"MODEL PERSONALITY BENCH"` kicker,
   serif model headline, source line, and site address. Text stays ≥ 13.5px and zero decorative badges or icons
   are added.

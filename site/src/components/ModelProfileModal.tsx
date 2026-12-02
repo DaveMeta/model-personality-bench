@@ -1,7 +1,7 @@
 import type { AxisConfig, ModelProfile } from '../types';
 import { useContext, useRef, useState } from 'react';
 import { readSkew } from '../utils/analytics';
-import { profileFinding } from '../utils/findings';
+import { bigFiveFinding, profileFinding } from '../utils/findings';
 import { canShareImages, deliverImage, renderSocialCard, sectionUrl } from '../utils/socialCard';
 import { CloseButton, Overlay, RunContext, Strip, sourceLine } from './ui';
 
@@ -23,12 +23,8 @@ export function ModelProfileModal({ model, models, axes, onClose, onInspectAxis 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const psych = model.psych_profile ?? null;
-  const archetypeLabel = psych?.enneagram
-    ? `Type ${psych.enneagram.code} · ${psych.enneagram.name}`
-    : null;
-  const headline = archetypeLabel
-    ? `${model.name}: ${archetypeLabel}`
-    : profileFinding(model, models, axes);
+  // Big Five is the only personality framework shown (David, 2026-12-02).
+  const headline = bigFiveFinding(model, models) ?? profileFinding(model, models, axes);
   const caption = profileFinding(model, models, axes);
   const slug = slugify(model.name);
   const url = sectionUrl(`model=${slug}`);
@@ -64,9 +60,7 @@ export function ModelProfileModal({ model, models, axes, onClose, onInspectAxis 
   };
 
   const canShareFiles = canShareImages();
-  const postText = archetypeLabel
-    ? `${model.name} maps to Enneagram ${psych?.enneagram?.code} (${psych?.enneagram?.name}, fit ${psych?.enneagram?.fit.toFixed(1)}). ${caption}`
-    : caption;
+  const postText = `${headline}. ${caption}`;
 
   return (
     <Overlay label={`Profile of ${model.name}`} onClose={onClose} side="center">
@@ -121,32 +115,11 @@ export function ModelProfileModal({ model, models, axes, onClose, onInspectAxis 
           {/* Layer A: Derived Psychological Profile */}
           {psych && (
             <section aria-labelledby="psych-profile-heading" className="space-y-5">
-              {/* Enneagram Archetype */}
-              {psych.enneagram && (
-                <div className="border border-rule bg-band px-4 py-3.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <div className="text-[0.875rem] font-semibold uppercase tracking-[0.08em] text-ink-3">
-                      Behavioral archetype · Enneagram closest match
-                    </div>
-                    <div className="num text-[0.9375rem] text-ink-2">
-                      fit <strong className="font-semibold text-ink">{psych.enneagram.fit.toFixed(1)}</strong> · runner-up{' '}
-                      {psych.enneagram.runner_up_code} ({psych.enneagram.runner_up_fit.toFixed(1)})
-                    </div>
-                  </div>
-                  <h3 id="psych-profile-heading" className="mt-1 font-serif text-[1.625rem] leading-tight text-ink">
-                    Type {psych.enneagram.code}: {psych.enneagram.name}
-                  </h3>
-                  <p className="mt-1 max-w-[46rem] text-[1rem] leading-snug text-ink-2">
-                    {psych.enneagram.tagline}
-                  </p>
-                </div>
-              )}
-
               {/* Big Five (OCEAN) + Behavioral Failure Patterns */}
               <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
                 {/* Big Five Proxy */}
                 <div>
-                  <h4 className="text-[0.9375rem] font-semibold uppercase tracking-[0.06em] text-ink-3">
+                  <h4 id="psych-profile-heading" className="text-[0.9375rem] font-semibold uppercase tracking-[0.06em] text-ink-3">
                     Big Five (OCEAN) behavioral proxy
                   </h4>
                   <ul className="mt-2.5 space-y-2.5">
@@ -235,7 +208,7 @@ export function ModelProfileModal({ model, models, axes, onClose, onInspectAxis 
               {/* Collapsible Open Formulas (hidden from social card PNG) */}
               <details data-share-hide className="border-t border-rule pt-3 text-[0.9375rem]">
                 <summary className="cursor-pointer font-semibold text-accent">
-                  Show psychological mapping formulas and all 9 Enneagram fits
+                  Show the Big Five formulas
                 </summary>
                 <div className="mt-3 grid gap-6 sm:grid-cols-2">
                   <div>
@@ -250,23 +223,6 @@ export function ModelProfileModal({ model, models, axes, onClose, onInspectAxis 
                       ))}
                     </ul>
                   </div>
-                  {psych.enneagram && (
-                    <div>
-                      <div className="text-[0.875rem] font-semibold text-ink-3 uppercase tracking-[0.06em]">
-                        All 9 Enneagram centroid fits
-                      </div>
-                      <ul className="mt-1.5 space-y-0.5 text-[0.875rem] text-ink-2 num">
-                        {psych.enneagram.all_fits.map((row) => (
-                          <li key={row.number} className="flex justify-between gap-2">
-                            <span>
-                              Type {row.number} · {row.name}
-                            </span>
-                            <span className="font-semibold text-ink">{row.fit.toFixed(1)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
                 </div>
               </details>
             </section>
