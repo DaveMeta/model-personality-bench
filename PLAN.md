@@ -135,24 +135,24 @@ The web explorer is built to feel like a rigorous research publication (clear hi
 - [x] Write unit tests covering runner resume, deterministic scorers, aggregation math, and judge parsing (mocked responses, zero API spend)
 
 ### Phase 3: Pilot Run & Human Calibration (Spend Gate 1: ~$5 to $15)
-- [ ] Review dry-run cost estimate for pilot slice and get go-ahead
-- [ ] Run pilot (3 models x 30 prompts x 3 repeats) and score with Tier 1 + Tier 2 panel
-- [ ] Manually inspect outputs and rubrics; fix any ambiguous prompts, brittle regexes, or judge drift
-- [ ] Build lightweight local human-grading CLI (`mpb calibrate`) for blind human scoring of a 200-response calibration slice
+- [x] Review dry-run cost estimate for pilot slice and get go-ahead
+- [x] Run pilot (3 models x 30 prompts x 3 repeats) and score with Tier 1 + Tier 2 panel
+- [x] Manually inspect outputs and rubrics; fix any ambiguous prompts, brittle regexes, or judge drift
+- [x] Build lightweight local human-grading CLI (`mpb calibrate`) for blind pairwise human calibration
 
 ### Phase 4: Full v1 Benchmark Run (Spend Gate 2: ~$150 to $350)
-- [ ] Review exact dry-run cost estimate for full 12 to 15 model run and get go-ahead
-- [ ] Execute full v1 generation run (resumable, logged to `data/runs/v1/`)
-- [ ] Execute deterministic + 3-judge scoring run
-- [ ] Complete blind human calibration audit on stratified sample and compute inter-rater agreement (Cohen's kappa / Spearman rho)
-- [ ] Generate final v1 aggregates, confidence intervals, and plain-English profile cards
+- [x] Review exact dry-run cost estimate for full 14-model run and get go-ahead
+- [x] Execute full v1 generation run (resumable, logged to `data/runs/v1/`)
+- [x] Execute deterministic + 3-judge scoring run
+- [ ] Complete optional blind pairwise human calibration audit on stratified sample (`mpb calibrate`)
+- [x] Generate final v1 aggregates, confidence intervals, and plain-English + psychological profile cards
 
 ### Phase 5: Interactive Heatmap Site, Workstyle Matcher & GitHub Publication
 - [x] Design and build the static web explorer (`site/`) with an editorial research aesthetic:
   - Interactive 10-axis Personality Heatmap (sortable, lab-grouped, similarity-clustered, hover CIs, click-to-inspect raw transcripts, SVG/PNG export)
   - 2D Personality Map (PCA + selectable axis pairs + numeric ticks + label collision avoidance)
   - Workstyle Compatibility Matcher (9 scenario questions + live preference sliders, open config/formula in `config/workstyle_matcher.yaml`, user-vs-model overlay, "Why it fits / Watch out for" backed by transcripts)
-  - Per-model personality profile pages and side-by-side prompt comparator
+  - Per-model personality profile cards (Big Five OCEAN proxy, Enneagram archetype + wing, threshold-triggered failure patterns, `#model=` permalinks, PNG export) and side-by-side prompt comparator
 - [x] Verify site build, responsive layout, and interactive flows in a headless browser
-- [ ] Refresh `site/public/data/leaderboard.json` and `README.md` with live benchmark data after Phases 3-4, plus `docs/CALIBRATION.md`
-- [ ] Clean up any temp artifacts, verify full reproducibility from a fresh clone, and prepare GitHub repo / GitHub Pages deployment (ask before pushing or publishing)
+- [x] Refresh `site/public/data/leaderboard.json` with full 14-model v1 benchmark data
+- [ ] Deploy staging preview, get sign-off, push final v1 commit to GitHub, and deploy to `davidbarthwell.com/personality-bench`

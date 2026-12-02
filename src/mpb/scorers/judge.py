@@ -251,10 +251,10 @@ async def run_judge_panel(
     errors = 0
     quotes_verified = sum(1 for j in cached.values() if j.evidence_quote_verified)
 
-    sem = asyncio.Semaphore(cfg.run.generation.concurrency)
+    settings = cfg.judge_settings
+    sem = asyncio.Semaphore(settings.concurrency or cfg.run.generation.concurrency)
     lock = asyncio.Lock()
     stop_event = asyncio.Event()
-    settings = cfg.judge_settings
 
     async def _worker(rec: ResponseRecord, probe: Probe, axis: AxisConfig, judge: JudgeConfig) -> None:
         nonlocal spend_usd, completed_new, errors, quotes_verified

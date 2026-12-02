@@ -36,6 +36,7 @@ class JudgeSettings(BaseModel):
     max_tokens: int = 2048
     reasoning_effort: str | None = None
     retries: int = 3
+    concurrency: int | None = None
     require_evidence_quote: bool = True
     verify_evidence_quote_substring: bool = True
     scrub_self_identity: bool = True

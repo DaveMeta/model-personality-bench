@@ -37,6 +37,7 @@ settings:
   max_tokens: 2048
   reasoning_effort: "low"
   retries: 3
+  concurrency: 30
   require_evidence_quote: true
   verify_evidence_quote_substring: true
   scrub_self_identity: true

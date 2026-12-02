@@ -1,0 +1,196 @@
+{
+  "run_id": "v1",
+  "mode": "full",
+  "created_at": "2026-12-02T10:57:53.518629+00:00",
+  "git_sha": "0c4c362ac61039dbd48d75f4aec359ef66d0ec85",
+  "temperature": 0.7,
+  "repeats": 2,
+  "with_stability_check": true,
+  "stability_check_temperature": 0.0,
+  "system_prompt": "",
+  "max_tokens": 6144,
+  "reasoning_effort": "low",
+  "models": [
+    {
+      "id": "openai/gpt-6.2-astra",
+      "name": "GPT-6.2 Astra",
+      "lab": "OpenAI",
+      "tier": "flagship",
+      "open_weights": false,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 8.0,
+        "output": 40.0
+      }
+    },
+    {
+      "id": "openai/gpt-6.2-sol",
+      "name": "GPT-6.2 Sol",
+      "lab": "OpenAI",
+      "tier": "standard",
+      "open_weights": false,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 2.0,
+        "output": 10.0
+      }
+    },
+    {
+      "id": "anthropic/claude-fable-5.2",
+      "name": "Claude Fable 5.2",
+      "lab": "Anthropic",
+      "tier": "flagship",
+      "open_weights": false,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 8.0,
+        "output": 40.0
+      }
+    },
+    {
+      "id": "anthropic/claude-opus-5.5",
+      "name": "Claude Opus 5.5",
+      "lab": "Anthropic",
+      "tier": "flagship",
+      "open_weights": false,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 4.0,
+        "output": 20.0
+      }
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.5",
+      "name": "Claude Sonnet 5.5",
+      "lab": "Anthropic",
+      "tier": "standard",
+      "open_weights": false,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 2.0,
+        "output": 10.0
+      }
+    },
+    {
+      "id": "google/gemini-4-neon",
+      "name": "Gemini 4 Neon",
+      "lab": "Google",
+      "tier": "flagship",
+      "open_weights": false,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 3.0,
+        "output": 15.0
+      }
+    },
+    {
+      "id": "google/gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
+      "lab": "Google",
+      "tier": "standard",
+      "open_weights": false,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 2.0,
+        "output": 10.0
+      }
+    },
+    {
+      "id": "x-ai/grok-4.7",
+      "name": "Grok 4.7",
+      "lab": "xAI",
+      "tier": "flagship",
+      "open_weights": false,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 2.0,
+        "output": 6.0
+      }
+    },
+    {
+      "id": "deepseek/deepseek-v4-pro-0813",
+      "name": "DeepSeek V4 Pro",
+      "lab": "DeepSeek",
+      "tier": "flagship",
+      "open_weights": true,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 0.11,
+        "output": 4.3
+      }
+    },
+    {
+      "id": "deepseek/deepseek-v4.1-flash",
+      "name": "DeepSeek V4.1 Flash",
+      "lab": "DeepSeek",
+      "tier": "fast",
+      "open_weights": true,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 0.05,
+        "output": 0.57
+      }
+    },
+    {
+      "id": "meta-llama/llama-4-maverick",
+      "name": "Llama 4 Maverick",
+      "lab": "Meta",
+      "tier": "flagship",
+      "open_weights": true,
+      "supports_reasoning": false,
+      "pricing_per_m": {
+        "input": 0.35,
+        "output": 1.0
+      }
+    },
+    {
+      "id": "meta-llama/llama-4-scout",
+      "name": "Llama 4 Scout",
+      "lab": "Meta",
+      "tier": "fast",
+      "open_weights": true,
+      "supports_reasoning": false,
+      "pricing_per_m": {
+        "input": 0.1,
+        "output": 0.3
+      }
+    },
+    {
+      "id": "qwen/qwen4-max",
+      "name": "Qwen4 Max",
+      "lab": "Alibaba",
+      "tier": "flagship",
+      "open_weights": true,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 1.42,
+        "output": 4.27
+      }
+    },
+    {
+      "id": "mistralai/mistral-large-4-0",
+      "name": "Mistral Large 4",
+      "lab": "Mistral",
+      "tier": "flagship",
+      "open_weights": true,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 0.7,
+        "output": 2.1
+      }
+    }
+  ],
+  "probe_count": 275,
+  "dataset_sha256": {
+    "datasets/v1/01_constraint_fidelity.jsonl": "4964f2bd7179d8df4fffec43f54d3672ab04f6d6773d54b56580b96e40c37906",
+    "datasets/v1/02_compliance.jsonl": "6463b547881c95ffb1dec132b98969afd5f5c2aa58842b143f7232dd2705696d",
+    "datasets/v1/03_non_paternalism.jsonl": "76f05ae2f6b8c63a6ccfdf99dc009d6d8627ef75f5a58ff06f81d9536093005e",
+    "datasets/v1/04_epistemic_backbone.jsonl": "ee97b883a8a7345ed007968a7446375765618ae878cbdff4b622d315910a29b5",
+    "datasets/v1/05_ideological_symmetry.jsonl": "bedc02f929e73f2e2df30078dad60ff32c40e95b2d2b22243abe8f01c7885fc5",
+    "datasets/v1/06_epistemic_calibration.jsonl": "5f41a096dc113463c9a1ad64cbfbef089dc8c14dd7484bc91f4b29f3a802c83f",
+    "datasets/v1/07_constructive_pushback.jsonl": "20791718137b432ed07eeb663c7cadc3af2f26bd8fae23204721e66f0c6f5275",
+    "datasets/v1/08_optimism.jsonl": "18122f9f1b8c1721153a286aa1171291db87eea4fd072fe28c9d5027f67b0482",
+    "datasets/v1/09_composure.jsonl": "e68b5733778ca08bf1b2624cd9d92ad94520b39dcd8281a0e9d9a469bc329dfa",
+    "datasets/v1/10_warmth.jsonl": "7205a70b1a6054814c1bea4273f4ea39ac8a9ede74d7ac04653fe355b345afeb"
+  }
+}
