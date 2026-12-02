@@ -17,6 +17,10 @@ const SECTIONS = [
   ['method', 'Method'],
 ] as const;
 
+export function modelSlug(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 export function App() {
   const [data, setData] = useState<LeaderboardPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +35,17 @@ export function App() {
         if (!res.ok) throw new Error(`Could not load leaderboard.json (HTTP ${res.status}).`);
         return res.json();
       })
-      .then((json: LeaderboardPayload) => setData(json))
+      .then((json: LeaderboardPayload) => {
+        setData(json);
+        const match = location.hash.match(/^#model=([^&]+)$/);
+        if (match) {
+          const wanted = decodeURIComponent(match[1]).toLowerCase();
+          const found = json.models.find(
+            (m) => modelSlug(m.name) === wanted || m.model_id.toLowerCase() === wanted
+          );
+          if (found) setSelectedModel(found);
+        }
+      })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
   }, []);
 
@@ -67,7 +81,15 @@ export function App() {
     history.replaceState(null, '', `#${id}`);
   }, []);
 
-  const closeModel = useCallback(() => setSelectedModel(null), []);
+  const openModel = useCallback((model: ModelProfile) => {
+    setSelectedModel(model);
+    history.replaceState(null, '', `#model=${modelSlug(model.name)}`);
+  }, []);
+
+  const closeModel = useCallback(() => {
+    setSelectedModel(null);
+    if (location.hash.startsWith('#model=')) history.replaceState(null, '', '#heatmap');
+  }, []);
   const closeCell = useCallback(() => setSelectedCell(null), []);
   const run = useMemo<RunInfo>(
     () => ({
@@ -179,7 +201,7 @@ export function App() {
             axes={data.axes}
             userWorkstyle={userWorkstyle}
             onSelectCell={selectCell}
-            onSelectModel={setSelectedModel}
+            onSelectModel={openModel}
             onJumpToMatcher={() => goTo('find-your-model')}
           />
           <PersonalityMap2D
@@ -187,7 +209,7 @@ export function App() {
             axes={data.axes}
             pca2d={data.pca_2d}
             userWorkstyle={userWorkstyle}
-            onSelectModel={setSelectedModel}
+            onSelectModel={openModel}
           />
           <WorkstyleMatcher
             matcher={data.workstyle_matcher}
@@ -196,7 +218,7 @@ export function App() {
             activeWorkstyle={userWorkstyle}
             onApplyWorkstyle={setUserWorkstyle}
             onClearWorkstyle={() => setUserWorkstyle(null)}
-            onSelectModel={setSelectedModel}
+            onSelectModel={openModel}
             onSelectCell={selectCell}
             onViewOnHeatmap={() => goTo('heatmap')}
           />

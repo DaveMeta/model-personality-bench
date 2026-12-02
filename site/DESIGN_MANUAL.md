@@ -141,6 +141,31 @@ No lab colours anywhere. Labs are named in text.
 - **Your target** is always red (`you`): a dashed-outline target row in the heatmap, a red cross in the scatter,
   red slider thumbs.
 
+## 7b. Model psychological profile card
+
+Clicking any model opens its full profile card (`ModelProfileModal`), also directly addressable at
+`#model=<slug>` (so shared model links open that model's card immediately).
+
+- **Two clearly separated layers:**
+  1. **Measured behavioral fingerprint:** The 10 measured axes with exact scores, ± 95% intervals, field ticks,
+     and click-to-read transcripts.
+  2. **Derived psychological profile:** Computed deterministically from the 10 measured axes using open formulas
+     and thresholds in `config/psych_profiles.yaml` (never generated freehand by an LLM):
+     - **Enneagram archetype & wing:** Closest type among the 9 behavioral centroids plus its stronger adjacent wing,
+       fit score (plain number with one decimal, no `%`), and one-sentence behavioral summary.
+     - **Big Five (OCEAN) behavioral proxy:** Five 0-100 horizontal strips (Openness, Conscientiousness,
+       Extraversion, Agreeableness, Neuroticism / Threat-Sensitivity) with exact numeric scores and collapsible
+       formula breakdown.
+     - **Behavioral failure patterns:** Threshold-triggered maladaptive patterns (e.g., Covert Subversion,
+       Compulsive Moralizing, Ideological Tunnel Vision, Sycophancy, Confident Confabulation), each showing the
+       exact axis score that triggered it and linking straight to transcripts. Always carries a plain one-line
+       note: *"Mapped mathematically from measured axes in `config/psych_profiles.yaml`; behavioral analogies,
+       not clinical human diagnoses."*
+- **Shareable portrait card (1080×1350):** Captures a clean, self-contained summary view (archetype + OCEAN
+  proxy + triggered patterns + compact 10-axis strip fingerprint) with `"MODEL PERSONALITY BENCH"` kicker,
+  serif model headline, source line, and site address. Text stays ≥ 13.5px and zero decorative badges or icons
+  are added.
+
 ## 8. Interaction
 
 - Tabs are a joined row of text buttons with 1px borders. The active tab has `tab-on` background and `accent`

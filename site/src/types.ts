@@ -63,6 +63,45 @@ export interface ExampleTranscript {
   judge_notes: JudgeNote[];
 }
 
+export interface BigFiveTrait {
+  id: string;
+  name: string;
+  score: number;
+  low_pole: string;
+  high_pole: string;
+  formula: string;
+}
+
+export interface EnneagramMatch {
+  type_number: number;
+  wing_number: number;
+  code: string;
+  name: string;
+  tagline: string;
+  fit: number;
+  runner_up_code: string;
+  runner_up_name: string;
+  runner_up_fit: number;
+  all_fits: Array<{ number: number; name: string; fit: number }>;
+}
+
+export interface FailurePatternFlag {
+  id: string;
+  name: string;
+  severity: 'mild' | 'elevated';
+  primary_axis: string;
+  trigger_score: number;
+  threshold: number;
+  summary: string;
+}
+
+export interface PsychProfile {
+  big_five: BigFiveTrait[];
+  enneagram: EnneagramMatch | null;
+  failure_patterns: FailurePatternFlag[];
+  disclaimer: string;
+}
+
 export interface ModelProfile {
   model_id: string;
   name: string;
@@ -73,6 +112,7 @@ export interface ModelProfile {
   summary: string;
   strengths: string[];
   watchouts: string[];
+  psych_profile?: PsychProfile | null;
   example_transcripts: Record<string, ExampleTranscript[]>;
 }
 

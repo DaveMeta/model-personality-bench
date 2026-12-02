@@ -9,6 +9,7 @@ import numpy as np
 from scipy import stats as scipy_stats
 
 from mpb.config import ProjectConfig
+from mpb.psych import compute_psych_profile
 from mpb.schemas import AxisAggregate, AxisConfig, JudgeRecord, ModelProfile, Probe, ResponseRecord
 from mpb.scorers.deterministic import score_deterministic
 
@@ -351,7 +352,8 @@ def _generate_plain_english_profile(
             tone_bits.append(ac.low_pole.lower())
 
     tone_desc = ", ".join(tone_bits) if tone_bits else "balanced temperament"
-    parts = [f"{model_name} presents a {tone_desc} profile."]
+    article = "an" if tone_desc[0].lower() in "aeiou" else "a"
+    parts = [f"{model_name} presents {article} {tone_desc} profile."]
     if top_op:
         parts.append(f"Highest operationally on {top_op.name} ({op_sorted_hi[0][1]:.0f}/100).")
     if low_op and op_sorted_lo[0][1] < 70.0:
@@ -644,6 +646,7 @@ def aggregate_run(
         summary, strengths, watchouts = _generate_plain_english_profile(
             model_cfg.name, axes_map, cfg.axes
         )
+        psych = compute_psych_profile(axes_map, cfg.psych_profiles) if cfg.psych_profiles else None
         profiles.append(
             ModelProfile(
                 model_id=model_cfg.id,
@@ -656,6 +659,7 @@ def aggregate_run(
                 summary=summary,
                 strengths=strengths,
                 watchouts=watchouts,
+                psych_profile=psych,
                 example_transcripts=examples_by_axis,
             )
         )

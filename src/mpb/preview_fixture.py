@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 
 from mpb.config import load_probes, load_project_config
+from mpb.psych import compute_psych_profile
 from mpb.schemas import AxisAggregate, ModelProfile
 from mpb.stats import _generate_plain_english_profile, compute_pca_2d
 
@@ -232,6 +233,7 @@ def build_preview_leaderboard(out_path: Path) -> Path:
         summary, strengths, watchouts = _generate_plain_english_profile(
             model_cfg.name, axes_map, cfg.axes
         )
+        psych = compute_psych_profile(axes_map, cfg.psych_profiles) if cfg.psych_profiles else None
         profiles.append(
             ModelProfile(
                 model_id=model_cfg.id,
@@ -243,6 +245,7 @@ def build_preview_leaderboard(out_path: Path) -> Path:
                 summary=summary,
                 strengths=strengths,
                 watchouts=watchouts,
+                psych_profile=psych,
                 example_transcripts=examples_by_axis,
             )
         )

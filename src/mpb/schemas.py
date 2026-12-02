@@ -236,4 +236,5 @@ class ModelProfile(BaseModel):
     summary: str
     strengths: list[str]
     watchouts: list[str]
+    psych_profile: dict[str, Any] | None = None
     example_transcripts: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)

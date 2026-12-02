@@ -70,6 +70,7 @@ class ProjectConfig(BaseModel):
     axes: list[AxisConfig]
     run: RunConfig
     workstyle_matcher: dict[str, Any]
+    psych_profiles: dict[str, Any] = {}
 
     def model_by_id(self, model_id: str) -> ModelConfig:
         for m in self.models:
@@ -107,6 +108,8 @@ def load_project_config(root_dir: Path | None = None) -> ProjectConfig:
     axes_raw = _read_yaml(root / "config" / "axes.yaml")
     run_raw = _read_yaml(root / "config" / "run.yaml")
     matcher_raw = _read_yaml(root / "config" / "workstyle_matcher.yaml")
+    psych_path = root / "config" / "psych_profiles.yaml"
+    psych_raw = _read_yaml(psych_path) if psych_path.exists() else {}
 
     return ProjectConfig(
         root_dir=root,
@@ -116,6 +119,7 @@ def load_project_config(root_dir: Path | None = None) -> ProjectConfig:
         axes=[AxisConfig.model_validate(a) for a in axes_raw["axes"]],
         run=RunConfig.model_validate(run_raw),
         workstyle_matcher=matcher_raw,
+        psych_profiles=psych_raw,
     )
 
 
