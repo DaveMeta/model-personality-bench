@@ -6,7 +6,7 @@ import { KeyFindingsSection } from './components/KeyFindingsSection';
 import { RankingsAndFingerprints } from './components/RankingsAndFingerprints';
 import { PersonalityMap2D } from './components/PersonalityMap2D';
 import { WorkstyleMatcher } from './components/WorkstyleMatcher';
-import { CompareSection, MethodSection } from './components/CompareAndMethodology';
+import { MethodSection } from './components/CompareAndMethodology';
 import { TranscriptDrawer } from './components/TranscriptDrawer';
 import { ModelProfileModal } from './components/ModelProfileModal';
 import { HeroWoodcut } from './components/HeroWoodcut';
@@ -18,7 +18,6 @@ const SECTIONS = [
   ['rankings', 'Rankings & fingerprints'],
   ['trait-space', 'Trait map'],
   ['find-your-model', 'Find your model'],
-  ['compare', 'Compare'],
   ['method', 'Method & data'],
 ] as const;
 
@@ -238,7 +237,6 @@ export function App() {
             onSelectCell={selectCell}
             onViewOnHeatmap={() => goTo('heatmap')}
           />
-          <CompareSection data={data} onSelectCell={selectCell} />
           <MethodSection data={data} />
         </main>
 

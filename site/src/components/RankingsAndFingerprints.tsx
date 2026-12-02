@@ -6,10 +6,11 @@ import { useMemo, useState } from 'react';
 import * as d3 from 'd3';
 import type { AxisConfig, ModelProfile } from '../types';
 import { DISPLAY } from '../config';
-import { fieldMedians } from '../utils/analytics';
+import { fieldMedians, fmtSigned } from '../utils/analytics';
 import { SCALE_EXPLAINERS, SCALE_ORDER } from '../utils/scales';
 import { LabGlyph } from './LabMark';
 import {
+  Choice,
   DataTable,
   Panel,
   downloadText,
@@ -55,6 +56,7 @@ export function RankingsAndFingerprints({
   }, [axes, axisById]);
 
   const [view, setView] = useState<PanelView>('chart');
+  const [rankDisplay, setRankDisplay] = useState<'lollipop' | 'beeswarm'>('lollipop');
   const [axisId, setAxisId] = useState<string>(orderedAxes[0]?.id ?? '');
   const [hoverModelId, setHoverModelId] = useState<string | null>(null);
 
@@ -199,13 +201,21 @@ export function RankingsAndFingerprints({
     [loBound]
   );
 
-  // R3 Parallel 10-axis fingerprint geometry
+  // R3 Parallel 10-axis fingerprint geometry (adds an A − B diff column whenever exactly 2 models are toggled)
+  const twoModels =
+    tracedIds.length === 2
+      ? {
+          a: models.find((m) => m.model_id === tracedIds[0]) ?? null,
+          b: models.find((m) => m.model_id === tracedIds[1]) ?? null,
+        }
+      : null;
+  const showPairDiff = Boolean(twoModels?.a && twoModels?.b);
   const R3_W = 960;
   const R3_LEFT = 224;
-  const R3_RIGHT = 58;
+  const R3_RIGHT = showPairDiff ? 116 : 58;
   const R3_ROW_H = 44;
   const R3_H = 34 + orderedAxes.length * R3_ROW_H + 26;
-  const xScaleR3 = useMemo(() => d3.scaleLinear().domain([20, 100]).range([R3_LEFT, R3_W - R3_RIGHT]), []);
+  const xScaleR3 = useMemo(() => d3.scaleLinear().domain([20, 100]).range([R3_LEFT, R3_W - R3_RIGHT]), [R3_RIGHT]);
   const lineGen = useMemo(
     () =>
       d3
@@ -221,25 +231,40 @@ export function RankingsAndFingerprints({
   };
 
   const controls = (
-    <div className="flex flex-wrap items-center gap-1.5 text-[0.9375rem]">
-      <span className="mr-1 text-[0.875rem] text-ink-3">Scale:</span>
-      {orderedAxes.map((a) => {
-        const active = a.id === axis?.id;
-        return (
-          <button
-            key={a.id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => {
-              setAxisId(a.id);
-              setHoverModelId(null);
-            }}
-            className="pill"
-          >
-            {SCALE_EXPLAINERS[a.id]?.chip ?? a.short_name}
-          </button>
-        );
-      })}
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center gap-1.5 text-[0.9375rem]">
+        <span className="mr-1 text-[0.875rem] text-ink-3">Scale:</span>
+        {orderedAxes.map((a) => {
+          const active = a.id === axis?.id;
+          return (
+            <button
+              key={a.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setAxisId(a.id);
+                setHoverModelId(null);
+              }}
+              className="pill"
+            >
+              {SCALE_EXPLAINERS[a.id]?.chip ?? a.short_name}
+            </button>
+          );
+        })}
+      </div>
+      {view === 'chart' && (
+        <div>
+          <Choice
+            label="Ranking chart"
+            value={rankDisplay}
+            options={[
+              ['lollipop', 'ranked lollipop'],
+              ['beeswarm', 'beeswarm distribution'],
+            ]}
+            onChange={setRankDisplay}
+          />
+        </div>
+      )}
     </div>
   );
 
@@ -286,8 +311,9 @@ export function RankingsAndFingerprints({
             </div>
           )}
 
-          {/* R1: NYT Upshot D3 Force Beeswarm */}
-          <div>
+          {/* R1 (toggleable): NYT Upshot D3 Force Beeswarm */}
+          {rankDisplay === 'beeswarm' && (
+          <div data-share-target className="bg-paper">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-serif text-[1.25rem] text-ink">Distribution (beeswarm)</h3>
               <div className="num min-h-[1.35rem] text-[0.9375rem] text-ink-2">
@@ -426,8 +452,10 @@ export function RankingsAndFingerprints({
               </svg>
             </div>
           </div>
+          )}
 
-          {/* R2: Single-Column Ranked Lollipop with 95% Interval Bands (Strictly 1 -> 14, ZERO snake-sort!) */}
+          {/* R2 (default): Single-Column Ranked Lollipop with 95% Interval Bands (Strictly 1 -> 14, ZERO snake-sort!) */}
+          {rankDisplay === 'lollipop' && (
           <div data-share-target className="bg-paper">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-serif text-[1.25rem] text-ink">
@@ -551,16 +579,18 @@ export function RankingsAndFingerprints({
               </svg>
             </div>
           </div>
+          )}
 
-          {/* R3: Multi-Model Parallel 10-Axis Fingerprint Tracer */}
+          {/* R3: Multi-Model Parallel 10-Axis Fingerprint Tracer (replaces standalone Head-to-Head Compare) */}
           <div className="border-t border-rule pt-8">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h3 className="font-serif text-[1.375rem] leading-snug text-ink">
-                  10-axis fingerprint tracer (toggle multiple models)
+                  10-axis fingerprint &amp; head-to-head comparison
                 </h3>
                 <p className="mt-0.5 text-[0.9375rem] text-ink-2">
-                  Toggle any combination of models on or off to trace their full behavioral signature across all 10 scales at once.
+                  Toggle any combination of models on or off to compare them across all 10 scales. Selecting exactly two
+                  models shows their exact A − B gap (and flags differences within the 95% noise interval).
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 text-[0.875rem]">
@@ -642,11 +672,20 @@ export function RankingsAndFingerprints({
                     </text>
                   </g>
                 ))}
+                {showPairDiff && twoModels?.a && twoModels?.b && (
+                  <text x={R3_W - 4} y={16} textAnchor="end" fontSize={12} fontWeight={600} fill={DISPLAY.colors.ink3}>
+                    {twoModels.a.name.split(' ')[0]} − {twoModels.b.name.split(' ')[0]}
+                  </text>
+                )}
 
                 {orderedAxes.map((a, i) => {
                   const y = 42 + i * R3_ROW_H;
                   const ex = SCALE_EXPLAINERS[a.id];
                   const inactiveModels = models.filter((m) => !tracedIds.includes(m.model_id) && m.axes[a.id]);
+                  const ga = showPairDiff && twoModels?.a ? twoModels.a.axes[a.id] : null;
+                  const gb = showPairDiff && twoModels?.b ? twoModels.b.axes[a.id] : null;
+                  const pairDiff = ga && gb ? ga.mean - gb.mean : null;
+                  const pairNoise = Boolean(ga && gb && ga.ci_low <= gb.ci_high && gb.ci_low <= ga.ci_high);
                   return (
                     <g key={a.id}>
                       <line x1={R3_LEFT} x2={R3_W - R3_RIGHT} y1={y} y2={y} stroke="#ddd8cd" />
@@ -670,6 +709,26 @@ export function RankingsAndFingerprints({
                           <title>{`${m.name}: ${m.axes[a.id].mean.toFixed(1)} (click to trace)`}</title>
                         </circle>
                       ))}
+                      {pairDiff !== null && (
+                        <g>
+                          <text
+                            x={R3_W - 4}
+                            y={pairNoise ? y + 1 : y + 4.5}
+                            textAnchor="end"
+                            fontSize={13.5}
+                            fontWeight={pairNoise ? 400 : 600}
+                            fill={pairNoise ? DISPLAY.colors.ink3 : DISPLAY.colors.ink}
+                            className="num"
+                          >
+                            {fmtSigned(pairDiff)}
+                          </text>
+                          {pairNoise && (
+                            <text x={R3_W - 4} y={y + 15} textAnchor="end" fontSize={11} fill={DISPLAY.colors.ink3}>
+                              within noise
+                            </text>
+                          )}
+                        </g>
+                      )}
                     </g>
                   );
                 })}

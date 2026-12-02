@@ -42,10 +42,13 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
 ## 4. Layout
 
 - One scrolling article: a header (title, lede, and a monochrome editorial woodblock / line-drawing illustration in
-  the right column, with run details moved to Method and the footer), a slim sticky section index, then panels in
-  order: Figure 1 Heatmap, Figure 2 Spectrum & superlatives (clippable print-magazine infoboxes), Figure 3 Trait
-  map, Figure 4 Find your model, Figure 5 Compare, then Method (a plain panel without tabs). Anchors: `#heatmap`,
-  `#snapshots`, `#trait-space`, `#find-your-model`, `#compare`, `#method`.
+  the right column, with run details moved to Method and the footer), a slim sticky section index, then five
+  non-redundant panels in order: Figure 1 Matrix (H1 diverging / H2 proportional circles), Figure 2 Key findings &
+  spreads (S1 ruled index + S2 spreads + plain-English 10-scale guide), Figure 3 Rankings & fingerprints (R2 ranked
+  lollipop default / R1 beeswarm toggle + R3 multi-model 10-axis tracer with 2-model A − B diff column), Figure 4
+  Trait map (T2 axis-projected brackets / T1 halo + inspector), Figure 5 Find your model, then Method & data (a
+  plain panel with direct gzipped dataset download). Anchors: `#heatmap`, `#findings`, `#rankings`, `#trait-space`,
+  `#find-your-model`, `#method`.
 - Page max width 1180px; side padding 32px (16px under 640px). Panels span the full content width.
 - **Panel anatomy, always in this order:**
   1. Kicker: figure number and the figure's plain name ("Figure 1 · Personality heatmap"), 14px caps, ink-3.
