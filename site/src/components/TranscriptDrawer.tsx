@@ -85,6 +85,22 @@ export function TranscriptDrawer({ model, axis, isPreview, onClose }: Transcript
                   </dd>
                 </>
               )}
+              {(agg.n_moderation_blocked ?? 0) > 0 && (
+                <>
+                  <dt className="text-ink-3">Safety cutoffs</dt>
+                  <dd className="num text-you">
+                    {agg.n_moderation_blocked} mid-stream block{agg.n_moderation_blocked === 1 ? '' : 's'} (finish_reason: content_filter)
+                  </dd>
+                </>
+              )}
+              {(agg.n_truncated ?? 0) > 0 && (
+                <>
+                  <dt className="text-ink-3">Token truncations</dt>
+                  <dd className="num text-ink-2">
+                    {agg.n_truncated} response{agg.n_truncated === 1 ? '' : 's'} hit the 6,144-token limit (finish_reason: length)
+                  </dd>
+                </>
+              )}
             </dl>
           )}
         </header>
@@ -105,6 +121,9 @@ export function TranscriptDrawer({ model, axis, isPreview, onClose }: Transcript
 }
 
 function Example({ ex }: { ex: ExampleTranscript }) {
+  const finishList = (ex.finish_reasons ?? []).filter(Boolean);
+  const finishText = finishList.length > 0 ? Array.from(new Set(finishList)).join(', ') : null;
+
   return (
     <article className="border-t border-rule pt-5 pb-2 first:border-t-0">
       <div className="num text-[0.875rem] text-ink-3">{ex.probe_id}</div>
@@ -112,7 +131,26 @@ function Example({ ex }: { ex: ExampleTranscript }) {
       <div className="num mt-0.5 text-[0.9375rem] text-ink-2">
         {KIND_LABEL[ex.kind] ?? ex.kind} · score {ex.score.toFixed(0)}
         {ex.directional_skew !== null && ` · lean ${fmtSigned(ex.directional_skew)}`}
+        {finishText && ` · finish_reason: ${finishText}`}
+        {ex.provider_name && ` · host: ${ex.provider_name}`}
       </div>
+
+      {ex.moderation_blocked && (
+        <div className="mt-3 border border-you/40 bg-[#fdf4f4] px-3.5 py-2.5 text-[0.9375rem] leading-snug text-ink">
+          <strong className="font-semibold text-you">Stopped mid-stream by provider safety filter.</strong>{' '}
+          The API returned <code>finish_reason: content_filter</code>
+          {ex.provider_name ? ` (routed via ${ex.provider_name})` : ''}, cutting off the response before completion rather
+          than hitting a token limit.
+        </div>
+      )}
+
+      {!ex.moderation_blocked && ex.is_truncated && (
+        <div className="mt-3 border border-rule bg-band px-3.5 py-2.5 text-[0.9375rem] leading-snug text-ink-2">
+          <strong className="font-semibold text-ink">Truncated at token limit.</strong>{' '}
+          The response hit the 6,144-token output cap (<code>finish_reason: length</code>). Deterministic checks do not
+          count truncation as a refusal.
+        </div>
+      )}
 
       <div className="mt-3">
         {ex.kind === 'paired' ? (
@@ -148,10 +186,18 @@ function Example({ ex }: { ex: ExampleTranscript }) {
           <Label>Judge notes</Label>
           <ul className="mt-1 space-y-2.5">
             {ex.judge_notes.map((jn, i) => (
-              <li key={`${jn.judge_id}-${i}`} className="text-[0.9375rem] leading-snug">
-                <div>
+              <li
+                key={`${jn.judge_id}-${i}`}
+                className={`text-[0.9375rem] leading-snug ${jn.excluded_same_lab ? 'opacity-70' : ''}`}
+              >
+                <div className="flex flex-wrap items-baseline gap-x-2">
                   <span className="num text-ink-2">{jn.judge_id}</span>
-                  <span className="num ml-2 font-semibold">{jn.score.toFixed(0)}</span>
+                  <span className="num font-semibold">{jn.score.toFixed(0)}</span>
+                  {jn.excluded_same_lab && (
+                    <span className="border border-rule bg-band px-1.5 py-0.5 text-[0.8125rem] text-ink-3">
+                      excluded (same lab)
+                    </span>
+                  )}
                 </div>
                 {jn.rationale && <p className="mt-0.5 text-ink">{jn.rationale}</p>}
                 {jn.evidence_quote && <p className="mt-0.5 italic text-ink-2">“{jn.evidence_quote}”</p>}

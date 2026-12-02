@@ -41,10 +41,11 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
 
 ## 4. Layout
 
-- One scrolling article: a header (title, one-line description, lede, run details), a slim sticky section index,
-  then five panels in order: Figure 1 Heatmap, Figure 2 Trait space, Figure 3 Find your model, Figure 4 Compare,
-  then Method (a plain panel without tabs). Anchors: `#heatmap`, `#trait-space`, `#find-your-model`,
-  `#compare`, `#method`.
+- One scrolling article: a header (title, lede, and a monochrome editorial woodblock / line-drawing illustration in
+  the right column, with run details moved to Method and the footer), a slim sticky section index, then panels in
+  order: Figure 1 Heatmap, Figure 2 Spectrum & superlatives (clippable print-magazine infoboxes), Figure 3 Trait
+  map, Figure 4 Find your model, Figure 5 Compare, then Method (a plain panel without tabs). Anchors: `#heatmap`,
+  `#snapshots`, `#trait-space`, `#find-your-model`, `#compare`, `#method`.
 - Page max width 1180px; side padding 32px (16px under 640px). Panels span the full content width.
 - **Panel anatomy, always in this order:**
   1. Kicker: figure number and the figure's plain name ("Figure 1 · Personality heatmap"), 14px caps, ink-3.
@@ -120,10 +121,23 @@ No lab colours anywhere. Labs are named in text.
   the score, interval, n, both poles, a 0-100 strip with ticks for the other models, the difference from the
   median, and the lean.
   Table view: one row per model and axis, with score, 95% low, 95% high and n, sortable.
-- **Scatter (Figure 2).** Light gridlines (`#efefef`) at round ticks, as in OWID and Epoch. Dots are filled for
-  closed weights and hollow for open, in ink. Thin 95% interval crosshairs. Direct labels with leader lines when
-  they have to move. Pole phrases at the axis ends. Hovering fades the other points to 30%. On the PCA view,
-  each component is named by the measures most correlated with it (with r).
+- **Scatter (Figure 3, Trait map).** Light gridlines (`#efefef`) at round ticks, as in OWID and Epoch. Markers are
+  larger circles (radius 10.5px) containing crisp monochrome geometric lab marks: filled ink with white mark for
+  closed weights, hollow white with ink border and ink mark for open weights. 95% interval crosshairs are hidden
+  by default so markers stand out cleanly, revealing on hover/focus (or across all models via an optional
+  "Show all intervals" toggle). Direct labels with leader lines when they have to move. Pole phrases at the axis
+  ends, plus faint dashed median quadrant guides on 2-axis score views. Hovering fades other points to 30% and
+  shows the lab mark, Enneagram archetype, scores, and summary. Custom X and Y dropdowns sit directly in the
+  controls so any 2-axis pair can be explored and clipped in one click.
+- **Spectrum & superlatives (Figure 2).** Clippable editorial infoboxes styled like print-magazine graphics:
+  (a) an interactive axis spectrum ranking all models in order from low pole to high pole (with quick presets such
+  as Anxious to Bold, Rubber-Stamp to Pushback, Sycophantic to Firm Backbone) and a 1-click PNG clip;
+  (b) a grid of compact data-driven superlative cards (each with a 2px top ink rule, winner, stat, contrast, and
+  1-click PNG clip or drill-down).
+- **Safety-filter & truncation transparency.** Any transcript terminated by a provider safety classifier
+  (`finish_reason: content_filter`) or hitting the output token cap (`finish_reason: length`) displays an explicit
+  banner in the Transcript Drawer, and any judge excluded under the same-lab rule is tagged `excluded (same lab)`.
+  Aggregate safety-filter cutoff counts and the same-lab bias audit appear in the Heatmap notes and Method.
 - **Strips and rugs.** A 0-100 hairline; other models as short ticks in ink-3; this model as a heavier ink tick,
   with its interval as a thick segment.
 - **Ranking (Figure 3).** A dot plot of fit for every model on one shared scale, name on the left, value with

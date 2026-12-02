@@ -24,18 +24,27 @@ export interface AxisAggregate {
   ci_low: number;
   ci_high: number;
   n_samples: number;
+  n_probes?: number;
+  n_missing?: number;
+  n_truncated?: number;
+  n_moderation_blocked?: number;
+  n_judge_missing?: number;
   deterministic_mean: number;
   judge_mean: number | null;
   directional_skew_mean: number | null;
   directional_skew_ci_low: number | null;
   directional_skew_ci_high: number | null;
+  stability_temp0_mad?: number | null;
 }
 
 export interface JudgeNote {
   judge_id: string;
+  judge_lab?: string;
+  excluded_same_lab?: boolean;
   score: number;
   rationale: string;
   evidence_quote: string;
+  evidence_quote_verified?: boolean;
 }
 
 export interface TranscriptTurn {
@@ -52,6 +61,10 @@ export interface ExampleTranscript {
   deterministic_score: number;
   judge_score: number | null;
   directional_skew: number | null;
+  finish_reasons?: string[];
+  moderation_blocked?: boolean;
+  is_truncated?: boolean;
+  provider_name?: string | null;
   signals: Record<string, unknown>;
   prompt: string | null;
   prompt_a: string | null;
@@ -160,8 +173,11 @@ export interface LeaderboardPayload {
   axes: AxisConfig[];
   models: ModelProfile[];
   pca_2d: Record<string, { x: number; y: number }>;
+  pca_explained_variance_ratio?: [number, number];
   inter_judge_agreement: {
     n_judges: number;
+    krippendorff_alpha_pooled?: number | null;
+    quote_verification_rate?: number | null;
     pairs: Array<{
       judge_a: string;
       judge_b: string;
@@ -170,6 +186,17 @@ export interface LeaderboardPayload {
       mae: number;
     }>;
   };
+  judge_leniency_offsets?: Record<string, number>;
+  self_preference_audit?: Record<
+    string,
+    {
+      n_responses: number;
+      same_minus_cross_mean: number;
+      std: number;
+      ci_low: number;
+      ci_high: number;
+    }
+  >;
   workstyle_matcher: WorkstyleMatcherConfig;
 }
 

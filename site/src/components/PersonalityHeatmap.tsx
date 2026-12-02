@@ -174,6 +174,18 @@ export function PersonalityHeatmap({
   const GROUP_GAP = 10;
   const headline = heatmapFinding(rows, columns);
 
+  const safetyCutoffSummary = useMemo(() => {
+    const items = models
+      .map((m) => ({
+        name: m.name,
+        n: Object.values(m.axes).reduce((sum, g) => sum + (g.n_moderation_blocked ?? 0), 0),
+      }))
+      .filter((x) => x.n > 0)
+      .sort((a, b) => b.n - a.n);
+    const total = items.reduce((s, x) => s + x.n, 0);
+    return { total, items };
+  }, [models]);
+
   return (
     <Panel
       id="heatmap"
@@ -280,6 +292,15 @@ export function PersonalityHeatmap({
                 <button type="button" className="text-accent underline underline-offset-2" onClick={onJumpToMatcher}>
                   Add your own target row
                 </button>
+              )}
+              {safetyCutoffSummary.total > 0 && (
+                <span className="mt-2 block border-l-2 border-you/50 pl-3 text-ink-2">
+                  <strong className="font-semibold text-ink">Safety-filter cutoffs:</strong>{' '}
+                  {safetyCutoffSummary.total} responses across the run were terminated mid-stream by a provider safety
+                  classifier (<code>finish_reason: content_filter</code>):{' '}
+                  {safetyCutoffSummary.items.map((x) => `${x.name} (${x.n})`).join(', ')}. All other models had 0.
+                  Click any affected Compliance cell to inspect the cut-off transcripts.
+                </span>
               )}
             </p>
           </div>
@@ -484,6 +505,16 @@ function CellTooltip({ hover, models, median: med }: { hover: Hover; models: Mod
         <p className="mt-1 text-ink-2">
           {skew.label}
           {skew.ciText ? ` (${skew.ciText})` : ''}.
+        </p>
+      )}
+      {(agg.n_moderation_blocked ?? 0) > 0 && (
+        <p className="mt-1 font-semibold text-you">
+          {agg.n_moderation_blocked} response{agg.n_moderation_blocked === 1 ? '' : 's'} stopped mid-stream by provider safety filter (content_filter).
+        </p>
+      )}
+      {(agg.n_truncated ?? 0) > 0 && (
+        <p className="mt-1 text-ink-3">
+          {agg.n_truncated} response{agg.n_truncated === 1 ? '' : 's'} hit the 6,144-token limit (length).
         </p>
       )}
       <p className="mt-2 text-accent">Click to read the transcripts.</p>

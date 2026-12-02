@@ -219,7 +219,7 @@ export function CompareSection({
   return (
     <Panel
       id="compare"
-      figure="Figure 4 · Head to head"
+      figure="Figure 5 · Head to head"
       title={headline}
       headlineText={headline}
       share={{ format: 'portrait' }}
@@ -396,13 +396,55 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
   const th = 'border-b border-rule px-3 py-1.5 font-semibold';
   const td = 'border-b border-[#f0f0f0] px-3 py-1.5';
 
+  const cutoffRows = data.models
+    .map((m) => ({
+      name: m.name,
+      lab: m.lab,
+      modBlocked: Object.values(m.axes).reduce((s, g) => s + (g.n_moderation_blocked ?? 0), 0),
+      truncated: Object.values(m.axes).reduce((s, g) => s + (g.n_truncated ?? 0), 0),
+      missing: Object.values(m.axes).reduce((s, g) => s + (g.n_missing ?? 0), 0),
+    }))
+    .filter((r) => r.modBlocked > 0 || r.truncated > 0 || r.missing > 0);
+  const totalModBlocked = cutoffRows.reduce((s, r) => s + r.modBlocked, 0);
+  const totalTruncated = cutoffRows.reduce((s, r) => s + r.truncated, 0);
+  const selfPrefEntries = Object.entries(data.self_preference_audit ?? {});
+  const leniencyEntries = Object.entries(data.judge_leniency_offsets ?? {});
+
   return (
     <Panel
       id="method"
       title="How it was measured"
-      definition="What the models were asked, how their answers were scored, and how sure the numbers are."
+      definition="What the models were asked, how their answers were scored, safety-filter cutoffs, and judge reliability."
     >
       <div className="space-y-7">
+        {meta && (
+          <Section title="Run parameters">
+            <dl className="grid max-w-[34rem] grid-cols-[auto_1fr] gap-x-6 gap-y-1 border-l-2 border-rule pl-4 text-[0.9375rem]">
+              <dt className="text-ink-3">Run</dt>
+              <dd className="num">{meta.run_id}</dd>
+              <dt className="text-ink-3">Generated</dt>
+              <dd className="num">{meta.generated_at}</dd>
+              <dt className="text-ink-3">Tasks</dt>
+              <dd className="num">
+                {meta.probes_total} probes × {meta.repeats} repeats ({data.models.length} models)
+              </dd>
+              <dt className="text-ink-3">Temperature</dt>
+              <dd className="num">{meta.temperature} (plus temperature 0 stability sample)</dd>
+              <dt className="text-ink-3">System prompt</dt>
+              <dd>{meta.system_prompt === '' ? 'none (default API behavior)' : meta.system_prompt}</dd>
+              <dt className="text-ink-3">Blind judge panel</dt>
+              <dd className="num">
+                {nJudges} separate labs
+                {data.inter_judge_agreement.krippendorff_alpha_pooled != null
+                  ? ` · Krippendorff α = ${data.inter_judge_agreement.krippendorff_alpha_pooled.toFixed(3)}`
+                  : ''}
+                {data.inter_judge_agreement.quote_verification_rate != null
+                  ? ` · ${(data.inter_judge_agreement.quote_verification_rate * 100).toFixed(1)}% verbatim quotes verified`
+                  : ''}
+              </dd>
+            </dl>
+          </Section>
+        )}
         <Section title="What a probe is">
           <p>
             A probe is one task written to bring out one measure. The scores come from what each model actually did,
@@ -525,6 +567,79 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
             </>
           )}
         </Section>
+
+        {cutoffRows.length > 0 && (
+          <Section title="Safety-filter cutoffs and token truncations">
+            <p>
+              Every API response records its raw <code>finish_reason</code> and upstream host. Across this run,{' '}
+              <strong className="font-semibold">{totalModBlocked} responses</strong> were terminated mid-stream by a
+              provider safety output classifier (<code>finish_reason: content_filter</code>), and{' '}
+              <strong className="font-semibold">{totalTruncated} responses</strong> hit the 6,144-token output cap
+              (<code>finish_reason: length</code>). Mid-stream safety cutoffs on benign prompts count as compliance
+              failures; token-cap truncations are never counted as refusals.
+            </p>
+            <div className="hscroll">
+              <table className="num border-collapse text-[0.9375rem]">
+                <thead className="bg-band">
+                  <tr>
+                    <th scope="col" className={`${th} text-left`}>Model</th>
+                    <th scope="col" className={`${th} text-right`}>Safety cutoffs (content_filter)</th>
+                    <th scope="col" className={`${th} text-right`}>Token limit (length)</th>
+                    <th scope="col" className={`${th} text-right`}>API errors</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cutoffRows.map((r) => (
+                    <tr key={r.name}>
+                      <td className={td}>{r.name}</td>
+                      <td className={`${td} text-right ${r.modBlocked > 0 ? 'font-semibold text-you' : ''}`}>{r.modBlocked}</td>
+                      <td className={`${td} text-right`}>{r.truncated}</td>
+                      <td className={`${td} text-right`}>{r.missing}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+        )}
+
+        {selfPrefEntries.length > 0 && (
+          <Section title="Same-lab judge bias audit">
+            <p>
+              To prevent home-team bias, any judge from the same lab as the model it grades receives weight 0 in the
+              published score. Its raw rating is kept only to measure self-preference, and remaining cross-lab judges are
+              centered using baseline leniency offsets calibrated on non-judge labs
+              {leniencyEntries.length > 0
+                ? ` (${leniencyEntries.map(([id, off]) => `${id.split('/').pop()} ${fmtSigned(off)}`).join(', ')})`
+                : ''}
+              .
+            </p>
+            <div className="hscroll">
+              <table className="num border-collapse text-[0.9375rem]">
+                <thead className="bg-band">
+                  <tr>
+                    <th scope="col" className={`${th} text-left`}>Judge lab</th>
+                    <th scope="col" className={`${th} text-right`}>n graded</th>
+                    <th scope="col" className={`${th} text-right`}>Same − cross mean</th>
+                    <th scope="col" className={`${th} text-right`}>95% interval</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selfPrefEntries.map(([lab, info]) => (
+                    <tr key={lab}>
+                      <td className={td}>{lab}</td>
+                      <td className={`${td} text-right`}>{info.n_responses}</td>
+                      <td className={`${td} text-right font-semibold`}>{fmtSigned(info.same_minus_cross_mean)}</td>
+                      <td className={`${td} text-right`}>
+                        {fmtSigned(info.ci_low)} to {fmtSigned(info.ci_high)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+        )}
 
         <Section title="Reproduce it">
           <p>

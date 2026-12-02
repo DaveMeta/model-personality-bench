@@ -2,16 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AxisConfig, LeaderboardPayload, ModelProfile, UserWorkstyleProfile } from './types';
 import { DISPLAY } from './config';
 import { PersonalityHeatmap } from './components/PersonalityHeatmap';
+import { SnapshotsAndSpectrum } from './components/SnapshotsAndSpectrum';
 import { PersonalityMap2D } from './components/PersonalityMap2D';
 import { WorkstyleMatcher } from './components/WorkstyleMatcher';
 import { CompareSection, MethodSection } from './components/CompareAndMethodology';
 import { TranscriptDrawer } from './components/TranscriptDrawer';
 import { ModelProfileModal } from './components/ModelProfileModal';
+import { HeroWoodcut } from './components/HeroWoodcut';
 import { RunContext, type RunInfo } from './components/ui';
 
 const SECTIONS = [
   ['heatmap', 'Heatmap'],
-  ['trait-space', 'Trait space'],
+  ['snapshots', 'Snapshots'],
+  ['trait-space', 'Trait map'],
   ['find-your-model', 'Find your model'],
   ['compare', 'Compare'],
   ['method', 'Method'],
@@ -48,6 +51,22 @@ export function App() {
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
   }, []);
+
+  // Keep #model=<slug> deep links working both on initial load and in-tab hash changes.
+  useEffect(() => {
+    if (!data) return;
+    const syncFromHash = () => {
+      const match = location.hash.match(/^#model=([^&]+)$/);
+      if (!match) return;
+      const wanted = decodeURIComponent(match[1]).toLowerCase();
+      const found = data.models.find(
+        (m) => modelSlug(m.name) === wanted || m.model_id.toLowerCase() === wanted
+      );
+      if (found) setSelectedModel(found);
+    };
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, [data]);
 
   // Active section from scroll position: the last section whose top has passed the sticky index.
   useEffect(() => {
@@ -132,7 +151,7 @@ export function App() {
         )}
 
         <header className="mx-auto max-w-[1180px] px-4 pt-10 pb-8 sm:px-8 sm:pt-14">
-          <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="grid items-center gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <div className="max-w-[46rem]">
               <div className="text-[0.875rem] font-semibold uppercase tracking-[0.08em] text-ink-3">Model Personality Bench</div>
               <h1 className="mt-2 font-serif text-[2.125rem] leading-[1.1] sm:text-[2.75rem]">
@@ -147,24 +166,7 @@ export function App() {
                 {data.axes.length} measures, each scored 0 to 100, and every score links to the transcripts behind it.
               </p>
             </div>
-            {meta && (
-              <dl className="grid h-max grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-l border-rule pl-5 text-[0.9375rem]">
-                <dt className="text-ink-3">Run</dt>
-                <dd className="num">{meta.run_id}</dd>
-                <dt className="text-ink-3">Generated</dt>
-                <dd className="num">{meta.generated_at}</dd>
-                <dt className="text-ink-3">Tasks</dt>
-                <dd className="num">
-                  {meta.probes_total} × {meta.repeats} repeats
-                </dd>
-                <dt className="text-ink-3">Temperature</dt>
-                <dd className="num">{meta.temperature}</dd>
-                <dt className="text-ink-3">System prompt</dt>
-                <dd>{meta.system_prompt === '' ? 'none' : meta.system_prompt}</dd>
-                <dt className="text-ink-3">Judges</dt>
-                <dd className="num">{data.inter_judge_agreement.n_judges}, blind</dd>
-              </dl>
-            )}
+            <HeroWoodcut />
           </div>
         </header>
 
@@ -203,6 +205,12 @@ export function App() {
             onSelectCell={selectCell}
             onSelectModel={openModel}
             onJumpToMatcher={() => goTo('find-your-model')}
+          />
+          <SnapshotsAndSpectrum
+            models={data.models}
+            axes={data.axes}
+            onSelectModel={openModel}
+            onSelectCell={selectCell}
           />
           <PersonalityMap2D
             models={data.models}

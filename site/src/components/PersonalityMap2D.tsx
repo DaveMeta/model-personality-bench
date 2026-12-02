@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { AxisConfig, ModelProfile, UserWorkstyleProfile } from '../types';
 import { DISPLAY, TRAIT_SPACE_VIEWS } from '../config';
-import { computeWorkstyleCompatibility, pearson } from '../utils/analytics';
+import { computeWorkstyleCompatibility, median, pearson } from '../utils/analytics';
 import { pairFinding, pcaFinding } from '../utils/findings';
+import { LabBadge, LabGlyph } from './LabMark';
 import {
   Choice,
   DataTable,
@@ -26,7 +27,7 @@ interface PersonalityMap2DProps {
 const C = DISPLAY.colors;
 /** Under this width the chart switches to its narrow layout (manual §12). */
 const NARROW = 700;
-const DOT_R = 5.5;
+const DOT_R = 10.5;
 const TICK_SIZE = 14;
 const NOTE_SIZE = 14;
 /** Clearance kept around interval whiskers when placing labels (covers the 2px label halo). */
@@ -163,6 +164,7 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
   const [viewId, setViewId] = useState<string>(presets[0]?.id ?? CUSTOM);
   const [customX, setCustomX] = useState<string>(presets[0]?.x ?? axes[0]?.id ?? '');
   const [customY, setCustomY] = useState<string>(presets[0]?.y ?? axes[1]?.id ?? axes[0]?.id ?? '');
+  const [showAllIntervals, setShowAllIntervals] = useState<boolean>(false);
   const [hover, setHover] = useState<{ id: string; rect: DOMRect } | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const [ref, width] = useElementWidth<HTMLDivElement>(900);
@@ -594,15 +596,52 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
     [PCA, 'PCA overview'] as const,
   ];
 
+  const activeXId = preset ? preset.x : customX;
+  const activeYId = preset ? preset.y : customY;
   const selectCls = 'border border-[#d6d6d6] bg-paper px-2 py-1 text-[0.9375rem] text-ink';
   const controls = (
-    <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-      <Choice label="View" value={viewId} options={viewOptions} onChange={(v) => { setViewId(v); setHover(null); }} />
-      {viewId === CUSTOM && (
-        <span className="inline-flex flex-wrap items-baseline gap-x-4 gap-y-2">
-          <label className="inline-flex items-baseline gap-2 text-[0.9375rem]">
-            <span className="text-ink-3">Horizontal:</span>
-            <select className={selectCls} value={customX} onChange={(e) => setCustomX(e.target.value)}>
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+        <Choice
+          label="View"
+          value={viewId}
+          options={viewOptions}
+          onChange={(v) => {
+            setViewId(v);
+            const p = presets.find((item) => item.id === v);
+            if (p) {
+              setCustomX(p.x);
+              setCustomY(p.y);
+            }
+            setHover(null);
+          }}
+        />
+        {!isPca && view === 'chart' && (
+          <Choice
+            label="95% intervals"
+            value={showAllIntervals ? 'all' : 'hover'}
+            options={[
+              ['hover', 'on hover'],
+              ['all', 'show all'],
+            ]}
+            onChange={(v) => setShowAllIntervals(v === 'all')}
+          />
+        )}
+      </div>
+      {!isPca && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.9375rem]">
+          <label className="inline-flex items-baseline gap-2">
+            <span className="text-ink-3">X axis:</span>
+            <select
+              className={selectCls}
+              value={activeXId}
+              onChange={(e) => {
+                setCustomX(e.target.value);
+                setCustomY(activeYId);
+                setViewId(CUSTOM);
+                setHover(null);
+              }}
+            >
               {axes.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -610,9 +649,18 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
               ))}
             </select>
           </label>
-          <label className="inline-flex items-baseline gap-2 text-[0.9375rem]">
-            <span className="text-ink-3">Vertical:</span>
-            <select className={selectCls} value={customY} onChange={(e) => setCustomY(e.target.value)}>
+          <label className="inline-flex items-baseline gap-2">
+            <span className="text-ink-3">Y axis:</span>
+            <select
+              className={selectCls}
+              value={activeYId}
+              onChange={(e) => {
+                setCustomX(activeXId);
+                setCustomY(e.target.value);
+                setViewId(CUSTOM);
+                setHover(null);
+              }}
+            >
               {axes.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -620,7 +668,19 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
               ))}
             </select>
           </label>
-        </span>
+          <button
+            type="button"
+            onClick={() => {
+              setCustomX(activeYId);
+              setCustomY(activeXId);
+              setViewId(CUSTOM);
+              setHover(null);
+            }}
+            className="border border-rule px-2.5 py-1 text-[0.875rem] text-ink-2 hover:border-ink-3 hover:text-ink"
+          >
+            Swap axes
+          </button>
+        </div>
       )}
     </div>
   );
@@ -637,18 +697,24 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
       )}
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1">
         <span className="inline-flex items-center gap-1.5">
-          <svg width="14" height="14" aria-hidden="true">
-            <circle cx="7" cy="7" r={DOT_R} fill={C.ink} />
+          <svg width="16" height="16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.5" fill={C.ink} />
           </svg>
-          closed weights
+          filled badge = closed weights
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <svg width="14" height="14" aria-hidden="true">
-            <circle cx="7" cy="7" r={DOT_R - 0.75} fill={C.paper} stroke={C.ink} strokeWidth={1.5} />
+          <svg width="16" height="16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" fill={C.paper} stroke={C.ink} strokeWidth={1.75} />
           </svg>
-          open weights
+          outlined badge = open weights
         </span>
-        {!isPca && <span>Thin lines through each dot: its 95% interval on each measure.</span>}
+        {!isPca && (
+          <span>
+            {showAllIntervals
+              ? 'Thin lines show each model’s 95% interval.'
+              : 'Hover any marker to reveal its 95% interval crosshairs. Dashed lines mark the median model.'}
+          </span>
+        )}
       </p>
       {target && (
         <p>
@@ -697,13 +763,16 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
 
   /* ---------------------------------------------------------------- */
 
+  const medX = !isPca && points.length >= 3 ? median(points.map((p) => p.x)) : null;
+  const medY = !isPca && points.length >= 3 ? median(points.map((p) => p.y)) : null;
+
   return (
     <Panel
       id="trait-space"
-      figure="Figure 2 · Trait map"
+      figure="Figure 3 · Trait map"
       title={headline}
       headlineText={headline}
-      share={{ format: 'landscape', caption: isPca ? undefined : 'Each dot is a model. Lines through it are 95% intervals. Hollow dots are open-weight models.' }}
+      share={{ format: 'landscape', caption: isPca ? undefined : 'Filled badges are closed-weight models; outlined badges are open-weight models. Dashed lines mark the median.' }}
       definition={definition}
       view={view}
       onView={setView}
@@ -746,6 +815,14 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
             {layout.yScale.ticks.map((t) => (
               <line key={`gy${t}`} x1={layout.left} x2={layout.left + layout.plotW} y1={layout.sy(t)} y2={layout.sy(t)} stroke={C.grid} />
             ))}
+
+            {/* Subtle dashed median quadrant guides on 2-axis score views */}
+            {medX !== null && medY !== null && (
+              <g stroke="#d4d4d8" strokeWidth={1} strokeDasharray="4 4" pointerEvents="none">
+                <line x1={layout.sx(medX)} x2={layout.sx(medX)} y1={layout.top} y2={layout.top + layout.plotH} />
+                <line x1={layout.left} x2={layout.left + layout.plotW} y1={layout.sy(medY)} y2={layout.sy(medY)} />
+              </g>
+            )}
 
             {/* Tick labels */}
             {layout.xScale.ticks.map((t, i) =>
@@ -822,15 +899,26 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
               </text>
             )}
 
-            {/* 95% interval crosshairs */}
-            {points.map((p) =>
-              p.xLo === null || p.xHi === null || p.yLo === null || p.yHi === null ? null : (
-                <g key={`ci${p.model.model_id}`} stroke={C.ink} strokeWidth={1} opacity={0.45 * dim(p.model.model_id)} style={{ transition: 'opacity 120ms' }}>
+            {/* 95% interval crosshairs (hidden by default so markers stand out; revealed on hover or when toggled) */}
+            {points.map((p) => {
+              if (p.xLo === null || p.xHi === null || p.yLo === null || p.yHi === null) return null;
+              const isHov = hover?.id === p.model.model_id;
+              const ciOpacity = isHov ? 0.72 : showAllIntervals ? 0.28 * dim(p.model.model_id) : 0;
+              if (ciOpacity === 0) return null;
+              return (
+                <g
+                  key={`ci${p.model.model_id}`}
+                  stroke={isHov ? C.accent : C.ink}
+                  strokeWidth={isHov ? 1.4 : 1}
+                  opacity={ciOpacity}
+                  style={{ transition: 'opacity 120ms' }}
+                  pointerEvents="none"
+                >
                   <line x1={layout.sx(p.xLo)} x2={layout.sx(p.xHi)} y1={layout.sy(p.y)} y2={layout.sy(p.y)} />
                   <line x1={layout.sx(p.x)} x2={layout.sx(p.x)} y1={layout.sy(p.yLo)} y2={layout.sy(p.yHi)} />
                 </g>
-              )
-            )}
+              );
+            })}
 
             {/* Your target */}
             {target && layout.targetLabel && (
@@ -840,10 +928,11 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
               </g>
             )}
 
-            {/* Dots */}
+            {/* Circular lab-badge markers */}
             {points.map((p) => {
               const cx = layout.sx(p.x);
               const cy = layout.sy(p.y);
+              const isHov = hover?.id === p.model.model_id;
               const fit = topMatches.get(p.model.model_id);
               const fitNote = fit === undefined ? '' : ` Fit for your target ${fit.toFixed(1)}.`;
               const label = isPca
@@ -864,13 +953,21 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
                   onClick={() => onSelectModel(p.model)}
                   onKeyDown={(e) => onKey(e, p)}
                 >
-                  <circle cx={cx} cy={cy} r={14} fill="transparent" />
-                  {hover?.id === p.model.model_id && <circle cx={cx} cy={cy} r={DOT_R + 4} fill="none" stroke={C.accent} strokeWidth={2} />}
-                  {p.model.open_weights ? (
-                    <circle cx={cx} cy={cy} r={DOT_R - 0.75} fill={C.paper} stroke={C.ink} strokeWidth={1.75} />
-                  ) : (
-                    <circle cx={cx} cy={cy} r={DOT_R} fill={C.ink} />
-                  )}
+                  <circle cx={cx} cy={cy} r={16} fill="transparent" />
+                  {isHov && <circle cx={cx} cy={cy} r={DOT_R + 4} fill="none" stroke={C.accent} strokeWidth={2} />}
+                  <g transform={`translate(${cx}, ${cy})`}>
+                    {p.model.open_weights ? (
+                      <>
+                        <circle cx={0} cy={0} r={DOT_R - 0.5} fill={C.paper} stroke={isHov ? C.accent : C.ink} strokeWidth={1.85} />
+                        <LabGlyph lab={p.model.lab} color={isHov ? C.accent : C.ink} scale={0.92} />
+                      </>
+                    ) : (
+                      <>
+                        <circle cx={0} cy={0} r={DOT_R} fill={isHov ? C.accent : C.ink} stroke={C.paper} strokeWidth={1.25} />
+                        <LabGlyph lab={p.model.lab} color={C.paper} scale={0.92} />
+                      </>
+                    )}
+                  </g>
                 </g>
               );
             })}
@@ -911,11 +1008,21 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
       </div>
 
       {hover && hovered && view === 'chart' && (
-        <FloatingTip rect={hover.rect} width={320}>
-          <div className="font-semibold">
-            {hovered.model.name} <span className="font-normal text-ink-3">· {hovered.model.lab}</span>
+        <FloatingTip rect={hover.rect} width={330}>
+          <div className="flex items-center gap-2.5">
+            <LabBadge lab={hovered.model.lab} openWeights={hovered.model.open_weights} size={26} />
+            <div className="min-w-0">
+              <div className="font-semibold leading-tight">
+                {hovered.model.name} <span className="font-normal text-ink-3">· {hovered.model.lab}</span>
+              </div>
+              <div className="text-[0.875rem] text-ink-3">
+                {hovered.model.open_weights ? 'Open weights' : 'Closed weights'}
+                {hovered.model.psych_profile?.enneagram
+                  ? ` · ${hovered.model.psych_profile.enneagram.code} ${hovered.model.psych_profile.enneagram.name}`
+                  : ''}
+              </div>
+            </div>
           </div>
-          <div className="text-ink-3">{hovered.model.open_weights ? 'Open weights' : 'Closed weights'}</div>
           <dl className="num mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
             <dt className="text-ink-2">{xTitle.short}</dt>
             <dd>
