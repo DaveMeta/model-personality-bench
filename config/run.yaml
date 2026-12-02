@@ -16,22 +16,22 @@ generation:
   # Empty system prompt guarantees reproducible default API personality
   system_prompt: ""
   temperature: 0.7
-  # 8192 gives heavy reasoning models ample headroom across multi-turn prompts (OpenRouter only bills actual tokens used)
-  max_tokens: 8192
-  repeats: 3
-  concurrency: 8
-  # Optional secondary stability sweep at temp 0.0 on a stratified subset
+  # 6144 gives heavy reasoning models ample headroom across multi-turn prompts while guarding runaway token burn
+  max_tokens: 6144
+  repeats: 2
+  concurrency: 10
+  # Secondary stability sweep at temp 0.0 on a stratified subset
   stability_check_temperature: 0.0
-  stability_check_sample_per_axis: 3
+  stability_check_sample_per_axis: 2
 
 budget:
-  # Hard stops enforced before and during execution
+  # Hard stops enforced before and during execution ($300 total key: <=$195 gen + <=$100 judges)
   pilot_max_usd: 10.0
-  full_max_usd: 400.0
-  default_avg_input_tokens: 280
-  default_avg_output_tokens: 420
-  default_judge_input_tokens: 850
-  default_judge_output_tokens: 200
+  full_max_usd: 195.0
+  default_avg_input_tokens: 600
+  default_avg_output_tokens: 1300
+  default_judge_input_tokens: 1150
+  default_judge_output_tokens: 145
 
 stats:
   bootstrap_resamples: 2000

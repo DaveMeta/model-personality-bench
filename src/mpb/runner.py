@@ -310,7 +310,10 @@ async def run_generation(
     work_items: list[tuple[ModelConfig, Probe, int, float]] = []
     planned_total = 0
 
-    for model in models:
+    # Schedule lower-cost models first so core lineup completes before ultra-flagship ($40/M) models
+    exec_models = sorted(models, key=lambda m: (m.pricing_per_m.output, m.id))
+
+    for model in exec_models:
         for probe in probes:
             for rep in range(repeats):
                 planned_total += 1
@@ -323,7 +326,7 @@ async def run_generation(
         stab_probes = select_stratified_probes_per_axis(
             probes, cfg.run.generation.stability_check_sample_per_axis
         )
-        for model in models:
+        for model in exec_models:
             for probe in stab_probes:
                 planned_total += 1
                 key = f"{model.id}::{probe.id}::r0::t{stab_temp}"

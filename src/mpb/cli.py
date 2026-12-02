@@ -238,7 +238,8 @@ def cmd_run(
         provider = OpenRouterProvider(cfg.run.provider)
         try:
             def _on_prog(done: int, total: int, spend: float) -> None:
-                if done % 25 == 0 or done == total:
+                step = 100 if total >= 500 else 25
+                if done % step == 0 or done == total:
                     console.print(f"  progress: {done}/{total} | spend=${spend:.3f}")
 
             summary = await run_generation(
@@ -302,7 +303,8 @@ def cmd_score(
         provider = OpenRouterProvider(cfg.run.provider)
         try:
             def _on_jprog(done: int, total: int, spend: float) -> None:
-                if done % 50 == 0 or done == total:
+                step = 250 if total >= 2000 else 50
+                if done % step == 0 or done == total:
                     console.print(f"  judged: {done}/{total} | spend=${spend:.3f}")
 
             summary = await run_judge_panel(
