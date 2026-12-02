@@ -8,12 +8,12 @@ import {
   rampFloor,
   rampGradient,
   readSkew,
-  shadeField,
   shadeScore,
   skewSideText,
 } from '../utils/analytics';
 import { downloadHeatmap } from '../utils/svgExport';
 import { heatmapFinding } from '../utils/findings';
+import { bertinCircleStyle, columnDivergingCell } from '../utils/scales';
 import { DISPLAY } from '../config';
 import {
   Choice,
@@ -40,7 +40,7 @@ interface PersonalityHeatmapProps {
 type Order = 'cluster' | 'lab' | 'match';
 type LayerFilter = 'all' | 'operational' | 'temperament';
 type WeightFilter = 'all' | 'open' | 'closed';
-type ShadeMode = 'score' | 'field';
+type MatrixStyle = 'diverging' | 'circles' | 'score';
 
 interface Hover {
   model: ModelProfile;
@@ -68,7 +68,7 @@ export function PersonalityHeatmap({
   const [sortAsc, setSortAsc] = useState(false);
   const [layer, setLayer] = useState<LayerFilter>('all');
   const [weights, setWeights] = useState<WeightFilter>('all');
-  const [shade, setShade] = useState<ShadeMode>('score');
+  const [matrixStyle, setMatrixStyle] = useState<MatrixStyle>('diverging');
   const [hover, setHover] = useState<Hover | null>(null);
 
   const visibleAxes = useMemo(() => (layer === 'all' ? axes : axes.filter((a) => a.layer === layer)), [axes, layer]);
@@ -77,6 +77,15 @@ export function PersonalityHeatmap({
   const columns = [...operational, ...temperament];
 
   const medians = useMemo(() => fieldMedians(models, axes), [models, axes]);
+  const columnSpans = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const a of axes) {
+      const med = medians[a.id] ?? 50;
+      const devs = models.map((m) => m.axes[a.id]?.mean).filter((v): v is number => v !== undefined).map((v) => Math.abs(v - med));
+      out[a.id] = Math.min(Math.max(...devs, 6), 18);
+    }
+    return out;
+  }, [models, axes, medians]);
   const floor = useMemo(() => rampFloor(models), [models]);
 
   const fitByModel = useMemo(() => {
@@ -121,7 +130,11 @@ export function PersonalityHeatmap({
   };
 
   const cellShade = (axisId: string, mean: number) =>
-    shade === 'score' ? shadeScore(mean, floor) : shadeField(mean - (medians[axisId] ?? mean));
+    matrixStyle === 'score'
+      ? shadeScore(mean, floor)
+      : columnDivergingCell(mean, medians[axisId] ?? mean, columnSpans[axisId] ?? DISPLAY.fieldSpan);
+
+  const exportShade = matrixStyle === 'score' ? ('score' as const) : ('field' as const);
 
   const csv = () => {
     const header = ['model', 'lab', 'open_weights', 'axis', 'score', 'ci_low', 'ci_high', 'n', 'skew', 'skew_ci_low', 'skew_ci_high'];
@@ -135,7 +148,7 @@ export function PersonalityHeatmap({
     downloadText(toCsv(header, body), 'model-personality-bench-scores.csv', 'text/csv;charset=utf-8');
   };
 
-  const exportOpts = { models: rows, axes: columns, floor, shade, medians, run };
+  const exportOpts = { models: rows, axes: columns, floor, shade: exportShade, medians, run };
 
   const tableRows: CellRow[] = rows.flatMap((m) => columns.map((a) => ({ key: `${m.model_id}:${a.id}`, model: m, axis: a })));
   const tableColumns: TableColumn<CellRow>[] = [
@@ -197,10 +210,22 @@ export function PersonalityHeatmap({
         caption: `Scores 0 to 100, with 95% intervals. Darker means further toward the behavior named under each column.`,
       }}
       definition={
-        <>
-          Scores from 0 to 100 on {axes.length} measures. The ± figure under each score is its 95% interval. Darker
-          means further toward the behavior named under the column. Rows are grouped by similarity, not ranked.
-        </>
+        matrixStyle === 'circles' ? (
+          <>
+            Scores from 0 to 100 on {axes.length} measures. Circle size and tone encode each score (teal above column
+            median, terracotta below); small circles show their exact number on hover.
+          </>
+        ) : matrixStyle === 'diverging' ? (
+          <>
+            Scores from 0 to 100 on {axes.length} measures. Each column shades relative to its own median (teal above,
+            terracotta below) so real differences pop instead of flattening into one shade. Numbers stay exact 0 to 100.
+          </>
+        ) : (
+          <>
+            Scores from 0 to 100 on {axes.length} measures. The ± figure under each score is its 95% interval. Darker
+            means further toward the behavior named under the column. Rows are grouped by similarity, not ranked.
+          </>
+        )
       }
       view={view}
       onView={setView}
@@ -245,13 +270,14 @@ export function PersonalityHeatmap({
           />
           {view === 'chart' && (
             <Choice
-              label="Shade by"
-              value={shade}
+              label="Style"
+              value={matrixStyle}
               options={[
-                ['score', 'score'],
-                ['field', 'difference from median'],
+                ['diverging', 'diverging (column median)'],
+                ['circles', 'proportional circles'],
+                ['score', 'absolute score'],
               ]}
-              onChange={setShade}
+              onChange={setMatrixStyle}
             />
           )}
         </div>
@@ -259,25 +285,39 @@ export function PersonalityHeatmap({
       legend={
         view === 'chart' && (
           <div className="flex flex-wrap items-start gap-x-10 gap-y-3">
-            <div className="w-[17rem] shrink-0">
-              <div className="h-3 w-full border border-rule" style={{ background: rampGradient(shade, floor) }} />
-              <div className="num mt-1 flex justify-between text-[0.875rem] text-ink-3">
-                {shade === 'score' ? (
-                  <>
-                    <span>{floor} or less</span>
-                    <span>100</span>
-                  </>
-                ) : (
-                  <>
-                    <span>−{DISPLAY.fieldSpan}</span>
-                    <span>median</span>
-                    <span>+{DISPLAY.fieldSpan}</span>
-                  </>
-                )}
+            {matrixStyle === 'circles' ? (
+              <div className="flex items-center gap-4 text-[0.875rem] text-ink-3">
+                <span className="inline-flex items-center gap-1.5">
+                  <svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#b5472a" /></svg>
+                  low / below median
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <svg width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1b5e63" /></svg>
+                  high / above median
+                </span>
               </div>
-            </div>
+            ) : (
+              <div className="w-[17rem] shrink-0">
+                <div className="h-3 w-full border border-rule" style={{ background: rampGradient(exportShade, floor) }} />
+                <div className="num mt-1 flex justify-between text-[0.875rem] text-ink-3">
+                  {matrixStyle === 'score' ? (
+                    <>
+                      <span>{floor} or less</span>
+                      <span>100</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>below median</span>
+                      <span>median</span>
+                      <span>above median</span>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
             <p className="max-w-[44rem]">
-              {shade === 'field' && 'Shade shows distance from the median model on each column: blue above, brown below. Numbers stay absolute. '}
+              {matrixStyle === 'diverging' && 'Teal marks above each column’s median model, terracotta marks below. Numbers stay exact 0–100 scores. '}
+              {matrixStyle === 'circles' && 'Circle diameter scales with score. Numbers print inside circles when they fit cleanly; hover smaller circles for exact figures. '}
               Intervals are typically ±{typicalHalfCI.toFixed(1)} points, so differences of two or three points are
               noise.
               {skewAxis && (
@@ -359,7 +399,9 @@ export function PersonalityHeatmap({
                           {axis.short_name}
                           {active && <span aria-hidden="true" className="text-accent">{sortAsc ? ' ▴' : ' ▾'}</span>}
                         </span>
-                        <span className="mt-0.5 block text-[0.84375rem] text-ink-3">{axis.high_pole}</span>
+                        <span className="mt-0.5 block text-[0.84375rem] text-ink-3">
+                          {matrixStyle === 'score' ? axis.high_pole : `med ${Math.round(medians[axis.id] ?? 0)}`}
+                        </span>
                       </button>
                     </th>
                   );
@@ -423,6 +465,72 @@ export function PersonalityHeatmap({
                       const skew = readSkew(axis, agg);
                       const isHover = rowHover && hover?.axis.id === axis.id;
                       const half = (agg.ci_high - agg.ci_low) / 2;
+                      const hasMod = (agg.n_moderation_blocked ?? 0) > 0;
+                      if (matrixStyle === 'circles') {
+                        const bc = bertinCircleStyle(agg.mean, medians[axis.id] ?? agg.mean);
+                        return (
+                          <td
+                            key={axis.id}
+                            style={{ paddingRight: gap }}
+                            className="border-b border-[#efece6]"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => onSelectCell(model, axis)}
+                              onMouseEnter={(e) => setHover({ model, axis, rect: e.currentTarget.getBoundingClientRect() })}
+                              onFocus={(e) => setHover({ model, axis, rect: e.currentTarget.getBoundingClientRect() })}
+                              onBlur={() => setHover(null)}
+                              aria-label={`${model.name}, ${axis.name}: ${agg.mean.toFixed(1)}, plus or minus ${half.toFixed(1)}. Open transcripts.`}
+                              className={`flex h-[3.4rem] w-full min-w-[3.75rem] items-center justify-center transition-colors lg:min-w-[4.75rem] ${
+                                isHover ? 'bg-band' : ''
+                              }`}
+                            >
+                              <svg width="48" height="44" viewBox="-24 -22 48 44" aria-hidden="true" className="overflow-visible">
+                                <circle
+                                  cx="0"
+                                  cy="0"
+                                  r={bc.r}
+                                  fill={bc.fill}
+                                  opacity={isHover ? 1 : 0.9}
+                                  stroke={isHover ? DISPLAY.colors.ink : 'none'}
+                                  strokeWidth={isHover ? 1.5 : 0}
+                                />
+                                {bc.fitsInside ? (
+                                  <text
+                                    x="0"
+                                    y="4.5"
+                                    textAnchor="middle"
+                                    fontSize="12.5"
+                                    fontWeight="600"
+                                    fill="#ffffff"
+                                    className="num"
+                                  >
+                                    {Math.round(agg.mean)}
+                                  </text>
+                                ) : isHover ? (
+                                  <text
+                                    x="0"
+                                    y={bc.r + 12 > 20 ? -bc.r - 4 : bc.r + 12}
+                                    textAnchor="middle"
+                                    fontSize="12.5"
+                                    fontWeight="600"
+                                    fill={DISPLAY.colors.ink}
+                                    stroke="#ffffff"
+                                    strokeWidth="3"
+                                    paintOrder="stroke"
+                                    className="num"
+                                  >
+                                    {Math.round(agg.mean)}
+                                  </text>
+                                ) : null}
+                                {hasMod && (
+                                  <circle cx="15" cy="-14" r="3.5" fill={DISPLAY.colors.you} stroke="#ffffff" strokeWidth="1" />
+                                )}
+                              </svg>
+                            </button>
+                          </td>
+                        );
+                      }
                       return (
                         <td key={axis.id} style={{ paddingRight: gap }}>
                           <button
@@ -438,10 +546,13 @@ export function PersonalityHeatmap({
                               outline: isHover ? `2px solid ${DISPLAY.colors.ink}` : undefined,
                               outlineOffset: 1,
                             }}
-                            className="flex h-[3.6rem] w-full min-w-[3.75rem] flex-col items-center justify-start pt-[9px] leading-none lg:min-w-[4.75rem]"
+                            className="flex h-[3.6rem] w-full min-w-[3.75rem] flex-col items-center justify-start rounded-[2px] pt-[9px] leading-none lg:min-w-[4.75rem]"
                           >
                             <span className="num text-[1.0625rem] font-semibold">{Math.round(agg.mean)}</span>
-                            <span className="num mt-[3px] text-[0.84375rem]">±{half.toFixed(1)}</span>
+                            <span className="num mt-[3px] text-[0.84375rem]">
+                              ±{half.toFixed(1)}
+                              {hasMod ? ' · ⚠' : ''}
+                            </span>
                             {skew?.side && (
                               <span className="num mt-[2px] text-[0.84375rem] font-semibold">
                                 {skew.side === 'low' ? `← ${Math.round(skew.magnitude)}` : `${Math.round(skew.magnitude)} →`}

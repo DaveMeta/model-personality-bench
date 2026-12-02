@@ -81,32 +81,31 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
 - Tabular lining figures for every number in a chart or table.
 - No em dashes in copy. En dash (–) for numeric ranges, true minus (−) for negatives.
 
-## 6. Colour
+## 6. Colour (NYT / FT Warm Editorial Palette, Approved 2026-12-02)
 
 | Token | Hex | Use | Contrast on white |
 |---|---|---|---|
-| paper | `#ffffff` | page and panels | |
-| ink | `#1d1d1f` | text, marks | 16.8:1 |
-| ink-2 | `#45474d` | secondary text | 9.3:1 |
-| ink-3 | `#62656c` | tertiary text, ticks; the lightest text allowed | 5.8:1 |
-| rule | `#e2e2e2` | panel borders, hairlines; never text | |
-| band | `#f6f6f6` | group header band, table stripes | |
-| tab-on | `#eef2f8` | active tab background | |
-| accent | `#1d3a6b` | active tab text, links, focus ring, selected marks | 11.2:1 |
-| you | `#a00000` | your target only (row, point, slider thumbs) | 8.4:1 |
+| canvas | `#faf8f4` | warm alabaster page ground | |
+| paper | `#ffffff` | figure panels and cards | |
+| ink | `#161616` | primary text and marks | 18.0:1 |
+| ink-2 | `#4a4a46` | secondary text | 8.7:1 |
+| ink-3 | `#72716b` | tertiary text and ticks | 4.9:1 |
+| rule | `#e4e0d8` | warm hairlines and panel borders | |
+| band | `#f4f1ea` | group headers and table stripes | |
+| tab-on | `#e6f0f0` | active tab background | |
+| accent | `#1b5e63` | deep teal: above-median tone, links, active controls | 7.6:1 |
+| you | `#b5472a` | terracotta: below-median tone, safety alerts, user target | 5.2:1 |
 
-**Heatmap ramp, by score.** One blue hue from `#f4f7fb` to `#24467f`, interpolated in OKLab so lightness
-changes evenly (it reads in greyscale and for every kind of colour blindness). It starts at a **floor computed
-from the data**: the lowest score in the payload, rounded down to a multiple of 5. Scores at or below the floor
-get the lightest shade. The legend always prints the floor ("50 or less ... 100").
+**Matrix shading (H1 default + H2 toggle).**
+- **H1 (default, NYT column-relative diverging):** Terracotta (`#b5472a`) below the column median, warm bone (`#f7f5f0`) at the column median, deep teal (`#1b5e63`) above the column median, interpolated in CIELAB via D3 (`d3.interpolateLab`). Real 5-to-12-point differences stand out immediately instead of vanishing into a wall of navy; numbers remain exact 0-to-100 scores.
+- **H2 (toggle, Bertin proportional circles):** Airy hairline grid where circle diameter and tone encode score. Numbers print inside circles only when they fit cleanly (`r >= 13.5px`); smaller circles stay clean and reveal their exact number on hover and in the tooltip.
+- **Absolute score ramp (optional toggle):** Single-hue teal (`#f4f7f7` to `#1b5e63`).
 
-**Heatmap ramp, by difference from the median (toggle).** Brown `#7a4a12`, through `#f5f5f0`, to blue
-`#1d3a6b`, with ±20 points reaching full colour. Numbers stay absolute.
+**Text on coloured cells:** `#161616` or `#ffffff` guaranteeing >= 4.5:1 contrast.
 
-**Text on coloured cells:** pure black `#000` or pure white `#fff`, whichever contrasts more with the cell. That
-guarantees at least 4.58:1 on any background. The ± and lean marks in a cell use the same colour at full opacity.
+**Charting library:** D3 (`d3-force`, `d3-scale`, `d3-interpolate`, `d3-shape`) powers force-dodged beeswarms, perceptual color interpolation, and coordinate scales.
 
-No lab colours anywhere. Labs are named in text.
+**No GitHub link; direct data download:** Method offers a direct gzipped download of all 7,980 labeled responses joined with blind judge scores (`mpb-v1-labeled-responses.jsonl.gz`) rather than a GitHub/CLI block.
 
 ## 7. Chart grammar
 

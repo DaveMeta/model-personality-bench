@@ -48,10 +48,10 @@ export function HeroWoodcut() {
           ))}
         </g>
 
-        {/* Graduated psychometric astrolabe arc (slate-blue accent sweep + carved ink arc) */}
-        <path d="M 79 104 A 84 84 0 0 1 241 104" stroke="#1d3a6b" strokeWidth="2.4" strokeLinecap="round" />
-        <path d="M 88 107 A 74 74 0 0 1 232 107" stroke="#1d1d1f" strokeWidth="1.1" />
-        <path d="M 102 110 A 60 60 0 0 1 218 110" stroke="#1d1d1f" strokeWidth="0.7" strokeDasharray="2.5 3" />
+        {/* Graduated psychometric astrolabe arc (deep teal accent sweep + carved ink arc) */}
+        <path d="M 79 104 A 84 84 0 0 1 241 104" stroke="#1b5e63" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M 88 107 A 74 74 0 0 1 232 107" stroke="#161616" strokeWidth="1.1" />
+        <path d="M 102 110 A 60 60 0 0 1 218 110" stroke="#161616" strokeWidth="0.7" strokeDasharray="2.5 3" />
 
         {/* Engraved degree ticks */}
         {ticks.map((t, i) => (
@@ -61,14 +61,14 @@ export function HeroWoodcut() {
             y1={t.y1}
             x2={t.x2}
             y2={t.y2}
-            stroke={t.major ? '#1d1d1f' : '#45474d'}
+            stroke={t.major ? '#161616' : '#4a4a46'}
             strokeWidth={t.major ? 1.4 : 0.85}
           />
         ))}
 
         {/* Needle / plumb pointer tilted subtly toward truth */}
-        <line x1="160" y1="126" x2="188" y2="56" stroke="#1d3a6b" strokeWidth="1.9" strokeLinecap="round" />
-        <polygon points="190.5,49.5 184.5,58.5 191.5,60.5" fill="#1d3a6b" />
+        <line x1="160" y1="126" x2="188" y2="56" stroke="#b5472a" strokeWidth="1.9" strokeLinecap="round" />
+        <polygon points="190.5,49.5 184.5,58.5 191.5,60.5" fill="#b5472a" />
 
         {/* Central carved pedestal & balance column */}
         <path
@@ -129,8 +129,8 @@ export function HeroWoodcut() {
           <path d="M 222 140 Q 250 158 278 140 Z" fill="#1d1d1f" />
           <line x1="222" y1="140" x2="278" y2="140" stroke="#1d1d1f" strokeWidth="1.8" />
           {/* Woodcut compass star sitting on pan */}
-          <circle cx="250" cy="126" r="12.5" fill="#ffffff" stroke="#1d1d1f" strokeWidth="1.5" />
-          <polygon points="250,115 253,123 261,126 253,129 250,137 247,129 239,126 247,123" fill="#1d3a6b" />
+          <circle cx="250" cy="126" r="12.5" fill="#ffffff" stroke="#161616" strokeWidth="1.5" />
+          <polygon points="250,115 253,123 261,126 253,129 250,137 247,129 239,126 247,123" fill="#1b5e63" />
           <circle cx="250" cy="126" r="2.2" fill="#ffffff" />
         </g>
 

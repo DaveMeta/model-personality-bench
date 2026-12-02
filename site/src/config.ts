@@ -4,28 +4,34 @@
  */
 export const DISPLAY = {
   dataUrl: './data/leaderboard.json',
+  labeledDatasetUrl: './data/mpb-v1-labeled-responses.jsonl.gz',
+  labeledDatasetSizeLabel: '10.2 MB gzipped JSONL',
 
-  /** Score shading: one blue hue, interpolated in OKLab so lightness changes evenly (manual §6). */
-  scoreRamp: { low: '#f4f7fb', high: '#24467f' },
+  /** Score shading: editorial teal hue interpolated in OKLab (manual §6). */
+  scoreRamp: { low: '#f4f7f7', high: '#1b5e63' },
   /** The ramp floor is the lowest score in the payload rounded down to this step. */
   floorStep: 5,
 
-  /** Shading by difference from the median model on each axis (diverging, colorblind-safe). */
-  fieldRamp: { below: '#7a4a12', centre: '#f5f5f0', above: '#1d3a6b' },
+  /** Shading by difference from the median model on each axis (NYT / FT terracotta-bone-teal, colorblind-safe). */
+  fieldRamp: { below: '#b5472a', centre: '#f7f5f0', above: '#1b5e63' },
   /** Points of difference from the median that reach full colour. */
-  fieldSpan: 20,
+  fieldSpan: 16,
 
   colors: {
+    canvas: '#faf8f4',
     paper: '#ffffff',
-    ink: '#1d1d1f',
-    ink2: '#45474d',
-    ink3: '#62656c',
-    rule: '#e2e2e2',
-    grid: '#efefef',
-    band: '#f6f6f6',
-    accent: '#1d3a6b',
-    you: '#a00000',
+    ink: '#161616',
+    ink2: '#4a4a46',
+    ink3: '#72716b',
+    rule: '#e4e0d8',
+    grid: '#efece6',
+    band: '#f4f1ea',
+    accent: '#1b5e63',
+    you: '#b5472a',
   },
+
+  /** Colorblind-safe editorial print thread palette for multi-model tracing in R3. */
+  threadPalette: ['#1b5e63', '#b5472a', '#223e68', '#a87616', '#6b3b6e', '#2f6f4e'] as readonly string[],
 
   /** Licence printed in every figure's source line. */
   licence: 'MIT licence',
@@ -38,16 +44,6 @@ export const DISPLAY = {
 
   /** Export raster scale (PNG). */
   pngScale: 2,
-
-  /** Reproduction commands shown in the method section. */
-  reproduce: [
-    'uv sync --extra dev',
-    'uv run mpb validate-dataset',
-    'uv run mpb estimate-cost --mode pilot',
-    'doppler run -- uv run mpb run --mode pilot --confirm-spend',
-    'doppler run -- uv run mpb score --run-id pilot_v1 --with-judges --confirm-spend',
-    'uv run mpb aggregate --run-id pilot_v1 --out site/public/data/leaderboard.json',
-  ],
 } as const;
 
 /** Preset views for the trait space. Axis ids come from the payload's axes list. */

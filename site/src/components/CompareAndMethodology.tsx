@@ -219,7 +219,7 @@ export function CompareSection({
   return (
     <Panel
       id="compare"
-      figure="Figure 5 · Head to head"
+      figure="Figure 6 · Head to head"
       title={headline}
       headlineText={headline}
       share={{ format: 'portrait' }}
@@ -641,14 +641,31 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
           </Section>
         )}
 
-        <Section title="Reproduce it">
+        <Section title="Download the full labeled dataset">
           <p>
-            Run these from the repository root. The run and score steps call model APIs and cost money, so they only
-            go ahead with <code>--confirm-spend</code>; the estimate step shows the cost first.
+            Every prompt, raw model transcript, <code>finish_reason</code>, upstream host, and all three blind judge
+            scores, rationales, and verified verbatim evidence quotes from this run are bundled into a single
+            self-contained download for independent auditing.
           </p>
-          <pre className="hscroll border border-rule bg-band px-4 py-3 text-[0.875rem] leading-relaxed text-ink">
-            {DISPLAY.reproduce.join('\n')}
-          </pre>
+          <div className="mt-3 flex flex-wrap items-center gap-4 border border-rule bg-canvas px-4 py-3.5">
+            <a
+              href={DISPLAY.labeledDatasetUrl}
+              download="mpb-v1-labeled-responses.jsonl.gz"
+              className="inline-block border border-ink bg-ink px-4 py-2 text-[0.9375rem] font-semibold text-paper no-underline transition-colors hover:bg-accent hover:border-accent"
+            >
+              Download labeled responses (.jsonl.gz)
+            </a>
+            <a
+              href={DISPLAY.dataUrl}
+              download="mpb-v1-leaderboard.json"
+              className="text-[0.9375rem] text-accent underline underline-offset-2 hover:text-ink"
+            >
+              Download aggregated summary (.json)
+            </a>
+            <span className="num text-[0.875rem] text-ink-3">
+              {DISPLAY.labeledDatasetSizeLabel} · 7,980 responses · 23,733 blind judge ratings
+            </span>
+          </div>
         </Section>
       </div>
     </Panel>

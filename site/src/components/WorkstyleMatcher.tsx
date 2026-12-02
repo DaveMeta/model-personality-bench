@@ -286,7 +286,7 @@ export function WorkstyleMatcher({
   return (
     <Panel
       id="find-your-model"
-      figure="Figure 4 · Find your model"
+      figure="Figure 5 · Find your model"
       title={headline}
       headlineText={headline}
       share={{ format: 'portrait' }}

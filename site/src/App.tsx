@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AxisConfig, LeaderboardPayload, ModelProfile, UserWorkstyleProfile } from './types';
 import { DISPLAY } from './config';
 import { PersonalityHeatmap } from './components/PersonalityHeatmap';
-import { SnapshotsAndSpectrum } from './components/SnapshotsAndSpectrum';
+import { KeyFindingsSection } from './components/KeyFindingsSection';
+import { RankingsAndFingerprints } from './components/RankingsAndFingerprints';
 import { PersonalityMap2D } from './components/PersonalityMap2D';
 import { WorkstyleMatcher } from './components/WorkstyleMatcher';
 import { CompareSection, MethodSection } from './components/CompareAndMethodology';
@@ -12,12 +13,13 @@ import { HeroWoodcut } from './components/HeroWoodcut';
 import { RunContext, type RunInfo } from './components/ui';
 
 const SECTIONS = [
-  ['heatmap', 'Heatmap'],
-  ['snapshots', 'Snapshots'],
+  ['heatmap', 'Matrix'],
+  ['findings', 'Key findings'],
+  ['rankings', 'Rankings & fingerprints'],
   ['trait-space', 'Trait map'],
   ['find-your-model', 'Find your model'],
   ['compare', 'Compare'],
-  ['method', 'Method'],
+  ['method', 'Method & data'],
 ] as const;
 
 export function modelSlug(name: string): string {
@@ -170,7 +172,7 @@ export function App() {
           </div>
         </header>
 
-        <nav aria-label="Sections" className="sticky top-0 z-30 border-y border-rule bg-paper">
+        <nav aria-label="Sections" className="sticky top-0 z-30 border-y border-rule bg-canvas/95 backdrop-blur-sm">
           <div className="mx-auto flex max-w-[1180px] items-baseline gap-x-6 overflow-x-auto whitespace-nowrap px-4 py-2.5 sm:px-8">
             {SECTIONS.map(([id, label]) => (
               <a
@@ -206,7 +208,13 @@ export function App() {
             onSelectModel={openModel}
             onJumpToMatcher={() => goTo('find-your-model')}
           />
-          <SnapshotsAndSpectrum
+          <KeyFindingsSection
+            models={data.models}
+            axes={data.axes}
+            onSelectModel={openModel}
+            onSelectCell={selectCell}
+          />
+          <RankingsAndFingerprints
             models={data.models}
             axes={data.axes}
             onSelectModel={openModel}

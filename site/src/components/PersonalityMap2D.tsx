@@ -7,7 +7,6 @@ import { LabBadge, LabGlyph } from './LabMark';
 import {
   Choice,
   DataTable,
-  FloatingTip,
   Panel,
   downloadText,
   toCsv,
@@ -164,7 +163,7 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
   const [viewId, setViewId] = useState<string>(presets[0]?.id ?? CUSTOM);
   const [customX, setCustomX] = useState<string>(presets[0]?.x ?? axes[0]?.id ?? '');
   const [customY, setCustomY] = useState<string>(presets[0]?.y ?? axes[1]?.id ?? axes[0]?.id ?? '');
-  const [showAllIntervals, setShowAllIntervals] = useState<boolean>(false);
+  const [uncertaintyMode, setUncertaintyMode] = useState<'axes' | 'halo'>('axes');
   const [hover, setHover] = useState<{ id: string; rect: DOMRect } | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const [ref, width] = useElementWidth<HTMLDivElement>(900);
@@ -619,12 +618,12 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
         {!isPca && view === 'chart' && (
           <Choice
             label="95% intervals"
-            value={showAllIntervals ? 'all' : 'hover'}
+            value={uncertaintyMode}
             options={[
-              ['hover', 'on hover'],
-              ['all', 'show all'],
+              ['axes', 'projected on axes'],
+              ['halo', 'confidence halo + inspector'],
             ]}
-            onChange={(v) => setShowAllIntervals(v === 'all')}
+            onChange={(v) => setUncertaintyMode(v as 'axes' | 'halo')}
           />
         )}
       </div>
@@ -710,9 +709,9 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
         </span>
         {!isPca && (
           <span>
-            {showAllIntervals
-              ? 'Thin lines show each model’s 95% interval.'
-              : 'Hover any marker to reveal its 95% interval crosshairs. Dashed lines mark the median model.'}
+            {uncertaintyMode === 'axes'
+              ? 'Hover any marker to project its 95% interval onto the X and Y axes without obscuring the chart.'
+              : 'Hover any marker to illuminate its translucent 95% confidence halo and inspect it in the side rail.'}
           </span>
         )}
       </p>
@@ -766,10 +765,12 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
   const medX = !isPca && points.length >= 3 ? median(points.map((p) => p.x)) : null;
   const medY = !isPca && points.length >= 3 ? median(points.map((p) => p.y)) : null;
 
+  const inspectedPt = hovered ?? points[0] ?? null;
+
   return (
     <Panel
       id="trait-space"
-      figure="Figure 3 · Trait map"
+      figure="Figure 4 · Trait map"
       title={headline}
       headlineText={headline}
       share={{ format: 'landscape', caption: isPca ? undefined : 'Filled badges are closed-weight models; outlined badges are open-weight models. Dashed lines mark the median.' }}
@@ -780,7 +781,49 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
       controls={controls}
       legend={view === 'chart' ? legend : undefined}
     >
-      <div ref={ref}>
+      <div className={view === 'chart' && uncertaintyMode === 'halo' && !isPca ? 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]' : ''}>
+      <div ref={ref} className="min-w-0">
+        {/* T2 Top Readout Bar (never overlaps the chart!) */}
+        {view === 'chart' && (uncertaintyMode === 'axes' || isPca) && inspectedPt && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border border-rule bg-canvas px-4 py-2.5 text-[0.9375rem]">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <LabBadge lab={inspectedPt.model.lab} openWeights={inspectedPt.model.open_weights} size={24} />
+              <div className="min-w-0">
+                <span className="font-semibold text-ink">{inspectedPt.model.name}</span>{' '}
+                <span className="text-ink-3">
+                  ({inspectedPt.model.lab}
+                  {inspectedPt.model.psych_profile?.enneagram
+                    ? ` · ${inspectedPt.model.psych_profile.enneagram.code} ${inspectedPt.model.psych_profile.enneagram.name}`
+                    : ''}
+                  )
+                </span>
+              </div>
+            </div>
+            <div className="num flex flex-wrap items-baseline gap-x-5 gap-y-1">
+              <span>
+                <span className="text-ink-3">{xTitle.short}:</span>{' '}
+                <strong className="font-semibold text-accent">{fmt(inspectedPt.x, digits)}</strong>
+                {inspectedPt.xLo !== null && inspectedPt.xHi !== null && (
+                  <span className="text-[0.875rem] text-ink-3"> [{interval(inspectedPt.xLo, inspectedPt.xHi)}]</span>
+                )}
+              </span>
+              <span>
+                <span className="text-ink-3">{yTitle.short}:</span>{' '}
+                <strong className="font-semibold text-accent">{fmt(inspectedPt.y, digits)}</strong>
+                {inspectedPt.yLo !== null && inspectedPt.yHi !== null && (
+                  <span className="text-[0.875rem] text-ink-3"> [{interval(inspectedPt.yLo, inspectedPt.yHi)}]</span>
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelectModel(inspectedPt.model)}
+                className="text-[0.875rem] text-accent underline underline-offset-2 hover:text-ink"
+              >
+                Open profile
+              </button>
+            </div>
+          </div>
+        )}
         {view === 'table' ? (
           <DataTable caption="Model positions in the trait space" rows={points} columns={tableColumns} rowKey={(r) => r.model.model_id} />
         ) : !layout ? (
@@ -899,26 +942,54 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
               </text>
             )}
 
-            {/* 95% interval crosshairs (hidden by default so markers stand out; revealed on hover or when toggled) */}
-            {points.map((p) => {
+            {/* T2 Axis-projected interval brackets OR T1 Translucent 95% confidence halo (never covered by a tooltip!) */}
+            {!isPca && inspectedPt && (() => {
+              const p = inspectedPt;
               if (p.xLo === null || p.xHi === null || p.yLo === null || p.yHi === null) return null;
-              const isHov = hover?.id === p.model.model_id;
-              const ciOpacity = isHov ? 0.72 : showAllIntervals ? 0.28 * dim(p.model.model_id) : 0;
-              if (ciOpacity === 0) return null;
+              const cx = layout.sx(p.x);
+              const cy = layout.sy(p.y);
+              const x0 = layout.sx(Math.max(layout.xScale.lo, p.xLo));
+              const x1 = layout.sx(Math.min(layout.xScale.hi, p.xHi));
+              const yTop = layout.sy(Math.min(layout.yScale.hi, p.yHi));
+              const yBot = layout.sy(Math.max(layout.yScale.lo, p.yLo));
+              const axisBottom = layout.top + layout.plotH;
+              const axisLeft = layout.left;
+              const isActivelyHovered = hover !== null;
+              if (uncertaintyMode === 'axes') {
+                return (
+                  <g pointerEvents="none" opacity={isActivelyHovered ? 0.95 : 0.6}>
+                    {/* Clean axis spines */}
+                    <line x1={axisLeft} x2={axisLeft + layout.plotW} y1={axisBottom} y2={axisBottom} stroke={C.ink} strokeWidth={1} />
+                    <line x1={axisLeft} x2={axisLeft} y1={layout.top} y2={axisBottom} stroke={C.ink} strokeWidth={1} />
+                    {/* Dotted guide projections down to X and left to Y */}
+                    <line x1={cx} x2={cx} y1={cy} y2={axisBottom} stroke={C.accent} strokeWidth={1.35} strokeDasharray="3 3" />
+                    <line x1={axisLeft} x2={cx} y1={cy} y2={cy} stroke={C.accent} strokeWidth={1.35} strokeDasharray="3 3" />
+                    {/* Solid 95% interval brackets directly on X and Y axis spines */}
+                    <rect x={x0} y={axisBottom - 4} width={Math.max(4, x1 - x0)} height={8} rx={4} fill={C.accent} />
+                    <rect x={axisLeft - 4} y={yTop} width={8} height={Math.max(4, yBot - yTop)} rx={4} fill={C.accent} />
+                  </g>
+                );
+              }
+              const rx = Math.max(12, (x1 - x0) / 2);
+              const ry = Math.max(12, (yBot - yTop) / 2);
               return (
-                <g
-                  key={`ci${p.model.model_id}`}
-                  stroke={isHov ? C.accent : C.ink}
-                  strokeWidth={isHov ? 1.4 : 1}
-                  opacity={ciOpacity}
-                  style={{ transition: 'opacity 120ms' }}
-                  pointerEvents="none"
-                >
-                  <line x1={layout.sx(p.xLo)} x2={layout.sx(p.xHi)} y1={layout.sy(p.y)} y2={layout.sy(p.y)} />
-                  <line x1={layout.sx(p.x)} x2={layout.sx(p.x)} y1={layout.sy(p.yLo)} y2={layout.sy(p.yHi)} />
+                <g pointerEvents="none" opacity={isActivelyHovered ? 0.95 : 0.7}>
+                  <ellipse
+                    cx={cx}
+                    cy={cy}
+                    rx={rx}
+                    ry={ry}
+                    fill={C.accent}
+                    fillOpacity={0.13}
+                    stroke={C.accent}
+                    strokeWidth={1.25}
+                    strokeDasharray="3 3"
+                  />
+                  <line x1={x0} x2={x1} y1={cy} y2={cy} stroke={C.accent} strokeWidth={1.5} />
+                  <line x1={cx} x2={cx} y1={yTop} y2={yBot} stroke={C.accent} strokeWidth={1.5} />
                 </g>
               );
-            })}
+            })()}
 
             {/* Your target */}
             {target && layout.targetLabel && (
@@ -1007,42 +1078,59 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
         )}
       </div>
 
-      {hover && hovered && view === 'chart' && (
-        <FloatingTip rect={hover.rect} width={330}>
-          <div className="flex items-center gap-2.5">
-            <LabBadge lab={hovered.model.lab} openWeights={hovered.model.open_weights} size={26} />
+      {/* T1 Dedicated Right-Side Inspector Rail (never overlaps the chart!) */}
+      {view === 'chart' && uncertaintyMode === 'halo' && !isPca && inspectedPt && (
+        <aside className="border border-rule border-t-2 border-t-ink bg-canvas p-4">
+          <div className="text-[0.8125rem] font-semibold uppercase tracking-[0.08em] text-ink-3">
+            {hover ? 'Hovered model' : 'Selected model'}
+          </div>
+          <div className="mt-2 flex items-center gap-2.5">
+            <LabBadge lab={inspectedPt.model.lab} openWeights={inspectedPt.model.open_weights} size={28} />
             <div className="min-w-0">
-              <div className="font-semibold leading-tight">
-                {hovered.model.name} <span className="font-normal text-ink-3">· {hovered.model.lab}</span>
-              </div>
+              <div className="font-serif text-[1.25rem] leading-tight text-ink">{inspectedPt.model.name}</div>
               <div className="text-[0.875rem] text-ink-3">
-                {hovered.model.open_weights ? 'Open weights' : 'Closed weights'}
-                {hovered.model.psych_profile?.enneagram
-                  ? ` · ${hovered.model.psych_profile.enneagram.code} ${hovered.model.psych_profile.enneagram.name}`
-                  : ''}
+                {inspectedPt.model.lab} · {inspectedPt.model.open_weights ? 'Open weights' : 'Closed weights'}
               </div>
             </div>
           </div>
-          <dl className="num mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+          {inspectedPt.model.psych_profile?.enneagram && (
+            <div className="mt-2.5 border-y border-rule py-2 text-[0.875rem]">
+              <span className="font-semibold text-ink">
+                {inspectedPt.model.psych_profile.enneagram.code}: {inspectedPt.model.psych_profile.enneagram.name}
+              </span>
+            </div>
+          )}
+          <dl className="num mt-3 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-[0.9375rem]">
             <dt className="text-ink-2">{xTitle.short}</dt>
-            <dd>
-              <span className="font-semibold">{fmt(hovered.x, digits)}</span>
-              {hovered.xLo !== null && hovered.xHi !== null && (
-                <span className="text-ink-3"> (95% interval {interval(hovered.xLo, hovered.xHi)})</span>
+            <dd className="text-right">
+              <strong className="font-semibold text-accent">{fmt(inspectedPt.x, digits)}</strong>
+              {inspectedPt.xLo !== null && inspectedPt.xHi !== null && (
+                <div className="text-[0.8125rem] text-ink-3">95% {interval(inspectedPt.xLo, inspectedPt.xHi)}</div>
               )}
             </dd>
             <dt className="text-ink-2">{yTitle.short}</dt>
-            <dd>
-              <span className="font-semibold">{fmt(hovered.y, digits)}</span>
-              {hovered.yLo !== null && hovered.yHi !== null && (
-                <span className="text-ink-3"> (95% interval {interval(hovered.yLo, hovered.yHi)})</span>
+            <dd className="text-right">
+              <strong className="font-semibold text-accent">{fmt(inspectedPt.y, digits)}</strong>
+              {inspectedPt.yLo !== null && inspectedPt.yHi !== null && (
+                <div className="text-[0.8125rem] text-ink-3">95% {interval(inspectedPt.yLo, inspectedPt.yHi)}</div>
               )}
             </dd>
           </dl>
-          {hovered.model.summary && <p className="mt-2 text-ink-2">{firstSentence(hovered.model.summary)}</p>}
-          <p className="mt-2 text-accent">Click for the full profile</p>
-        </FloatingTip>
+          {inspectedPt.model.summary && (
+            <p className="mt-3 border-t border-rule pt-2.5 text-[0.875rem] leading-snug text-ink-2">
+              {firstSentence(inspectedPt.model.summary)}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => onSelectModel(inspectedPt.model)}
+            className="mt-3 text-[0.9375rem] font-semibold text-accent underline underline-offset-2 hover:text-ink"
+          >
+            Open full profile card
+          </button>
+        </aside>
       )}
+      </div>
     </Panel>
   );
 }

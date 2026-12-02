@@ -4,18 +4,19 @@
 @import "@fontsource-variable/source-serif-4/opsz.css";
 @import "@fontsource-variable/source-serif-4/opsz-italic.css";
 
-/* Tokens: see DESIGN_MANUAL.md §5-6 */
+/* Tokens: see DESIGN_MANUAL.md §5-6 (NYT / FT warm editorial paper + diverging terracotta/teal) */
 @theme {
+  --color-canvas: #faf8f4;
   --color-paper: #ffffff;
-  --color-ink: #1d1d1f;
-  --color-ink-2: #45474d;
-  --color-ink-3: #62656c;
-  --color-rule: #e2e2e2;
-  --color-grid: #efefef;
-  --color-band: #f6f6f6;
-  --color-tab-on: #eef2f8;
-  --color-accent: #1d3a6b;
-  --color-you: #a00000;
+  --color-ink: #161616;
+  --color-ink-2: #4a4a46;
+  --color-ink-3: #72716b;
+  --color-rule: #e4e0d8;
+  --color-grid: #efece6;
+  --color-band: #f4f1ea;
+  --color-tab-on: #e6f0f0;
+  --color-accent: #1b5e63;
+  --color-you: #b5472a;
   --font-serif: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
   --font-sans: "Source Sans 3 Variable", "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -29,7 +30,7 @@
   }
   body {
     margin: 0;
-    background: var(--color-paper);
+    background: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 1.0625rem;
@@ -37,7 +38,7 @@
     -webkit-font-smoothing: antialiased;
   }
   ::selection {
-    background: rgba(29, 58, 107, 0.16);
+    background: rgba(27, 94, 99, 0.18);
   }
   a {
     color: var(--color-accent);
