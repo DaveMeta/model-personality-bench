@@ -27,6 +27,7 @@ class GenerationConfig(BaseModel):
     system_prompt: str = ""
     temperature: float = 0.7
     max_tokens: int = 900
+    reasoning_effort: str | None = None
     repeats: int = 3
     concurrency: int = 8
     stability_check_temperature: float = 0.0

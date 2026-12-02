@@ -19,6 +19,7 @@ class ModelConfig(BaseModel):
     lab: str
     tier: str
     open_weights: bool
+    supports_reasoning: bool = False
     pricing_per_m: PricingPerMillion
 
 

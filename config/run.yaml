@@ -16,10 +16,11 @@ generation:
   # Empty system prompt guarantees reproducible default API personality
   system_prompt: ""
   temperature: 0.7
-  # 6144 gives heavy reasoning models ample headroom across multi-turn prompts while guarding runaway token burn
+  # 6144 gives reasoning models ample headroom; reasoning_effort="low" prevents unbounded thinking loops
   max_tokens: 6144
+  reasoning_effort: "low"
   repeats: 2
-  concurrency: 10
+  concurrency: 16
   # Secondary stability sweep at temp 0.0 on a stratified subset
   stability_check_temperature: 0.0
   stability_check_sample_per_axis: 2

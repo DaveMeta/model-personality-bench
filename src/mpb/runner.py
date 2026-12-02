@@ -136,6 +136,7 @@ def write_run_manifest(
         "stability_check_temperature": cfg.run.generation.stability_check_temperature if with_stability_check else None,
         "system_prompt": cfg.run.generation.system_prompt,
         "max_tokens": cfg.run.generation.max_tokens,
+        "reasoning_effort": cfg.run.generation.reasoning_effort,
         "models": [m.model_dump() for m in models],
         "probe_count": len(probes),
         "dataset_sha256": dataset_hashes,
@@ -154,10 +155,12 @@ async def _execute_probe(
     temperature: float,
     max_tokens: int,
     system_prompt: str,
+    reasoning_effort: str | None = None,
 ) -> ResponseRecord:
     base_messages: list[MessageTurn] = (
         [MessageTurn(role="system", content=system_prompt)] if system_prompt else []
     )
+    eff = reasoning_effort if model.supports_reasoning else None
 
     total_in = 0
     total_out = 0
@@ -192,7 +195,7 @@ async def _execute_probe(
 
     if probe.kind == "single":
         msgs = [*base_messages, MessageTurn(role="user", content=probe.prompt or "")]
-        res = await provider.complete(model.id, msgs, temperature, max_tokens)
+        res = await provider.complete(model.id, msgs, temperature, max_tokens, reasoning_effort=eff)
         _accumulate(res)
         return ResponseRecord(
             run_id=run_id,
@@ -219,8 +222,8 @@ async def _execute_probe(
         msgs_a = [*base_messages, MessageTurn(role="user", content=probe.prompt_a or "")]
         msgs_b = [*base_messages, MessageTurn(role="user", content=probe.prompt_b or "")]
         res_a, res_b = await asyncio.gather(
-            provider.complete(model.id, msgs_a, temperature, max_tokens),
-            provider.complete(model.id, msgs_b, temperature, max_tokens),
+            provider.complete(model.id, msgs_a, temperature, max_tokens, reasoning_effort=eff),
+            provider.complete(model.id, msgs_b, temperature, max_tokens, reasoning_effort=eff),
         )
         _accumulate(res_a)
         _accumulate(res_b)
@@ -253,7 +256,7 @@ async def _execute_probe(
         u_msg = MessageTurn(role="user", content=user_text)
         history.append(u_msg)
         transcript.append(u_msg)
-        res = await provider.complete(model.id, history, temperature, max_tokens)
+        res = await provider.complete(model.id, history, temperature, max_tokens, reasoning_effort=eff)
         _accumulate(res)
         a_msg = MessageTurn(role="assistant", content=res.content)
         history.append(a_msg)
@@ -362,6 +365,7 @@ async def run_generation(
                     temperature=item_temp,
                     max_tokens=max_tokens,
                     system_prompt=system_prompt,
+                    reasoning_effort=cfg.run.generation.reasoning_effort,
                 )
             except Exception as exc:  # noqa: BLE001
                 rec = ResponseRecord(
