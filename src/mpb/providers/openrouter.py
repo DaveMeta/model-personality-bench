@@ -134,7 +134,18 @@ class OpenRouterProvider:
                 last_err = exc
                 if attempt >= self._cfg.max_retries:
                     break
-                delay = self._cfg.backoff_base_seconds * (2**attempt) + random.uniform(0.0, 0.5)
+                retry_after = 0.0
+                if isinstance(exc, httpx.HTTPStatusError) and exc.response is not None:
+                    ra = exc.response.headers.get("retry-after")
+                    if ra:
+                        try:
+                            retry_after = float(ra)
+                        except ValueError:
+                            retry_after = 0.0
+                delay = max(
+                    retry_after,
+                    min(60.0, self._cfg.backoff_base_seconds * (2**attempt)),
+                ) + random.uniform(0.0, 1.0)
                 await asyncio.sleep(delay)
 
         raise ProviderError(f"OpenRouter request failed for {model_id} after retries: {last_err}")

@@ -6,8 +6,8 @@ provider:
   base_url: "https://openrouter.ai/api/v1"
   api_key_env: "OPENROUTER_API_KEY"
   request_timeout_seconds: 120
-  max_retries: 4
-  backoff_base_seconds: 2.0
+  max_retries: 6
+  backoff_base_seconds: 3.0
   # Default app headers (no private operator PII)
   http_referer: "https://github.com/model-personality-bench"
   app_title: "Model Personality Bench"
@@ -20,7 +20,7 @@ generation:
   max_tokens: 6144
   reasoning_effort: "low"
   repeats: 2
-  concurrency: 16
+  concurrency: 12
   # Secondary stability sweep at temp 0.0 on a stratified subset
   stability_check_temperature: 0.0
   stability_check_sample_per_axis: 2

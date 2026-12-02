@@ -313,28 +313,43 @@ async def run_generation(
     work_items: list[tuple[ModelConfig, Probe, int, float]] = []
     planned_total = 0
 
-    # Schedule lower-cost models first so core lineup completes before ultra-flagship ($40/M) models
+    # Build per-model queues in ascending cost order, then round-robin interleave across models
+    # so concurrency spreads across labs and avoids hammering any single provider's RPM limit.
     exec_models = sorted(models, key=lambda m: (m.pricing_per_m.output, m.id))
+    per_model_queues: list[list[tuple[ModelConfig, Probe, int, float]]] = []
+
+    stab_temp = cfg.run.generation.stability_check_temperature
+    stab_probes = (
+        select_stratified_probes_per_axis(probes, cfg.run.generation.stability_check_sample_per_axis)
+        if with_stability_check
+        else []
+    )
 
     for model in exec_models:
+        q: list[tuple[ModelConfig, Probe, int, float]] = []
         for probe in probes:
             for rep in range(repeats):
                 planned_total += 1
                 key = f"{model.id}::{probe.id}::r{rep}::t{temp}"
                 if key not in cached:
-                    work_items.append((model, probe, rep, temp))
+                    q.append((model, probe, rep, temp))
+        for probe in stab_probes:
+            planned_total += 1
+            key = f"{model.id}::{probe.id}::r0::t{stab_temp}"
+            if key not in cached:
+                q.append((model, probe, 0, stab_temp))
+        if q:
+            per_model_queues.append(q)
 
-    if with_stability_check:
-        stab_temp = cfg.run.generation.stability_check_temperature
-        stab_probes = select_stratified_probes_per_axis(
-            probes, cfg.run.generation.stability_check_sample_per_axis
-        )
-        for model in exec_models:
-            for probe in stab_probes:
-                planned_total += 1
-                key = f"{model.id}::{probe.id}::r0::t{stab_temp}"
-                if key not in cached:
-                    work_items.append((model, probe, 0, stab_temp))
+    # Interleave across up to 6 models at a time (cheaper models first, ultra-flagships last)
+    batch_size = 6
+    for start in range(0, len(per_model_queues), batch_size):
+        batch = per_model_queues[start : start + batch_size]
+        max_len = max(len(q) for q in batch)
+        for idx in range(max_len):
+            for q in batch:
+                if idx < len(q):
+                    work_items.append(q[idx])
 
     skipped_cached = planned_total - len(work_items)
     completed_new = 0
