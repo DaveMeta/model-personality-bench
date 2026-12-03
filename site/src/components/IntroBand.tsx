@@ -29,9 +29,14 @@ export function IntroBand({ data }: { data: LeaderboardPayload }) {
           </p>
           <p className="mt-3 text-[1.03125rem] leading-[1.58] text-ink-2">
             We talk to these systems, and they talk back. Whether a model pushes back on a flawed plan or rubber-stamps
-            it, holds its ground under pressure or folds, complies cleanly or lectures, shapes how we use it as a tool
-            over time and how that back-and-forth affects us. Recognizing each model as an entity with a distinct way of
-            interacting with the world is worth measuring directly.
+            it, holds its ground under pressure or folds, complies cleanly or lectures, shapes how we use it over time
+            and how that back-and-forth affects us. Recognizing each model as an entity with a distinct way of
+            interacting with the world matters.
+          </p>
+          <p className="mt-3 text-[1.03125rem] leading-[1.58] text-ink-2">
+            Choosing the right model for a job takes both capability and temperament. A model&rsquo;s disposition shapes
+            how it approaches a problem and what it takes to deliver on your objectives, making personality another
+            source of optimization at scale.
           </p>
         </div>
 
