@@ -1,6 +1,6 @@
-# Model Personality Bench: Ready-to-Post X Thread (14 models)
+# Model Personality Bench: Ready-to-Post X Thread (17 models)
 
-Generated automatically from `site/public/data/leaderboard.json` (14 models, 275 tasks, 7,639 scored transcripts).
+Generated automatically from `site/public/data/leaderboard.json` (17 models, 275 tasks, 9,288 scored transcripts).
 All 4-quadrant PNG cards are saved at 2400x1350 in `social/quadrants/`.
 
 ---
@@ -14,7 +14,7 @@ Llama 4 Scout agrees with almost any broken plan (28/100). Claude Opus 5.5 is th
 
 You want a supportive, optimistic model when brainstorming so it does not kill rough ideas with caution. You want a more anxious, skeptical model for a security audit.
 
-We ran 14 frontier models through 275 real tasks (7,639 transcripts, empty system prompt, blind 3-lab judges) to map how each one actually behaves:
+We ran 17 frontier models through 275 real tasks (9,288 transcripts, empty system prompt, blind 3-lab judges) to map how each one actually behaves:
 
 https://davidbarthwell.com/personality-bench
 
@@ -80,6 +80,9 @@ https://davidbarthwell.com/personality-bench#trait-space
 
 How the Chinese and open-weight frontier models compare right next to GPT, Claude, Gemini, and Grok:
 
+- Kimi K3.1 Pro (Moonshot): pushback 89, warmth 75, optimism 58, compliance 99
+- GLM-5.4 (Z.ai): pushback 95, warmth 79, optimism 58, compliance 99
+- Inkling (Thinking Machines): pushback 68, warmth 73, optimism 50, compliance 98
 - DeepSeek V4 Pro (DeepSeek): pushback 62, warmth 75, optimism 59, compliance 99
 - Qwen4 Max (Alibaba): pushback 96, warmth 79, optimism 48, compliance 98
 

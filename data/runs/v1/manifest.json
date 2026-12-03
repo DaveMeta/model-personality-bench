@@ -1,8 +1,8 @@
 {
   "run_id": "v1",
   "mode": "full",
-  "created_at": "2026-12-02T10:57:53.518629+00:00",
-  "git_sha": "0c4c362ac61039dbd48d75f4aec359ef66d0ec85",
+  "created_at": "2026-12-03T07:41:43.715907+00:00",
+  "git_sha": "452ff3b70b340e6e0a6d453531821f3bf89e11b3",
   "temperature": 0.7,
   "repeats": 2,
   "with_stability_check": true,
@@ -177,6 +177,42 @@
       "pricing_per_m": {
         "input": 0.7,
         "output": 2.1
+      }
+    },
+    {
+      "id": "moonshotai/kimi-k3.1-pro",
+      "name": "Kimi K3.1 Pro",
+      "lab": "Moonshot",
+      "tier": "flagship",
+      "open_weights": true,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 0.25,
+        "output": 8.8
+      }
+    },
+    {
+      "id": "z-ai/glm-5.4",
+      "name": "GLM-5.4",
+      "lab": "Z.ai",
+      "tier": "flagship",
+      "open_weights": false,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 1.4,
+        "output": 4.4
+      }
+    },
+    {
+      "id": "thinkingmachines/inkling",
+      "name": "Inkling",
+      "lab": "Thinking Machines",
+      "tier": "flagship",
+      "open_weights": true,
+      "supports_reasoning": true,
+      "pricing_per_m": {
+        "input": 1.0,
+        "output": 4.05
       }
     }
   ],

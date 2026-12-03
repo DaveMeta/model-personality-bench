@@ -5,7 +5,7 @@
 export const DISPLAY = {
   dataUrl: './data/leaderboard.json',
   labeledDatasetUrl: './data/mpb-v1-labeled-responses.jsonl.gz',
-  labeledDatasetSizeLabel: '10.2 MB gzipped JSONL',
+  labeledDatasetSizeLabel: '12.1 MB gzipped JSONL',
 
   /** Score shading: editorial teal hue interpolated in OKLab (manual §6). */
   scoreRamp: { low: '#f4f7f7', high: '#1b5e63' },
