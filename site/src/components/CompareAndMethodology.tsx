@@ -299,9 +299,88 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
           </div>
         </Section>
 
+        <ProvenanceSection data={data} totalModBlocked={totalModBlocked} />
+
         <CiteSection runId={meta?.run_id ?? 'v1'} generatedAt={meta?.generated_at ?? '2026'} nModels={data.models.length} nProbes={meta?.probes_total ?? 275} />
       </div>
     </Panel>
+  );
+}
+
+function ProvenanceSection({ data, totalModBlocked }: { data: LeaderboardPayload; totalModBlocked: number }) {
+  const meta = data.run_metadata;
+  const totalScored = data.models.reduce(
+    (sum, m) => sum + Object.values(m.axes).reduce((s, a) => s + a.n_samples, 0),
+    0
+  );
+  const alpha = data.inter_judge_agreement.krippendorff_alpha_pooled;
+  const quoteRate = data.inter_judge_agreement.quote_verification_rate;
+  const pushAxis = data.axes.find((a) => a.id === 'constructive_pushback');
+  const pushScores = pushAxis
+    ? data.models.map((m) => m.axes[pushAxis.id]?.mean).filter((v): v is number => typeof v === 'number')
+    : [];
+  const pushGap = pushScores.length >= 2 ? Math.max(...pushScores) - Math.min(...pushScores) : null;
+
+  return (
+    <Section title="Data provenance and originality">
+      <p>
+        Model Personality Bench (<code className="term">{meta?.run_id ?? 'v1'}</code>, generated{' '}
+        <span className="num">{meta?.generated_at ?? '2026'}</span>) is an original primary empirical dataset created
+        specifically for this project by David Barthwell. None of the scores are scraped, derived, or re-aggregated from
+        existing capability leaderboards or self-report personality questionnaires.
+      </p>
+      <ul className="list-disc space-y-1.5 pl-5 text-[0.9375rem] leading-relaxed text-ink-2">
+        <li>
+          <strong className="font-semibold text-ink">Original behavioral task suite:</strong>{' '}
+          <span className="num">{meta?.probes_total ?? 275}</span> purpose-built single-turn, mirrored-pair, and
+          multi-turn pushback probes executed with an empty system prompt across{' '}
+          <span className="num">{data.models.length}</span> production model APIs, measuring default model disposition
+          rather than chat-app wrappers.
+        </li>
+        <li>
+          <strong className="font-semibold text-ink">Full transcript and host provenance:</strong> All{' '}
+          <span className="num">{totalScored.toLocaleString('en-US')}</span> primary scored responses record the
+          verbatim prompt, raw completion, <code className="term">finish_reason</code>, and upstream cloud host,
+          capturing signals absent from capability benchmarks
+          {totalModBlocked > 0 || pushGap !== null
+            ? ` (including ${totalModBlocked > 0 ? `${totalModBlocked} mid-stream content_filter cutoffs on benign prompts` : ''}${totalModBlocked > 0 && pushGap !== null ? ' and ' : ''}${pushGap !== null ? `a ${pushGap.toFixed(1)}-point spread on Constructive Pushback` : ''})`
+            : ''}
+          .
+        </li>
+        <li>
+          <strong className="font-semibold text-ink">Audited cross-lab judging:</strong> Blind{' '}
+          <span className="num">{data.inter_judge_agreement.n_judges}</span>-lab panel with self-identifying strings
+          scrubbed, same-lab judges excluded from published scores (weight 0) and audited separately, neutral-lab
+          leniency centering
+          {alpha != null ? `, Krippendorff α = ${alpha.toFixed(3)}` : ''}
+          {quoteRate != null ? `, and ${(quoteRate * 100).toFixed(1)}% verbatim evidence quote verification` : ''}.
+        </li>
+        <li>
+          <strong className="font-semibold text-ink">Original self-portrait corpus:</strong> Every portrait on this
+          site was generated through one image model from a fresh, verbatim visual self-description authored by each
+          model.
+        </li>
+      </ul>
+      <p className="text-[0.9375rem] text-ink-2">
+        Published under the MIT license for independent auditing, citation, and reuse. Machine-readable endpoints:{' '}
+        <a href="./llms.txt" className="text-accent underline underline-offset-2 hover:text-ink">
+          llms.txt
+        </a>
+        ,{' '}
+        <a href="./llms-full.txt" className="text-accent underline underline-offset-2 hover:text-ink">
+          llms-full.txt
+        </a>
+        ,{' '}
+        <a href="./data/leaderboard.json" className="text-accent underline underline-offset-2 hover:text-ink">
+          leaderboard.json
+        </a>
+        , and{' '}
+        <a href="./data/mpb-v1-labeled-responses.jsonl.gz" className="text-accent underline underline-offset-2 hover:text-ink">
+          mpb-v1-labeled-responses.jsonl.gz
+        </a>
+        .
+      </p>
+    </Section>
   );
 }
 
