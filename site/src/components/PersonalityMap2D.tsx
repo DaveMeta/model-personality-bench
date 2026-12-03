@@ -34,9 +34,9 @@ const DOT_R = 10.5;
 const TICK_SIZE = 14;
 const NOTE_SIZE = 14;
 /** A label's nearest edge sits at most this far from its point's centre, or the label is dropped (manual §7). */
-const LABEL_MAX_REACH = 40;
+const LABEL_MAX_REACH = 96;
 /** Gaps tried between the marker's edge and the label, nearest first; the last keeps the reach within the limit. */
-const LABEL_GAPS = [5, 9, 15, 22, 29];
+const LABEL_GAPS = [5, 10, 17, 26, 38, 54, 72, 84];
 /** Clear space kept around markers, labels and leaders. */
 const LABEL_PAD = 2;
 /** Labels whose nearest edge is further than this from the centre get a leader line to their own point. */
@@ -409,26 +409,40 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
     /** Quadrant corner badges and target cross, once placed. */
     const fixed: Box[] = [];
 
-    const qSize = narrow ? 10.5 : 11.5;
-    const qPadX = 8;
+    const bounds: Box = { x0: left + 2, y0: top - 4, x1: width - 2, y1: top + plotH - 2 };
+    const inBounds = (b: Box) => b.x0 >= bounds.x0 && b.x1 <= bounds.x1 && b.y0 >= bounds.y0 && b.y1 <= bounds.y1;
+    const clear = (b: Box, list: Box[]) => list.every((o) => overlapArea(b, o) === 0);
+
+    const qSize = narrow ? 10 : 11;
+    const qPadX = 10;
     const qH = narrow ? 20 : 22;
     const qInset = 8;
-    type QuadBadge = { text: string; box: Box; textX: number; textY: number; anchor: 'start' | 'end' };
+    type QuadBadge = { text: string; box: Box; textX: number; textY: number; anchor: 'middle' };
     const quadBadges: QuadBadge[] = [];
     if (quadrantLabels && !isPca && plotW >= 320) {
       const makeBadge = (text: string, corner: 'tl' | 'tr' | 'bl' | 'br'): QuadBadge => {
-        const w = Math.min(plotW * 0.44, textWidth(text, qSize, 600) + qPadX * 2 + 6);
+        // Account for 0.06em uppercase letter-spacing so pill text always fits with generous horizontal padding
+        const w = Math.min(plotW * 0.46, textWidth(text, qSize, 600) * 1.12 + qPadX * 2);
         const isLeft = corner === 'tl' || corner === 'bl';
         const isTop = corner === 'tl' || corner === 'tr';
-        const x0 = isLeft ? left + qInset : left + plotW - qInset - w;
+        const baseX = isLeft ? left + qInset : left + plotW - qInset - w;
         const y0 = isTop ? top + qInset : top + plotH - qInset - qH;
+        let x0 = baseX;
+        for (const sh of [0, 36, 72, 110, 150, 195]) {
+          const cx0 = isLeft ? baseX + sh : baseX - sh;
+          const cand = { x0: cx0, y0, x1: cx0 + w, y1: y0 + qH };
+          if (cx0 >= left + 4 && cx0 + w <= left + plotW - 4 && clear(grow(cand, 3), markerBoxes)) {
+            x0 = cx0;
+            break;
+          }
+        }
         const box = { x0, y0, x1: x0 + w, y1: y0 + qH };
         return {
           text,
           box,
-          textX: isLeft ? x0 + qPadX : x0 + w - qPadX,
+          textX: x0 + w / 2,
           textY: y0 + qH * 0.67,
-          anchor: isLeft ? 'start' : 'end',
+          anchor: 'middle',
         };
       };
       quadBadges.push(
@@ -439,10 +453,6 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
       );
       for (const qb of quadBadges) fixed.push(grow(qb.box, 3));
     }
-
-    const bounds: Box = { x0: left + 2, y0: top - 4, x1: width - 2, y1: top + plotH - 2 };
-    const inBounds = (b: Box) => b.x0 >= bounds.x0 && b.x1 <= bounds.x1 && b.y0 >= bounds.y0 && b.y1 <= bounds.y1;
-    const clear = (b: Box, list: Box[]) => list.every((o) => overlapArea(b, o) === 0);
 
     let targetLabel: { x: number; y: number; anchor: 'start' | 'end' } | null = null;
     if (target) {
