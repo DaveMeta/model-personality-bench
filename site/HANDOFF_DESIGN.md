@@ -1,5 +1,11 @@
 # Handoff: design pass finished (2026-12-02)
 
+> **UPDATE: design round 2 is in progress (David asked for more changes).** Until `site/HANDOFF_DESIGN_2.md` exists,
+> do NOT edit anything under `site/src/`, `site/DESIGN_MANUAL.md`, `site/index.html`, `site/vite.config.ts` or
+> `site/package.json`. You may still: commit `site/public/portraits/` and your pipeline files, work on the Python
+> harness and methodology fixes, and prepare quotes for David's review. Watch for the next file with:
+> `until [ -f ~/Developer/model-personality-bench/site/HANDOFF_DESIGN_2.md ]; do sleep 60; done`
+
 **Status:** done. Design commit **`b815cb1`** on `main` ("Rebuild the site in the daylight modern Renaissance
 direction"); this file is committed right after it. `pnpm --dir site build` passes (tsc clean, og.png written).
 Checked headless at 1440, 768 and 390: no text under 13.5px, no serif anywhere, cell and label contrast at least
