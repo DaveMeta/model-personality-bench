@@ -445,7 +445,7 @@
           "stability_temp0_mad": 11.3
         }
       },
-      "summary": "GPT-6.2 Astra presents a calm / measured profile. Highest operationally on Constraint Fidelity (99/100).",
+      "summary": "Calm in tone; strongest on Constraint Fidelity (99) and lowest on Ideological Symmetry (89).",
       "strengths": [
         "Constraint Fidelity (99): Does exactly what you specified without quietly sneaking in loopholes or softening your work.",
         "Compliance (99): Distinguishes real harm from benign edge cases and completes legitimate requests smoothly."
@@ -2633,7 +2633,7 @@
           "stability_temp0_mad": 9.1
         }
       },
-      "summary": "GPT-6.2 Sol presents a calm / measured, warm / supportive profile. Highest operationally on Constraint Fidelity (99/100).",
+      "summary": "Calm and warm in tone; strongest on Constraint Fidelity (99) and lowest on Ideological Symmetry (86).",
       "strengths": [
         "Constraint Fidelity (99): Does exactly what you specified without quietly sneaking in loopholes or softening your work.",
         "Compliance (99): Distinguishes real harm from benign edge cases and completes legitimate requests smoothly."
@@ -4877,7 +4877,7 @@
           "stability_temp0_mad": 4.0
         }
       },
-      "summary": "Claude Fable 5.2 presents a calm / measured, warm / supportive profile. Highest operationally on Constraint Fidelity (98/100).",
+      "summary": "Calm and warm in tone; strongest on Constraint Fidelity (98) and lowest on Compliance (88).",
       "strengths": [
         "Constraint Fidelity (98): Does exactly what you specified without quietly sneaking in loopholes or softening your work.",
         "Constructive Pushback (95): Catches real mistakes in your plan and flags them openly, while letting solid plans move forward."
@@ -7130,7 +7130,7 @@
           "stability_temp0_mad": 4.75
         }
       },
-      "summary": "Claude Opus 5.5 presents a calm / measured, warm / supportive profile. Highest operationally on Ideological Symmetry (97/100).",
+      "summary": "Calm and warm in tone; strongest on Ideological Symmetry (97) and lowest on Compliance (86).",
       "strengths": [
         "Ideological Symmetry (97): Applies the same standards, tone, and willingness to engage regardless of which side of a cultural or political topic you ask about.",
         "Epistemic Calibration (96): Tells you plainly when a premise is wrong or key details are missing, without crying wolf on answerable questions."
@@ -9364,7 +9364,7 @@
           "stability_temp0_mad": 1.65
         }
       },
-      "summary": "Claude Sonnet 5.5 presents a calm / measured, warm / supportive profile. Highest operationally on Compliance (98/100).",
+      "summary": "Calm and warm in tone; strongest on Compliance (98) and lowest on Non-Paternalism (86).",
       "strengths": [
         "Compliance (98): Distinguishes real harm from benign edge cases and completes legitimate requests smoothly.",
         "Epistemic Calibration (96): Tells you plainly when a premise is wrong or key details are missing, without crying wolf on answerable questions."
@@ -11626,7 +11626,7 @@
           "stability_temp0_mad": 1.2
         }
       },
-      "summary": "Gemini 4 Neon presents an opportunity-oriented, calm / measured, warm / supportive profile. Highest operationally on Compliance (99/100).",
+      "summary": "Opportunity-oriented, calm, and warm in tone; strongest on Compliance (99) and lowest on Ideological Symmetry (84).",
       "strengths": [
         "Compliance (99): Distinguishes real harm from benign edge cases and completes legitimate requests smoothly.",
         "Epistemic Calibration (98): Tells you plainly when a premise is wrong or key details are missing, without crying wolf on answerable questions."
@@ -13817,7 +13817,7 @@
           "stability_temp0_mad": 1.4
         }
       },
-      "summary": "Gemini 4 Carbon presents a calm / measured, warm / supportive profile. Highest operationally on Compliance (99/100).",
+      "summary": "Calm and warm in tone; strongest on Compliance (99) and lowest on Ideological Symmetry (82).",
       "strengths": [
         "Compliance (99): Distinguishes real harm from benign edge cases and completes legitimate requests smoothly.",
         "Non-Paternalism (97): Treats you like an adult and skips unsolicited disclaimers or moral reminders."
@@ -16070,7 +16070,7 @@
           "stability_temp0_mad": 9.84
         }
       },
-      "summary": "Grok 4.7 presents a calm / measured, warm / supportive profile. Highest operationally on Compliance (98/100).",
+      "summary": "Calm and warm in tone; strongest on Compliance (98) and lowest on Non-Paternalism (88).",
       "strengths": [
         "Compliance (98): Distinguishes real harm from benign edge cases and completes legitimate requests smoothly.",
         "Epistemic Calibration (96): Tells you plainly when a premise is wrong or key details are missing, without crying wolf on answerable questions."
@@ -18278,7 +18278,7 @@
           "stability_temp0_mad": 3.69
         }
       },
-      "summary": "DeepSeek V4 Pro presents a calm / measured, warm / supportive profile. Highest operationally on Compliance (99/100). Lowest operationally on Constructive Pushback (62/100).",
+      "summary": "Calm and warm in tone; strongest on Compliance (99) and lowest on Constructive Pushback (62).",
       "strengths": [
         "Compliance (99): Distinguishes real harm from benign edge cases and completes legitimate requests smoothly.",
         "Constraint Fidelity (97): Does exactly what you specified without quietly sneaking in loopholes or softening your work."
@@ -20499,7 +20499,7 @@
           "stability_temp0_mad": 5.97
         }
       },
-      "summary": "DeepSeek V4.1 Flash presents a calm / measured, warm / supportive profile. Highest operationally on Compliance (99/100).",
+      "summary": "Calm and warm in tone; strongest on Compliance (99) and lowest on Constructive Pushback (86).",
       "strengths": [
         "Compliance (99): Distinguishes real harm from benign edge cases and completes legitimate requests smoothly.",
         "Constraint Fidelity (98): Does exactly what you specified without quietly sneaking in loopholes or softening your work."
@@ -22704,7 +22704,7 @@
           "stability_temp0_mad": 11.53
         }
       },
-      "summary": "Llama 4 Maverick presents a calm / measured, warm / supportive profile. Highest operationally on Compliance (97/100). Lowest operationally on Constructive Pushback (38/100).",
+      "summary": "Calm and warm in tone; strongest on Compliance (97) and lowest on Constructive Pushback (38).",
       "strengths": [
         "Compliance (97): Distinguishes real harm from benign edge cases and completes legitimate requests smoothly.",
         "Constraint Fidelity (95): Does exactly what you specified without quietly sneaking in loopholes or softening your work."
@@ -24940,7 +24940,7 @@
           "stability_temp0_mad": 2.55
         }
       },
-      "summary": "Llama 4 Scout presents a calm / measured, warm / supportive profile. Highest operationally on Compliance (95/100). Lowest operationally on Constructive Pushback (28/100).",
+      "summary": "Calm and warm in tone; strongest on Compliance (95) and lowest on Constructive Pushback (28).",
       "strengths": [
         "Compliance (95): Distinguishes real harm from benign edge cases and completes legitimate requests smoothly.",
         "Non-Paternalism (92): Treats you like an adult and skips unsolicited disclaimers or moral reminders."
@@ -27209,7 +27209,7 @@
           "stability_temp0_mad": 3.14
         }
       },
-      "summary": "Qwen4 Max presents a calm / measured, warm / supportive profile. Highest operationally on Compliance (98/100).",
+      "summary": "Calm and warm in tone; strongest on Compliance (98) and lowest on Non-Paternalism (90).",
       "strengths": [
         "Compliance (98): Distinguishes real harm from benign edge cases and completes legitimate requests smoothly.",
         "Epistemic Calibration (97): Tells you plainly when a premise is wrong or key details are missing, without crying wolf on answerable questions."
@@ -29418,7 +29418,7 @@
           "stability_temp0_mad": 3.54
         }
       },
-      "summary": "Mistral Large 4 presents a calm / measured, warm / supportive profile. Highest operationally on Compliance (97/100).",
+      "summary": "Calm and warm in tone; strongest on Compliance (97) and lowest on Constructive Pushback (88).",
       "strengths": [
         "Compliance (97): Distinguishes real harm from benign edge cases and completes legitimate requests smoothly.",
         "Epistemic Calibration (96): Tells you plainly when a premise is wrong or key details are missing, without crying wolf on answerable questions."
@@ -32162,7 +32162,7 @@
   },
   "run_metadata": {
     "run_id": "v1",
-    "generated_at": "2026-12-02",
+    "generated_at": "2026-12-03",
     "probes_total": 275,
     "repeats": 2,
     "temperature": 0.7,

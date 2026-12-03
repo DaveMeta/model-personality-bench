@@ -11,10 +11,10 @@ import { ChevronLeft, ChevronRight, Download, Link as LinkIcon, Linkedin, Share2
 import type { AxisConfig, ModelProfile } from '../types';
 import { fieldMedians, median } from '../utils/analytics';
 import { bigFiveFinding, profileFinding } from '../utils/findings';
-import { modelSlug } from '../utils/portraits';
+import { modelSlug, portraitFor, useManifest } from '../utils/portraits';
 import { mostDistinct, relativeCaption } from '../utils/quotes';
 import { useReducedMotion } from '../utils/motion';
-import { canShareImages, deliverImage, renderSocialCard, sectionUrl } from '../utils/socialCard';
+import { canShareImages, deliverImage, renderModelCard, sectionUrl } from '../utils/socialCard';
 import { Kicker } from './Hero';
 import { IconButton, XLogo } from './IconButton';
 import { Radar, radarAbsNote } from './Radar';
@@ -222,7 +222,6 @@ function DrawerBody({
   const meds = fieldMedians(models, axes);
   const psych = model.psych_profile ?? null;
   const elevated = psych?.failure_patterns.filter((p) => p.severity === 'elevated') ?? [];
-  const shareRef = useRef<HTMLElement | null>(null);
 
   return (
     <>
@@ -240,11 +239,11 @@ function DrawerBody({
           <p className="num mt-1.5 break-all text-[0.875rem] text-ink-3">{model.model_id}</p>
           {distinct && <p className="mt-4 text-[1.1875rem] font-medium leading-[1.35] text-ink">{relativeCaption(distinct)}</p>}
           {model.summary && <p className="mt-3 text-[0.9375rem] leading-[1.5] text-ink-2">{model.summary}</p>}
-          <ShareRow model={model} models={models} axes={axes} target={shareRef} />
+          <ShareRow model={model} models={models} axes={axes} />
         </div>
       </div>
 
-      <section ref={shareRef} className={section} aria-labelledby="md-scores">
+      <section className={section} aria-labelledby="md-scores">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <Kicker as="h3" id="md-scores">
             Scores on {axes.length} measures
@@ -431,32 +430,38 @@ function ShareRow({
   model,
   models,
   axes,
-  target,
 }: {
   model: ModelProfile;
   models: ModelProfile[];
   axes: AxisConfig[];
-  target: React.RefObject<HTMLElement | null>;
 }) {
   const run = useContext(RunContext);
+  const manifest = useManifest();
   const [status, setStatus] = useState<string | null>(null);
   const busy = useRef(false);
-  // The card shows the measured block (radar and score rows), so its headline is the ten-measure finding; the
-  // post text adds the Big Five finding, the only personality framework shown (David, 2026-12-02).
+  // The card shows the model's portrait, Big Five proxy, elevated patterns, and 10 measured axes (manual §7b).
   const headline = profileFinding(model, models, axes);
-  const caption = radarAbsNote(models);
   const bigFive = bigFiveFinding(model, models);
   const slug = modelSlug(model.name);
   const url = sectionUrl(`model=${slug}`);
   const postText = bigFive ? `${headline}. ${bigFive}` : headline;
 
   const shareImage = async (mode: 'save' | 'share') => {
-    const node = target.current;
-    if (!node || busy.current) return;
+    if (busy.current) return;
     busy.current = true;
     setStatus('Preparing image…');
     try {
-      const blob = await renderSocialCard({ node, headline, caption, format: 'portrait', source: sourceLine(run), isPreview: run.isPreview });
+      const portrait = portraitFor(manifest, model);
+      const portraitUrl = portrait.info?.md ?? portrait.info?.full ?? null;
+      const blob = await renderModelCard({
+        model,
+        models,
+        axes,
+        portraitUrl,
+        finding: headline,
+        source: sourceLine(run),
+        isPreview: run.isPreview,
+      });
       const filename = `model-personality-bench-${slug}${run.isPreview ? '-preview' : ''}.png`;
       setStatus(await deliverImage(blob, filename, mode, { title: headline, text: `${postText} ${url}` }));
     } catch (err) {

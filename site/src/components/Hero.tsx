@@ -305,7 +305,7 @@ function Strip({ models, narrow, onOpenModel }: { models: ModelProfile[]; narrow
       <ul className="flex w-max gap-3 px-4 min-[820px]:px-9">
         {models.map((m, i) => (
           <li key={m.model_id} className="mpb-hero-pop" style={{ width: w, ...portraitIn(i) }}>
-            <StripItem model={m} onOpenModel={onOpenModel} />
+            <StripItem model={m} eager={i < 4} onOpenModel={onOpenModel} />
           </li>
         ))}
       </ul>
@@ -313,11 +313,11 @@ function Strip({ models, narrow, onOpenModel }: { models: ModelProfile[]; narrow
   );
 }
 
-function StripItem({ model, onOpenModel }: { model: ModelProfile; onOpenModel: (m: ModelProfile) => void }) {
+function StripItem({ model, eager, onOpenModel }: { model: ModelProfile; eager: boolean; onOpenModel: (m: ModelProfile) => void }) {
   const rendered = useHasPortrait(model);
   return (
     <button type="button" onClick={() => onOpenModel(model)} className="group block w-full text-left" aria-label={`${model.name}: open its profile`}>
-      <PortraitFrame model={model} rounded="rounded-[6px]" />
+      <PortraitFrame model={model} eager={eager} rounded="rounded-[6px]" />
       <span className="mt-2 block leading-tight">
         {rendered && <SelfPortraitLabel />}
         <span className="mt-0.5 block text-[0.9375rem] font-semibold text-ink group-hover:underline group-hover:underline-offset-4">

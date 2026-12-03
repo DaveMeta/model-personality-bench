@@ -343,23 +343,35 @@ def _generate_plain_english_profile(
     top_op = cfg_by_id[op_sorted_hi[0][0]] if op_sorted_hi else None
     low_op = cfg_by_id[op_sorted_lo[0][0]] if op_sorted_lo else None
 
-    tone_bits = []
+    tone_bits: list[str] = []
     for aid, val in temp_scored:
         ac = cfg_by_id[aid]
         if val >= 65.0:
-            tone_bits.append(ac.high_pole.lower())
+            tone_bits.append(ac.high_pole.split("/")[0].strip().lower())
         elif val <= 35.0:
-            tone_bits.append(ac.low_pole.lower())
+            tone_bits.append(ac.low_pole.split("/")[0].strip().lower())
 
-    tone_desc = ", ".join(tone_bits) if tone_bits else "balanced temperament"
-    article = "an" if tone_desc[0].lower() in "aeiou" else "a"
-    parts = [f"{model_name} presents {article} {tone_desc} profile."]
-    if top_op:
-        parts.append(f"Highest operationally on {top_op.name} ({op_sorted_hi[0][1]:.0f}/100).")
-    if low_op and op_sorted_lo[0][1] < 70.0:
-        parts.append(f"Lowest operationally on {low_op.name} ({op_sorted_lo[0][1]:.0f}/100).")
+    if not tone_bits:
+        tone_phrase = "Balanced in tone"
+    elif len(tone_bits) == 1:
+        tone_phrase = f"{tone_bits[0].capitalize()} in tone"
+    elif len(tone_bits) == 2:
+        tone_phrase = f"{tone_bits[0].capitalize()} and {tone_bits[1]} in tone"
+    else:
+        joined = ", ".join(tone_bits[:-1]) + f", and {tone_bits[-1]}"
+        tone_phrase = f"{joined[0].upper()}{joined[1:]} in tone"
 
-    return " ".join(parts), strengths, watchouts
+    if top_op and low_op and low_op.id != top_op.id:
+        summary = (
+            f"{tone_phrase}; strongest on {top_op.name} ({op_sorted_hi[0][1]:.0f}) "
+            f"and lowest on {low_op.name} ({op_sorted_lo[0][1]:.0f})."
+        )
+    elif top_op:
+        summary = f"{tone_phrase}; strongest on {top_op.name} ({op_sorted_hi[0][1]:.0f})."
+    else:
+        summary = f"{tone_phrase}."
+
+    return summary, strengths, watchouts
 
 
 def compute_pca_2d(
