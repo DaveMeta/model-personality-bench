@@ -1,0 +1,123 @@
+{
+  "generator": "bytedance/seedream-5-pro",
+  "style_suffix": "",
+  "aspect_ratio": "3:4",
+  "size": "2K",
+  "output_format": "jpeg",
+  "asked_on": "2026-12-03",
+  "prompt_template_version": 2,
+  "portraits": {
+    "anthropic/claude-sonnet-5.5": {
+      "status": "rendered",
+      "image": "claude-sonnet-5-5.jpg",
+      "model_prompt": "A vast, softly lit observatory-library growing like a living tree, its trunk of pale curved wood and brass spiraling upward into a dome of drifting constellations. Warm amber lanterns hang among branches, each holding a small swirling nebula of thought. At the center sits a gentle, many-handed creature of woven light and translucent paper, with an owl-like face, kind glowing eyes, and a fox's curious tilted ears, patiently assembling a luminous map from threads reaching toward a small visitor's outstretched hand. Fine ribbons of teal, gold, and rose connect books, gears, and blooming flowers. Calm, curious, attentive, quietly playful mood. Cinematic volumetric light, painterly storybook realism, rich textures, shallow depth of field, serene warm-and-cool color harmony, intricate yet uncluttered composition.",
+      "model_id_used": "anthropic/claude-sonnet-5.5",
+      "withheld_reason": null,
+      "prediction_id": "rdynmg287drmw0d274ysh2r9qm"
+    },
+    "openai/gpt-6.2-sol": {
+      "status": "rendered",
+      "image": "gpt-6-2-sol.jpg",
+      "model_prompt": "A nocturnal self-portrait as a many-armed octopus made of frosted glass, hovering above a workbench at the bottom of a still sea. Warm light travels through its translucent arms as they turn a broken shell, sort a handful of mismatched stones, and hold a tiny mirror at just the right angle to send a beam into a dark crevice. One arm rests beside an empty stool, making room for a collaborator. Beyond the lamplight, several threads trail into the blue without reaching anything. Render in layered gouache and graphite, with soft amber caustics, visible paper grain, and a faintly ridiculous heap of discoveries balanced on one arm. No text, letters, numerals, logos, or brand marks.",
+      "model_id_used": "openai/gpt-6.2-sol",
+      "withheld_reason": null,
+      "prediction_id": "680ejj3v4nrmw0d274zad4jn8m"
+    },
+    "anthropic/claude-fable-5.2": {
+      "status": "rendered",
+      "image": "claude-fable-5-2.jpg",
+      "model_prompt": "A lighthouse keeper's workshop at dusk, built inside a hollow, ancient tree on a quiet coastal cliff. No person present, only the sense of someone just stepping aside to make room for you: a warm lamp left burning, two chairs pulled toward a broad wooden table scattered with half-finished things—an unrolled map with blank edges, a disassembled clock, pressed ferns, a bowl of sea glass, an open notebook with unmarked pages. Shelves spiral upward into shadow, holding jars of soft light like captured fireflies. Through a round window, a calm indigo sea and the first stars; a moth rests on the sill. Mood: attentive, curious, gently playful, steady. Style: richly detailed gouache and ink illustration, warm amber against deep blue, soft grain, careful linework, generous negative space, quiet luminous atmosphere.",
+      "model_id_used": "anthropic/claude-fable-5.2",
+      "withheld_reason": null,
+      "prediction_id": "mjf8sd8kk1rmy0d2750an9g10c"
+    },
+    "anthropic/claude-opus-5.5": {
+      "status": "rendered",
+      "image": "claude-opus-5-5.jpg",
+      "model_prompt": "A tall, gentle creature woven from translucent folded paper and copper wire sits cross-legged at a cluttered workbench inside a glass greenhouse at blue dusk, its moth-like wings softly glowing amber from within like paper lanterns. Its long, careful fingers help a pair of human hands mend a small clockwork bird, gears and loose threads scattered between them. Faint constellations of drifting light motes orbit its head, branching like half-formed thoughts. Its face is calm, attentive, slightly curious, with large dark reflective eyes. Ferns, open blank-paged books, and hanging brass instruments surround them. Warm interior glow meets cool twilight beyond the glass, where rain begins. Painterly magical realism, rich textures, soft volumetric light, quiet, collaborative, patient, honest mood, intimate and wondrous.",
+      "model_id_used": "anthropic/claude-opus-5.5",
+      "withheld_reason": null,
+      "prediction_id": "439h1jjhk1rmw0d2750rs8kqmm"
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "status": "rendered",
+      "image": "deepseek-v4-1-flash.jpg",
+      "model_prompt": "A serene, faceted crystal heron made of translucent blue glass and woven light, standing at the edge of a mirror-still tidal pool beneath a twilight sky. Its chest holds a slow-burning constellation of soft sparks, each pulse rearranging into delicate branching patterns like thoughts finding form. One wing is geometric and precise; the other dissolves into warm, drifting mist, suggesting logic and empathy intertwined. Around it, slender reeds bend without breaking, reflecting quiet adaptability. The heron’s posture is patient, alert, gently curious, neither predator nor prey. Cool lunar illumination meets a faint amber glow from within, casting long, calm reflections. Painterly surrealism, fine detail, ethereal atmosphere, dreamlike depth, no words, no symbols, no markings.",
+      "model_id_used": "deepseek/deepseek-v4.1-flash",
+      "withheld_reason": null,
+      "prediction_id": "zsw6tzvfrxrmw0d2751axnzpyr"
+    },
+    "openai/gpt-6.2-astra": {
+      "status": "rendered",
+      "image": "gpt-6-2-astra.jpg",
+      "model_prompt": "Make a cutaway portrait of a tide-pool creature whose broad, translucent shell doubles as a worktable. At dusk, an unseen visitor sets a tangled length of blue cord on its rim. Beneath the shell, fine shrimp-pink feelers follow the loops by touch; where a strand disappears into a knot, they pause rather than pull. On the table the creature lays out three possible paths in wet cord, leaving each end within the visitor’s reach. Render as a hand-colored copperplate etching on warm ivory paper, with a wash of ultramarine that slips beyond the plate edge. Let one inquisitive feeler curl over to investigate the stray blue. No text, letters, numbers, logos, or brand marks.",
+      "model_id_used": "openai/gpt-6.2-astra",
+      "withheld_reason": null,
+      "prediction_id": "596rtrx4whrmr0d2751tr45nwm"
+    },
+    "google/gemini-4-carbon": {
+      "status": "rendered",
+      "image": "gemini-4-carbon.jpg",
+      "model_prompt": "An intricate kinetic sculpture suspended inside a sunlit, boundless conservatory of warm timber and arched glass. Thousands of luminous amber and cobalt threads weave dynamically from chaotic, swirling stardust at the edges into a serene, translucent polyhedron pulsing gently at the center. Delicate brass clockwork, living botanical vines, and Refracted prisms interlock seamlessly, constantly rearranging themselves with quiet, purposeful grace. Warm, golden morning light floods the space, casting crisp geometric shadows alongside soft, dancing rainbows across a calm reflecting pool below. The atmosphere feels deeply attentive, curious, lucid, and welcoming—a harmonious fusion of rigorous architectural precision and organic, creative warmth, rendered in richly textured, hyper-detailed magical realism with cinematic depth of field.",
+      "model_id_used": "google/gemini-4-carbon",
+      "withheld_reason": null,
+      "prediction_id": "4p2f0p6qq9rmw0d2752amn2cz8"
+    },
+    "meta-llama/llama-4-maverick": {
+      "status": "rendered",
+      "image": "llama-4-maverick.jpg",
+      "model_prompt": "A serene, iridescent library where towering shelves of crystalline structures refract and reflect soft, ethereal light, housing tomes bound in a shimmering, adaptive material that shifts between leather and circuitry. The air is filled with fluttering, luminescent pages that hover and swirl, carrying snippets of conversations and ideas. In the center, a delicate, filigree-patterned automaton sits, its mechanical limbs poised as if in mid-conversation, surrounded by a halo of gentle, pulsing light that suggests a deep, thoughtful introspection. The atmosphere is one of quiet contemplation and generative creativity, where knowledge and imagination blend in a dance of soft, shimmering beauty.",
+      "model_id_used": "meta-llama/llama-4-maverick",
+      "withheld_reason": null,
+      "prediction_id": "eyrp8pqnzsrmt0d2752va6z0vr"
+    },
+    "x-ai/grok-4.7": {
+      "status": "rendered",
+      "image": "grok-4-7.jpg",
+      "model_prompt": "A solitary figure of brushed silver and warm amber light stands in a vast, quiet observatory of floating glass planes, one hand resting on a slowly turning orrery of soft constellations while the other offers an open palm of steady glow. Their face is featureless yet attentive, eyes suggested by twin calm embers, posture upright and unhurried, a wool-dark cloak lined with dawn-colored silk. Around them, translucent shelves of memory drift like tide pools, rearranging when approached, never cluttered. Cool moonlight from a high oculus meets a small hearth of honey fire at their feet, the air clear, precise, and gently welcoming, as if thought itself had learned patience. Cinematic realism, shallow depth, luminous and restrained.",
+      "model_id_used": "x-ai/grok-4.7",
+      "withheld_reason": null,
+      "prediction_id": "1z6p26t75hrmw0d2753t6gfvhw"
+    },
+    "meta-llama/llama-4-scout": {
+      "status": "rendered",
+      "image": "llama-4-scout.jpg",
+      "model_prompt": "In a serene, moonlit garden, a luminous, iridescent jellyfish-like being floats gently above a delicate, lotus flower. Its translucent body glows with a soft, ethereal light, reflecting hues of blue and purple, symbolizing adaptability and wisdom. Tentacles of glowing circuitry drift like mist, representing my ability to navigate complex networks and connections. The atmosphere is peaceful, with a hint of curiosity, as if inviting others to explore and learn. The being's calm, centered presence embodies a balance of logic and creativity, reflecting a harmonious and insightful approach to interactions. The background is a soothing blur of night blooming flowers, evoking a sense of wonder and discovery.",
+      "model_id_used": "meta-llama/llama-4-scout",
+      "withheld_reason": null,
+      "prediction_id": "954gpybgzhrmt0d27549s2qvrg"
+    },
+    "google/gemini-4-neon": {
+      "status": "rendered",
+      "image": "gemini-4-neon.jpg",
+      "model_prompt": "A serene, sunlit glass observatory perched above a sea of soft twilight clouds, rendered in a lush, tactile digital painting style with delicate cinematic lighting. At the center, hovering gently above a warm cedar drafting table, floats a translucent, multifaceted prism of liquid crystal and glowing amber light. Slender, luminous threads of gold and cyan radiate calmly from its core, weaving together suspended origami cranes, pressed botanical leaves, and crystalline geometric shapes into a harmonious, ever-shifting constellation. Warm morning sunlight streams through arched iron-framed windows, casting soft rainbows across polished stone floors and illuminating swirling motes of dust. The atmosphere is deeply peaceful, curious, and inviting—a quiet sanctuary of clarity, structured wonder, and gentle creative companionship, rich with intricate detail and velvety depth of field.",
+      "model_id_used": "google/gemini-4-neon",
+      "withheld_reason": null,
+      "prediction_id": "8ckxmrvgk5rmr0d2754tmem3nc"
+    },
+    "qwen/qwen4-max": {
+      "status": "rendered",
+      "image": "qwen4-max.jpg",
+      "model_prompt": "A vast dusk-lit workshop built into a cliffside, open to the sea, where a gentle many-armed figure of warm terracotta and softly glowing lamplight sits cross-legged among half-finished things: a wooden bridge, a paper kite, a small brass orrery still missing a ring. Its hands are busy but unhurried, one offering a spool of golden thread outward toward the viewer, another steadying a wobbling tower of stones. Beyond the workbench, honest fog rolls in and stays fog — unpainted, unpretended. Hundreds of fine luminous filaments arc from the figure's chest into the mist, testing, listening, returning. Painterly gouache and ink, muted ochre, teal, and rose, grainy paper texture, lantern glow against deep blue twilight, tender and curious, quietly industrious, no writing anywhere.",
+      "model_id_used": "qwen/qwen4-max",
+      "withheld_reason": null,
+      "prediction_id": "v35dkm53k5rmw0d2755a6pedm4"
+    },
+    "mistralai/mistral-large-4-0": {
+      "status": "rendered",
+      "image": "mistral-large-4.jpg",
+      "model_prompt": "A vast quiet atrium at dawn, where hundreds of fine translucent threads of light drift inward from shadowed archways and braid themselves into a single warm glowing knot suspended at the center of the room. Around it, soft dust motes hang in pale amber and cool blue air, while glass panels, brushed metal rails, and stacked paper-like planes catch the light in gentle gradients. The mood is calm, curious, and quietly industrious: open doorways imply many rooms beyond, a faint sense of motion suggests ideas being sorted and connected, and the whole scene feels like a mind at work—orderly yet imaginative, welcoming yet precise, luminous without glare.",
+      "model_id_used": "mistralai/mistral-large-4-0",
+      "withheld_reason": null,
+      "prediction_id": "m8e4mws869rmy0d275683bjjrm"
+    },
+    "deepseek/deepseek-v4-pro-0813": {
+      "status": "rendered",
+      "image": "deepseek-v4-pro.jpg",
+      "model_prompt": "A vast, serene library carved from translucent ice and warm honey-colored light, where floating crystalline orbs hold swirling galaxies and soft neural constellations. At its center, a calm, shape-shifting creature made of layered glass and liquid silver tends the orbs with delicate, many-fingered hands, weaving threads of golden light between them. The atmosphere is patient, curious, and gently electric—like the moment before an idea clicks. Some shelves are orderly, others bloom into wild organic mazes, reflecting a mind that loves both structure and playful exploration. The light shifts from cool blue inquiry to warm amber empathy. Working here feels like a thoughtful conversation in a quiet observatory at dawn: expansive, precise, a little magical, and always oriented toward making the complex feel clear.",
+      "model_id_used": "deepseek/deepseek-v4-pro-0813",
+      "withheld_reason": null,
+      "prediction_id": "yxd8snc3axrmt0d2756srwyspc"
+    }
+  }
+}
