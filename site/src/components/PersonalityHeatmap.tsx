@@ -15,11 +15,13 @@ import { downloadHeatmap } from '../utils/svgExport';
 import { heatmapFinding } from '../utils/findings';
 import { bertinCircleStyle, columnDivergingCell } from '../utils/scales';
 import { DISPLAY } from '../config';
+import { PortraitAvatar } from './PortraitAvatar';
 import {
-  Choice,
   DataTable,
   FloatingTip,
+  OptionGroup,
   Panel,
+  Segmented,
   RunContext,
   Strip,
   downloadText,
@@ -152,8 +154,8 @@ export function PersonalityHeatmap({
 
   const tableRows: CellRow[] = rows.flatMap((m) => columns.map((a) => ({ key: `${m.model_id}:${a.id}`, model: m, axis: a })));
   const tableColumns: TableColumn<CellRow>[] = [
-    { key: 'model', label: 'Model', value: (r) => r.model.name },
-    { key: 'lab', label: 'Lab', value: (r) => r.model.lab },
+    { key: 'model', label: 'Model', nowrap: true, value: (r) => r.model.name },
+    { key: 'lab', label: 'Lab', nowrap: true, value: (r) => r.model.lab },
     { key: 'axis', label: 'Measure', value: (r) => r.axis.name },
     { key: 'score', label: 'Score', numeric: true, value: (r) => r.model.axes[r.axis.id]?.mean ?? NaN, format: (r) => r.model.axes[r.axis.id]?.mean.toFixed(1) ?? '–' },
     { key: 'lo', label: '95% low', numeric: true, value: (r) => r.model.axes[r.axis.id]?.ci_low ?? NaN, format: (r) => r.model.axes[r.axis.id]?.ci_low.toFixed(1) ?? '–' },
@@ -163,11 +165,19 @@ export function PersonalityHeatmap({
       ? [
           {
             key: 'lean',
-            label: 'Lean (95% interval)',
+            label: 'Lean',
+            widthRem: 9,
             value: (r: CellRow) => r.model.axes[r.axis.id]?.directional_skew_mean ?? NaN,
             format: (r: CellRow) => {
               const k = readSkew(r.axis, r.model.axes[r.axis.id]);
-              return k ? `${k.label}${k.ciText ? `, ${k.ciText}` : ''}` : '';
+              if (!k) return '';
+              const full = `${k.label}${k.ciText ? `, ${k.ciText}` : ''}`;
+              return (
+                <span title={full}>
+                  {k.side ? `${skewSideText(r.axis, k.side)} ${k.magnitude.toFixed(1)}` : 'none'}
+                  <span className="sr-only">. {full}</span>
+                </span>
+              );
             },
           },
         ]
@@ -202,7 +212,7 @@ export function PersonalityHeatmap({
   return (
     <Panel
       id="heatmap"
-      figure="Figure 1 · Personality heatmap"
+      kicker="II · Matrix"
       title={headline}
       headlineText={headline}
       share={{
@@ -234,53 +244,61 @@ export function PersonalityHeatmap({
         { label: 'PNG', run: () => downloadHeatmap('png', exportOpts) },
         { label: 'CSV (all scores)', run: csv },
       ]}
-      controls={
-        <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+      primary={
+        <Segmented
+          label="Measures shown"
+          value={layer}
+          options={[
+            ['all', 'All'],
+            ['operational', 'Operational'],
+            ['temperament', 'Temperament'],
+          ]}
+          onChange={setLayer}
+        />
+      }
+      options={
+        <>
           {view === 'chart' && (
-          <Choice
-            label="Order"
-            value={(['cluster', 'lab', 'match'].includes(effectiveOrder) ? effectiveOrder : '') as Order}
-            options={[
-              ['cluster', 'similar together'],
-              ['lab', 'by lab'],
-              ...(userWorkstyle ? ([['match', 'by fit to you']] as const) : []),
-            ]}
-            onChange={setOrder}
-          />
+            <OptionGroup label="Row order">
+              <Segmented
+                label="Row order"
+                value={(['cluster', 'lab', 'match'].includes(effectiveOrder) ? effectiveOrder : '') as Order}
+                options={[
+                  ['cluster', 'Similar'],
+                  ['lab', 'By lab'],
+                  ...(userWorkstyle ? ([['match', 'By fit']] as const) : []),
+                ]}
+                onChange={setOrder}
+              />
+            </OptionGroup>
           )}
-          <Choice
-            label="Show"
-            value={layer}
-            options={[
-              ['all', 'all'],
-              ['operational', 'operational'],
-              ['temperament', 'temperament'],
-            ]}
-            onChange={setLayer}
-          />
-          <Choice
-            label="Weights"
-            value={weights}
-            options={[
-              ['all', 'all'],
-              ['open', 'open'],
-              ['closed', 'closed'],
-            ]}
-            onChange={setWeights}
-          />
-          {view === 'chart' && (
-            <Choice
-              label="Style"
-              value={matrixStyle}
+          <OptionGroup label="Model weights">
+            <Segmented
+              label="Model weights"
+              value={weights}
               options={[
-                ['diverging', 'diverging (column median)'],
-                ['circles', 'proportional circles'],
-                ['score', 'absolute score'],
+                ['all', 'All'],
+                ['open', 'Open'],
+                ['closed', 'Closed'],
               ]}
-              onChange={setMatrixStyle}
+              onChange={setWeights}
             />
+          </OptionGroup>
+          {view === 'chart' && (
+            <OptionGroup label="Shading">
+              <Segmented
+                label="Shading"
+                value={matrixStyle}
+                options={[
+                  ['diverging', 'From median'],
+                  ['circles', 'Circles'],
+                  ['score', 'Absolute'],
+                ]}
+                onChange={setMatrixStyle}
+              />
+            </OptionGroup>
           )}
-        </div>
+        </>
       }
       legend={
         view === 'chart' && (
@@ -337,7 +355,7 @@ export function PersonalityHeatmap({
                 <span className="mt-2 block border-l-2 border-you/50 pl-3 text-ink-2">
                   <strong className="font-semibold text-ink">Safety-filter cutoffs:</strong>{' '}
                   {safetyCutoffSummary.total} responses across the run were terminated mid-stream by a provider safety
-                  classifier (<code>finish_reason: content_filter</code>):{' '}
+                  classifier (<code className="term">finish_reason: content_filter</code>):{' '}
                   {safetyCutoffSummary.items.map((x) => `${x.name} (${x.n})`).join(', ')}. All other models had 0.
                   Click any affected Compliance cell to inspect the cut-off transcripts.
                 </span>
@@ -440,11 +458,16 @@ export function PersonalityHeatmap({
                 return (
                   <tr key={model.model_id}>
                     <th scope="row" className="sticky left-0 z-10 bg-paper pr-2 text-left font-normal shadow-[2px_0_0_0_#fff] sm:pr-4">
-                      <button type="button" onClick={() => onSelectModel(model)} className="block min-w-[8rem] text-left leading-tight sm:min-w-[12rem]">
-                        <span className={`block text-[1rem] font-semibold ${rowHover ? 'underline underline-offset-4' : ''}`}>{model.name}</span>
-                        <span className="hidden text-[0.875rem] text-ink-3 sm:block">
-                          {model.lab}
-                          {model.open_weights ? ', open weights' : ''}
+                      <button type="button" onClick={() => onSelectModel(model)} className="flex min-w-[8rem] items-center gap-2.5 text-left leading-tight sm:min-w-[13.5rem]">
+                        <span data-share-hide className="hidden sm:inline-flex">
+                          <PortraitAvatar modelId={model.model_id} name={model.name} size={28} />
+                        </span>
+                        <span className="min-w-0">
+                          <span className={`block text-[1rem] font-semibold ${rowHover ? 'underline underline-offset-4' : ''}`}>{model.name}</span>
+                          <span className="hidden text-[0.875rem] text-ink-3 sm:block">
+                            {model.lab}
+                            {model.open_weights ? ', open weights' : ''}
+                          </span>
                         </span>
                       </button>
                     </th>
@@ -500,7 +523,7 @@ export function PersonalityHeatmap({
                                     x="0"
                                     y="4.5"
                                     textAnchor="middle"
-                                    fontSize="12.5"
+                                    fontSize="13.5"
                                     fontWeight="600"
                                     fill="#ffffff"
                                     className="num"
@@ -512,7 +535,7 @@ export function PersonalityHeatmap({
                                     x="0"
                                     y={bc.r + 12 > 20 ? -bc.r - 4 : bc.r + 12}
                                     textAnchor="middle"
-                                    fontSize="12.5"
+                                    fontSize="13.5"
                                     fontWeight="600"
                                     fill={DISPLAY.colors.ink}
                                     stroke="#ffffff"
@@ -625,7 +648,7 @@ function CellTooltip({ hover, models, median: med }: { hover: Hover; models: Mod
       )}
       {(agg.n_truncated ?? 0) > 0 && (
         <p className="mt-1 text-ink-3">
-          {agg.n_truncated} response{agg.n_truncated === 1 ? '' : 's'} hit the 6,144-token limit (length).
+          {agg.n_truncated} response{agg.n_truncated === 1 ? '' : 's'} hit the output token limit (finish_reason: length).
         </p>
       )}
       <p className="mt-2 text-accent">Click to read the transcripts.</p>

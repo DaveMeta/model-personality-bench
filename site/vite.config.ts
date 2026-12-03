@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { execFile } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -57,7 +58,28 @@ function socialPreview(): Plugin {
   };
 }
 
+/** Dev only: re-run the portrait resizer whenever a self-portrait lands in public/portraits (SELF_PORTRAIT_SPEC.md). */
+function portraitSizesWatcher(): Plugin {
+  return {
+    name: 'mpb-portrait-sizes',
+    apply: 'serve',
+    configureServer(server) {
+      const dir = resolve(__dirname, 'public/portraits');
+      server.watcher.add(dir);
+      const run = (file: string) => {
+        if (!file.startsWith(dir) || /[\\/](thumb|md)[\\/]/.test(file) || !/\.(jpe?g|png|webp)$/i.test(file)) return;
+        execFile('node', [resolve(__dirname, 'scripts/portraitSizes.mjs')], (err, stdout, stderr) => {
+          if (err) server.config.logger.error(`[portraits] resize failed: ${stderr || err.message}`);
+          else server.config.logger.info(stdout.trim());
+        });
+      };
+      server.watcher.on('add', run);
+      server.watcher.on('change', run);
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), socialPreview()],
+  plugins: [react(), tailwindcss(), socialPreview(), portraitSizesWatcher()],
 });

@@ -8,10 +8,11 @@ import type {
 } from '../types';
 import { buildWorkstyleFromAnswers, computeWorkstyleCompatibility, fieldMedians } from '../utils/analytics';
 import { DISPLAY } from '../config';
+import { PortraitAvatar } from './PortraitAvatar';
 import {
-  Choice,
   DataTable,
   Panel,
+  Segmented,
   downloadText,
   toCsv,
   useElementWidth,
@@ -286,7 +287,7 @@ export function WorkstyleMatcher({
   return (
     <Panel
       id="find-your-model"
-      figure="Figure 5 · Find your model"
+      kicker="VI · Find your model"
       title={headline}
       headlineText={headline}
       share={{ format: 'portrait' }}
@@ -294,6 +295,19 @@ export function WorkstyleMatcher({
       view={view}
       onView={setView}
       downloads={[{ label: 'CSV (ranking)', run: csv }]}
+      primary={
+        profile ? (
+          <Segmented
+            label="How to set your target"
+            value={mode}
+            options={[
+              ['scenarios', 'Answer scenarios'],
+              ['targets', 'Set targets directly'],
+            ]}
+            onChange={setMode}
+          />
+        ) : undefined
+      }
       legend={
         view === 'chart' && (
           <p className="max-w-[46rem]">
@@ -321,7 +335,10 @@ export function WorkstyleMatcher({
                 {best ? (
                   <>
                     <span className="text-ink-3">Best fit: </span>
-                    <span className="font-semibold">{best.model.name}</span>{' '}
+                    <span className="inline-flex items-center gap-2 align-middle">
+                      <PortraitAvatar modelId={best.model.model_id} name={best.model.name} size={24} />
+                      <span className="font-semibold">{best.model.name}</span>
+                    </span>{' '}
                     <span className="num font-semibold">{best.fit.score.toFixed(1)}</span>
                   </>
                 ) : (
@@ -329,7 +346,7 @@ export function WorkstyleMatcher({
                 )}
               </p>
               <GroupLabel>Start from</GroupLabel>
-              <ul className="mt-2 space-y-2">
+              <ul className="seg-list mt-2">
                 {matcher.presets.map((p) => {
                   const on = effectiveSource?.kind === 'preset' && effectiveSource.id === p.id;
                   return (
@@ -338,13 +355,9 @@ export function WorkstyleMatcher({
                         type="button"
                         aria-pressed={on}
                         onClick={() => applyPreset(p)}
-                        className={`block w-full border px-3 py-2 text-left transition-colors ${
-                          on
-                            ? 'border-accent bg-tab-on'
-                            : 'border-rule bg-canvas hover:border-ink-3'
-                        }`}
+                        className="seg-item px-3 py-2"
                       >
-                        <span className={`block text-[0.9375rem] font-semibold ${on ? 'text-accent' : 'text-ink'}`}>
+                        <span className={`block text-[0.9375rem] text-ink ${on ? 'font-semibold' : 'font-medium'}`}>
                           {p.name}
                         </span>
                         <span className="block text-[0.875rem] leading-snug text-ink-2">{p.tagline}</span>
@@ -355,14 +368,7 @@ export function WorkstyleMatcher({
               </ul>
 
               <div className="mt-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-rule pt-4">
-                <Choice
-                  value={mode}
-                  options={[
-                    ['scenarios', 'Answer scenarios'],
-                    ['targets', 'Set targets directly'],
-                  ]}
-                  onChange={setMode}
-                />
+                <GroupLabel>{mode === 'scenarios' ? 'Scenarios' : 'Targets'}</GroupLabel>
                 {mode === 'scenarios' && (
                   <span className="num text-[0.9375rem] text-ink-3">
                     {answeredCount} of {matcher.questions.length} answered
@@ -394,7 +400,7 @@ export function WorkstyleMatcher({
                                   name={`mpb-${q.id}`}
                                   checked={checked}
                                   onChange={() => answer(q.id, oi)}
-                                  className="mt-[0.2rem] h-4 w-4 shrink-0 accent-accent"
+                                  className="mt-[0.2rem] h-4 w-4 shrink-0 accent-ink"
                                 />
                                 <span className={checked ? 'font-semibold' : ''}>{opt.label}</span>
                               </label>
@@ -673,7 +679,7 @@ function TargetRow({
  * From 640px: name, plot, fit and profile on one line, sharing columns through a subgrid.
  */
 const ROW =
-  'grid grid-cols-[minmax(0,1fr)_3.25rem] gap-x-3 sm:grid-cols-[minmax(6.5rem,10rem)_minmax(0,1fr)_3rem_3.25rem] sm:items-center';
+  'grid grid-cols-[minmax(0,1fr)_3.25rem] gap-x-3 sm:grid-cols-[minmax(8rem,13rem)_minmax(0,1fr)_3rem_3.25rem] sm:items-center';
 const INNER = 'grid grid-cols-[minmax(0,1fr)_3rem] items-center gap-x-3 gap-y-0.5 sm:col-span-3 sm:grid-cols-subgrid';
 const PLOT = 'relative order-last col-span-2 block sm:order-none sm:col-span-1';
 
@@ -742,7 +748,7 @@ function RankingPlot({
           const on = model.model_id === selectedId;
           const below = fit.score < min;
           return (
-            <li key={model.model_id} className={`${ROW} border-t border-[#f0f0f0] ${on ? 'bg-tab-on' : ''}`}>
+            <li key={model.model_id} className={`${ROW} border-t border-[#f0f0f0] ${on ? 'bg-[#ebe8e1]' : ''}`}>
               <button
                 type="button"
                 aria-pressed={on}
@@ -750,19 +756,24 @@ function RankingPlot({
                 aria-label={`${model.name}, fit ${fit.score.toFixed(1)}. Show the math.`}
                 className={`${INNER} py-1.5 text-left`}
               >
-                <span className={`text-[1rem] font-semibold leading-tight ${on ? 'text-accent' : 'text-ink'}`}>{model.name}</span>
+                <span className="flex min-w-0 items-center gap-2 text-[1rem] font-semibold leading-tight text-ink">
+                  <span data-share-hide className="inline-flex">
+                    <PortraitAvatar modelId={model.model_id} name={model.name} size={24} />
+                  </span>
+                  {model.name}
+                </span>
                 <span className={`${PLOT} h-6`}>
                   {grid}
                   <span className="absolute top-1/2 h-px w-full bg-rule" aria-hidden="true" />
                   <span
-                    className={`absolute top-1/2 h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${
-                      on ? 'border-accent' : 'border-ink'
-                    } ${below ? 'bg-paper' : on ? 'bg-accent' : 'bg-ink'}`}
+                    className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink ${
+                      on ? 'h-[13px] w-[13px]' : 'h-[11px] w-[11px]'
+                    } ${below ? 'bg-paper' : 'bg-ink'}`}
                     style={{ left: pos(fit.score) }}
                     aria-hidden="true"
                   />
                 </span>
-                <span className={`num text-right text-[1rem] font-semibold ${on ? 'text-accent' : 'text-ink'}`}>{fit.score.toFixed(1)}</span>
+                <span className="num text-right text-[1rem] font-semibold text-ink">{fit.score.toFixed(1)}</span>
               </button>
               <button
                 type="button"
@@ -894,7 +905,7 @@ function TheMath({
       </dl>
 
       <p className="mt-4 text-[0.9375rem] text-ink-2">Formula, as the benchmark config states it:</p>
-      <code className="mt-1 block max-w-full overflow-x-auto whitespace-pre-wrap break-words border-l-2 border-rule pl-3 text-ink">{formula}</code>
+      <code className="term mt-1 block max-w-full whitespace-pre-wrap break-words border-l-2 border-rule pl-3 font-normal text-ink">{formula}</code>
     </div>
   );
 }

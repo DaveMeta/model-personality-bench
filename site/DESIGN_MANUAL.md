@@ -1,8 +1,9 @@
 # MPB explorer: design manual
 
-Binding for all work in `site/`. Direction C, "Research grapher", chosen by David on 2026-12-01 from the
-direction page (`site/design-review/index.html`, not committed). If a change needs something this manual
-doesn't cover, add the rule here first, then build.
+Binding for all work in `site/`. Direction: **Daylight modern Renaissance**, chosen by David on 2026-12-02 from the
+round-3 direction page (`site/design-review/modern/`, not committed), replacing the research-grapher phase. Model
+self-portraits are part of the brand (see `SELF_PORTRAIT_SPEC.md`). The charts stay. If a change needs something
+this manual doesn't cover, add the rule here first, then build.
 
 ## 1. The job
 
@@ -17,6 +18,9 @@ credible as research, never generic AI SaaS.
 
 | Reference | Award (checked at source) | We take |
 |---|---|---|
+| Shopify Editions Winter '26, "The Renaissance Edition", [shopify.com/editions/winter2026](https://www.shopify.com/editions/winter2026) | recognized (David's pick) | old-master imagery in full colour, used big; a bold modern sans; crisp product cards floating over the art; a Roman-numeral section index |
+| Ora, [ora.ai](https://ora.ai/) and [journey.ora.ai](https://journey.ora.ai/) | recognized (David's pick, 2026-12-02) | calm warm off-white, large medium-weight sans headlines, a centred hero with small artefacts floating around it like a constellation, soft grey pill chips with a white active chip, one black pill for the main action, hairline frame lines, very large light-weight numbers for headline stats |
+| Qode, "The Renaissance trend in web design", [qodeinteractive.com](https://qodeinteractive.com/magazine/renaissance-web-design-trend/) | survey | classical art as content, interface unapologetically modern |
 | Our World in Data grapher, [ourworldindata.org](https://ourworldindata.org/grapher/life-expectancy) | 2019 Lovie, Be Greater with Data ([source](https://www.lovieawards.com/features/2019-winners-announced/)) | the figure panel: title, one-line definition, Chart / Table / Download / Share tabs, a source line at the foot |
 | Epoch AI Benchmarking Hub, [epoch.ai/benchmarks](https://epoch.ai/benchmarks) | none needed (closest LLM peer) | direct point labels, uncertainty bars, licence and download on every figure |
 | Scale Labs leaderboard, [labs.scale.com/leaderboard](https://labs.scale.com/leaderboard) | none needed | the ± interval printed beside every score |
@@ -41,63 +45,69 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
 
 ## 4. Layout
 
-- One scrolling article: a header (title, lede, and a monochrome editorial woodblock / line-drawing illustration in
-  the right column, with run details moved to Method and the footer), a slim sticky section index, then five
-  non-redundant panels in order: Figure 1 Matrix (H1 diverging / H2 proportional circles), Figure 2 Key findings &
-  spreads (S1 ruled index + S2 spreads + plain-English 10-scale guide), Figure 3 Rankings & fingerprints (R2 ranked
-  lollipop default / R1 beeswarm toggle + R3 multi-model 10-axis tracer with 2-model A − B diff column), Figure 4
-  Trait map (T2 axis-projected brackets / T1 halo + inspector), Figure 5 Find your model, then Method & data (a
-  plain panel with direct gzipped dataset download). Anchors: `#heatmap`, `#findings`, `#rankings`, `#trait-space`,
-  `#find-your-model`, `#method`.
-- Page max width 1180px; side padding 32px (16px under 640px). Panels span the full content width.
-- **Panel anatomy, always in this order:**
-  1. Kicker: figure number and the figure's plain name ("Figure 1 · Personality heatmap"), 14px caps, ink-3.
-  2. Headline (Source Serif 4, 28px): **a finding computed from the data**, stated plainly so a reader knows what
-     to take away ("Models split most on composure: Llama 4 Scout 54, DeepSeek V4 Pro 89"). Never a
-     hardcoded claim; it must stay true when the data changes. If no finding applies, use a direct question.
-  3. One-line definition in plain words (Source Sans 3, 17px, ink-2).
-  4. Tab row: `Chart | Table | Download | Share`, then the figure's own controls on the same line or the next.
-  5. The chart (or the table).
-  6. Legend and notes (15px, ink-2).
-  7. Foot, above a rule: "Data source: Model Personality Bench, run <id>" on the left, the licence from `config.ts` on the right (MIT, as `pyproject.toml` declares).
-- Panel: 1px `rule` border, 24px padding (16px under 640px), no radius, no shadow. 32px between panels.
-- Prose inside panels and in the header stays under 46rem wide.
+- One scrolling page on warm stone, in this order:
+  1. **Hero (Ora-style).** Brand line and nav; a centred H1 ("The personalities of N leading AI models", N from the
+     data) and one-line lede; under them two or three very large light-weight stats from the data (models, tasks,
+     transcripts). The fourteen self-portraits float around the headline like a constellation (varied sizes and
+     slight offsets, never covering the text), each with a small "Self-portrait" label and the model name on
+     hover/focus, and each opens its model page. On phones they become a horizontal strip under the headline.
+     The Roman-numeral section index sits below.
+  2. **I · The collection.** All N models as small radar shapes showing difference from the median model, one
+     tile each (portrait thumbnail above the shape once portraits exist). Click a tile to open that model's page.
+  3. **The charts**, unchanged in content: Matrix, Key findings, Rankings & fingerprints, Trait map, Find your model,
+     each in a rounded white card.
+  4. **Method & data**, then the footer with the credit: "A project by David Barthwell", linking to
+     https://davidbarthwell.com.
+- **Model pages** live at `#model=<slug>` as full pages, not a modal: the self-portrait (large) with its label and
+  the model's own prompt; a big radar; the model's own words from a transcript with the prompt that produced it;
+  score bars with a median tick; the Big Five proxy; strengths and watch-outs; links to transcripts; previous and
+  next model.
+- Page max width 1240px; side padding 36px (16px under 820px). Cards: white `#ffffff`, 14px radius, shadow
+  `0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.08)`. Floating cards over imagery use the stronger shadow
+  `0 12px 32px rgba(0,0,0,.18)`.
+- **Panel anatomy** for every chart card: kicker (Roman numeral and name, 13.5px caps, coral), headline (a finding
+  computed from the data, sans 700), one-line definition, the control bar (see §8), the chart, notes, source line.
 
 ## 5. Typography
 
-| Role | Face | Size / line height |
-|---|---|---|
-| Page title | Source Serif 4, 400 | 44px / 1.1 (34px under 640px) |
-| Page description | Source Serif 4 italic | 21px / 1.35 |
-| Panel title | Source Serif 4, 400 | 28px / 1.2 |
-| Definition, lede, prose | Source Sans 3, 400 | 17-18px / 1.55 |
-| Model names, axis names | Source Sans 3, 600 | 16px |
-| Scores in cells | Source Sans 3, 600, tabular | 17px |
-| ± in cells | Source Sans 3, 400, tabular | 13.5px |
-| Secondary labels (lab, poles, ticks) | Source Sans 3, 400 | 14px |
-| Group labels | Source Sans 3, 600, caps, +0.08em | 13.5px |
-| Controls and tabs | Source Sans 3 | 15-16px |
-| Code | system monospace | 14px |
+One family: **Instrument Sans** (SIL OFL, self-hosted). No serif anywhere, and never two families inside one
+heading. Hierarchy comes from size, weight and tracking.
 
-- **Minimum text size: 13.5px anywhere. 15px for anything people must read to use the page.**
-- Fonts are self-hosted from `@fontsource-variable` packages (SIL OFL). No font CDNs.
-- Tabular lining figures for every number in a chart or table.
-- No em dashes in copy. En dash (–) for numeric ranges, true minus (−) for negatives.
-
-## 6. Colour (NYT / FT Warm Editorial Palette, Approved 2026-12-02)
-
-| Token | Hex | Use | Contrast on white |
+| Role | Size / line height | Weight | Tracking |
 |---|---|---|---|
-| canvas | `#faf8f4` | warm alabaster page ground | |
-| paper | `#ffffff` | figure panels and cards | |
-| ink | `#161616` | primary text and marks | 18.0:1 |
-| ink-2 | `#4a4a46` | secondary text | 8.7:1 |
-| ink-3 | `#72716b` | tertiary text and ticks | 4.9:1 |
-| rule | `#e4e0d8` | warm hairlines and panel borders | |
-| band | `#f4f1ea` | group headers and table stripes | |
-| tab-on | `#e6f0f0` | active tab background | |
-| accent | `#1b5e63` | deep teal: above-median tone, links, active controls | 7.6:1 |
-| you | `#b5472a` | terracotta: below-median tone, safety alerts, user target | 5.2:1 |
+| H1 | 88px / .98 (52px under 820px) | 500 | -0.035em |
+| Section headline | 48px / 1.05 | 500 | -0.03em |
+| Chart headline | 28-30px / 1.2 | 500 | -0.015em |
+| Headline stats | 64-80px / 1 | 300-400 | -0.03em |
+| Model quote | 26-30px / 1.25 | 500 | -0.01em |
+| Lede, prose | 18-22px / 1.4-1.55 | 400-500 | 0 |
+| Labels, controls | 15-16px | 500-600 | 0 |
+| Kicker | 13.5px caps | 600 | +0.08em |
+| Numbers | as context, `tabular-nums` | 600 | 0 |
+
+- Minimum text size 13.5px anywhere; 15px for anything people must read to use the page.
+- Model quotes sit in a quote block (coral rule on the left), sans, never italic serif.
+- No monospace in the interface; numbers use the sans with `tabular-nums`. Code blocks in transcripts may use the system monospace.
+- No em dashes in our copy (quotes stay verbatim). En dash for ranges, true minus for negatives.
+
+## 6. Colour
+
+Page tokens (daylight):
+
+| Token | Hex | Use |
+|---|---|---|
+| stone | `#e9e6df` | page ground |
+| card | `#ffffff` | chart and model cards |
+| card-soft | `#f6f4ef` | tiles, wells |
+| ink | `#151311` | text |
+| ink-2 | `#3d3a36` | secondary text |
+| ink-3 | `#6c665f` | tertiary text (5.0:1 on stone) |
+| rule | `#d6d0c5` | hairlines |
+| coral | `#ff4a2e` | brand accent for fills and large marks (active nav underline, label dots). Never a data colour. |
+| (no coral text) | | Coral is never used for text: dark coral is too close to the charts' terracotta ("below median"). Kickers and "Self-portrait" labels are ink-3 text with a small 6px coral square in front. |
+
+Chart colours keep their meaning and stay as approved below: teal above the median, terracotta below, the
+absolute ramp in teal. Coral never appears inside a chart, so it can't be mistaken for "below median".
 
 **Matrix shading (H1 default + H2 toggle).**
 - **H1 (default, NYT column-relative diverging):** Terracotta (`#b5472a`) below the column median, warm bone (`#f7f5f0`) at the column median, deep teal (`#1b5e63`) above the column median, interpolated in CIELAB via D3 (`d3.interpolateLab`). Real 5-to-12-point differences stand out immediately instead of vanishing into a wall of navy; numbers remain exact 0-to-100 scores.
@@ -154,6 +164,11 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
   the formula skips it, and shown as "not set". The site never invents a target.
 - **Lean marks** use ← and → (Source Sans 3 has them at full size), with the number of points of lean, and the
   legend says what the number is. The score stays on the same baseline in every cell.
+- **Series colours** (several models on one chart, e.g. the fingerprint tracer): a categorical set that never
+  reuses teal or terracotta: ink `#151311`, navy `#2f4b7c`, ochre `#a8741a`, plum `#6d3b6e`, with marker shapes
+  (filled circle, hollow circle, square, diamond) so series stay distinct in greyscale.
+- **Labels on scatter charts:** one leader line per label, labels within 40px of their point or dropped (the point
+  keeps its hover card), round axis ticks only.
 - **Your target** is always red (`you`): a dashed-outline target row in the heatmap, a red cross in the scatter,
   red slider thumbs.
 
@@ -164,8 +179,8 @@ the site shows. No Enneagram, MBTI, temperaments, horoscopes or alignment charts
 carries an `enneagram` field. Headlines use the model's most extreme Big Five rank ("lowest Agreeableness of the 14
 models (40.6)").
 
-Clicking any model opens its full profile card (`ModelProfileModal`), also directly addressable at
-`#model=<slug>` (so shared model links open that model's card immediately).
+Clicking any model opens its full model page at `#model=<slug>` (see §4, Model pages), so shared model links open
+that page directly.
 
 - **Two clearly separated layers:**
   1. **Measured behavioral fingerprint:** The 10 measured axes with exact scores, ± 95% intervals, field ticks,
@@ -182,12 +197,23 @@ Clicking any model opens its full profile card (`ModelProfileModal`), also direc
        not clinical human diagnoses."*
 - **Shareable portrait card (1080×1350):** Captures a clean, self-contained summary view (OCEAN
   proxy + triggered patterns + compact 10-axis strip fingerprint) with `"MODEL PERSONALITY BENCH"` kicker,
-  serif model headline, source line, and site address. Text stays ≥ 13.5px and zero decorative badges or icons
+  sans model headline, the model's self-portrait when it exists, source line, and site address. Text stays ≥ 13.5px and zero decorative badges or icons
   are added.
 
 ## 8. Interaction
 
-- **Unified selection convention:** Every option selector across every chart (single-select or multi-select) uses
+**Control bar (one per chart card, same everywhere).** Left: the one choice that matters most for that chart, as
+a segmented control of at most 3 options: a soft grey track (`#ebe8e1`, 999px radius, 3px inset) holding text
+options in ink-2; the selected option is a white pill with ink text, weight 600 and a shadow
+(`0 1px 2px rgba(0,0,0,.12)`). This is THE selected-state convention everywhere, including inside the Options
+panel; no teal pills, no outline-only chips. More than 3 options means a select. One black pill (`#151311`,
+white text) only for a primary action. Right: quiet text actions `Table · Download · Share`. Every other option
+sits behind a single "Options" button that opens a small panel; nothing else is visible by default. Picking among
+many items (a scale, a model) uses one select or a searchable picker, not a wall of pills. The Chart/Table switch
+is the "Table" action. Defaults must make the chart readable with no clicks.
+
+
+- **(Superseded 2026-12-02 by the control-bar convention above.)** Every option selector across every chart (single-select or multi-select) used
   the exact same `.pill` style: warm paper border (`#e4e0d8` on `#faf8f4`) when inactive, switching to crisp teal
   tint (`#e6f0f0` fill, `#1b5e63` border and semibold text) when selected. Multi-select controls that key chart
   series colors (like the 10-axis fingerprint tracer) keep the same unified pill and place a small colored dot

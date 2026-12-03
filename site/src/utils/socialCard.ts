@@ -1,10 +1,11 @@
 /**
- * Social image of a figure (manual §10b): the live chart, captured at 2x, framed with the finding headline,
- * source, site address and, for preview data, a red notice and watermark.
+ * Social image of a figure (manual §10b): the live chart, captured at 2x on a white card over the stone page,
+ * framed with the brand kicker, the finding headline, source, site address and, for preview data, a red notice
+ * and watermark. Set in Instrument Sans, embedded from the self-hosted woff2 (manual §5).
  */
 import { domToCanvas } from 'modern-screenshot';
+import sansUrl from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url';
 import siteConfig from '../../site.config.json';
-import { DISPLAY } from '../config';
 import { downloadBlob } from '../components/ui';
 
 export type CardFormat = 'landscape' | 'portrait';
@@ -14,8 +15,54 @@ const SIZES: Record<CardFormat, { w: number; h: number; headline: number }> = {
   portrait: { w: 1080, h: 1350, headline: 46 },
 };
 
-const SERIF = "'Source Serif 4 Variable', Georgia, serif";
-const SANS = "'Source Sans 3 Variable', Helvetica, Arial, sans-serif";
+const FAMILY = 'MPB Card Sans';
+const SANS = `'${FAMILY}', 'Instrument Sans Variable', Helvetica, Arial, sans-serif`;
+
+let fontLoad: Promise<void> | null = null;
+/** Loads the embedded Instrument Sans once, under its own name, so the card never falls back to another face. */
+function loadCardFont(): Promise<void> {
+  fontLoad ??= new FontFace(FAMILY, `url(${sansUrl})`, { weight: '400 700' }).load().then((face) => {
+    document.fonts.add(face);
+  });
+  return fontLoad;
+}
+
+/** Page colour tokens (src/index.css @theme), read live so the card matches the page. Fails fast if one is missing. */
+function pageColors() {
+  const css = getComputedStyle(document.documentElement);
+  const token = (name: string) => {
+    const v = css.getPropertyValue(`--color-${name}`).trim();
+    if (!v) throw new Error(`--color-${name} is not defined on the page`);
+    return v;
+  };
+  return {
+    stone: getComputedStyle(document.body).backgroundColor,
+    paper: token('paper'),
+    ink: token('ink'),
+    ink2: token('ink-2'),
+    ink3: token('ink-3'),
+    rule: token('rule'),
+    accent: token('accent'),
+    you: token('you'),
+    kicker: token('ink-3'),
+    coral: token('coral'),
+  };
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+type Ctx2D = CanvasRenderingContext2D & { letterSpacing?: string };
+const track = (ctx: Ctx2D, px: number) => {
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${px}px`;
+};
 
 /** Public address of a section: siteUrl from site.config.json, or the current page. */
 export function sectionUrl(id: string): string {
@@ -60,10 +107,10 @@ export async function renderSocialCard(opts: {
   /** One line under the headline that says how to read the chart. */
   caption?: string;
 }): Promise<Blob> {
-  await document.fonts.ready;
+  await Promise.all([document.fonts.ready, loadCardFont()]);
   const { w, h, headline: headlineSize } = SIZES[opts.format];
   const scale = 2;
-  const C = DISPLAY.colors;
+  const C = pageColors();
 
   // Controls that mean nothing in a picture carry data-share-hide and are left out.
   const chart = await domToCanvas(opts.node, {
@@ -75,32 +122,35 @@ export async function renderSocialCard(opts: {
   const canvas = document.createElement('canvas');
   canvas.width = w * scale;
   canvas.height = h * scale;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d') as Ctx2D | null;
   if (!ctx) throw new Error('canvas is unavailable');
   ctx.scale(scale, scale);
-  ctx.fillStyle = C.paper;
+  ctx.fillStyle = C.stone;
   ctx.fillRect(0, 0, w, h);
 
   const m = 56;
   let y = m;
 
-  // Kicker
-  ctx.fillStyle = C.ink3;
+  // Brand kicker: ink-3 text after a small coral square (manual §6: coral is never text)
+  ctx.fillStyle = C.coral;
+  ctx.fillRect(m, y + 5, 8, 8);
+  ctx.fillStyle = C.kicker;
   ctx.font = `600 17px ${SANS}`;
   ctx.textBaseline = 'top';
-  if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '2px';
-  ctx.fillText('MODEL PERSONALITY BENCH', m, y);
-  if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
+  track(ctx, 1.4);
+  ctx.fillText('MODEL PERSONALITY BENCH', m + 16, y);
   y += 34;
 
-  // Headline
+  // Headline: sans 500, tight tracking (manual §5)
   ctx.fillStyle = C.ink;
-  ctx.font = `400 ${headlineSize}px ${SERIF}`;
+  ctx.font = `500 ${headlineSize}px ${SANS}`;
+  track(ctx, -0.015 * headlineSize);
   const lines = wrapLines(ctx, opts.headline, w - m * 2, 3);
   for (const line of lines) {
     ctx.fillText(line, m, y);
-    y += headlineSize * 1.18;
+    y += headlineSize * 1.15;
   }
+  track(ctx, 0);
   y += 10;
   if (opts.caption) {
     ctx.fillStyle = C.ink2;
@@ -119,16 +169,28 @@ export async function renderSocialCard(opts: {
   }
   y += 14;
 
-  // Chart, fitted into the remaining box
+  // Chart on a white card (manual §4), fitted into the remaining box
   const footerH = 64;
+  const pad = 20;
   const boxW = w - m * 2;
   const boxH = h - y - footerH - 12;
   const cw = chart.width / scale;
   const ch = chart.height / scale;
-  const fit = Math.min(boxW / cw, boxH / ch, 1.25);
+  const fit = Math.min((boxW - pad * 2) / cw, (boxH - pad * 2) / ch, 1.25);
   const dw = cw * fit;
   const dh = ch * fit;
-  ctx.drawImage(chart, m + (boxW - dw) / 2, y, dw, dh);
+  const cardW = dw + pad * 2;
+  const cardH = dh + pad * 2;
+  const cardX = m + (boxW - cardW) / 2;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.08)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 8;
+  ctx.fillStyle = C.paper;
+  roundRect(ctx, cardX, y, cardW, cardH, 14);
+  ctx.fill();
+  ctx.restore();
+  ctx.drawImage(chart, cardX + pad, y + pad, dw, dh);
 
   // Watermark for preview data
   if (opts.isPreview) {

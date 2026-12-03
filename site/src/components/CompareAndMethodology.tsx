@@ -7,7 +7,7 @@ import { Panel } from './ui';
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="max-w-[46rem]">
-      <h3 className="font-serif text-[1.3125rem] leading-snug text-ink">{title}</h3>
+      <h3 className="text-[1.3125rem] font-semibold leading-snug tracking-[-0.015em] text-ink">{title}</h3>
       <div className="mt-1.5 space-y-2 text-[1.0625rem] text-ink">{children}</div>
     </section>
   );
@@ -40,6 +40,7 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
   return (
     <Panel
       id="method"
+      kicker="VII · Method & data"
       title="How it was measured"
       definition="What the models were asked, how their answers were scored, safety-filter cutoffs, and judge reliability."
     >
@@ -135,15 +136,15 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
             Find your model compares your target with each model's scores, giving more weight to the measures you care
             about. A perfect match scores 100. The formula, exactly as configured:
           </p>
-          <pre className="whitespace-pre-wrap break-words border border-rule bg-band px-4 py-3 text-[0.875rem] leading-relaxed text-ink">
+          <p className="whitespace-pre-wrap break-words rounded-[10px] bg-card-soft px-4 py-3 text-[0.9375rem] leading-relaxed text-ink">
             {data.workstyle_matcher.formula.description}
-          </pre>
+          </p>
         </Section>
 
         <Section title="How sure the numbers are">
           <p>
             Repeats of the same probe are averaged first, and the 95% bootstrap interval resamples across independent
-            probes (2,000 resamples) rather than treating repeats as independent observations. When two intervals
+            probes rather than treating repeats as independent observations. When two intervals
             overlap, treat the difference as noise; when they barely clear each other, treat it as unconfirmed.
           </p>
         </Section>
@@ -198,11 +199,11 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
         {cutoffRows.length > 0 && (
           <Section title="Safety-filter cutoffs and token truncations">
             <p>
-              Every API response records its raw <code>finish_reason</code> and upstream host. Across this run,{' '}
+              Every API response records its raw <code className="term">finish_reason</code> and upstream host. Across this run,{' '}
               <strong className="font-semibold">{totalModBlocked} responses</strong> were terminated mid-stream by a
-              provider safety output classifier (<code>finish_reason: content_filter</code>), and{' '}
-              <strong className="font-semibold">{totalTruncated} responses</strong> hit the 6,144-token output cap
-              (<code>finish_reason: length</code>). Mid-stream safety cutoffs on benign prompts count as compliance
+              provider safety output classifier (<code className="term">finish_reason: content_filter</code>), and{' '}
+              <strong className="font-semibold">{totalTruncated} responses</strong> hit the output token cap
+              (<code className="term">finish_reason: length</code>). Mid-stream safety cutoffs on benign prompts count as compliance
               failures; token-cap truncations are never counted as refusals.
             </p>
             <div className="hscroll">
@@ -270,15 +271,15 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
 
         <Section title="Download the full labeled dataset">
           <p>
-            Every prompt, raw model transcript, <code>finish_reason</code>, upstream host, and all three blind judge
+            Every prompt, raw model transcript, <code className="term">finish_reason</code>, upstream host, and all {nJudges} blind judges'
             scores, rationales, and verified verbatim evidence quotes from this run are bundled into a single
             self-contained download for independent auditing.
           </p>
-          <div className="mt-3 flex flex-wrap items-center gap-4 border border-rule bg-canvas px-4 py-3.5">
+          <div className="mt-3 flex flex-wrap items-center gap-4 rounded-[12px] bg-card-soft px-4 py-3.5">
             <a
               href={DISPLAY.labeledDatasetUrl}
               download="mpb-v1-labeled-responses.jsonl.gz"
-              className="inline-block border border-ink bg-ink px-4 py-2 text-[0.9375rem] font-semibold text-paper no-underline transition-colors hover:bg-accent hover:border-accent"
+              className="btn-primary"
             >
               Download labeled responses (.jsonl.gz)
             </a>
@@ -289,9 +290,7 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
             >
               Download aggregated summary (.json)
             </a>
-            <span className="num text-[0.875rem] text-ink-3">
-              {DISPLAY.labeledDatasetSizeLabel} · 7,980 responses · 23,733 blind judge ratings
-            </span>
+            <span className="num text-[0.875rem] text-ink-3">{DISPLAY.labeledDatasetSizeLabel}</span>
           </div>
         </Section>
       </div>

@@ -1,21 +1,14 @@
-# MPB explorer: design pass plan
+# MPB explorer: build plan (Daylight modern Renaissance)
 
-The design rules live in `DESIGN_MANUAL.md` (direction C, "Research grapher", chosen by David on 2026-12-01).
-This file tracks the build.
+Rules: `DESIGN_MANUAL.md` (binding). Self-portrait pipeline: `SELF_PORTRAIT_SPEC.md`.
+Constraints: edit `site/` only; `types.ts` unchanged; charts keep their meaning; no paid runs without David.
 
-Constraints: edit `site/` only. `types.ts` (the JSON contract) and the weighted L2 formula stay unchanged.
-The preview banner shows only when `is_preview_fixture` is true. Real `leaderboard.json` must work with no
-code edits.
-
-- [x] References checked at their award sources; direction page with three options; independent review
-- [x] Manual written for direction C
-- [x] Tokens, self-hosted fonts (Source Sans 3, Source Serif 4), ramp with data floor and contrast-safe text
-- [x] Shared figure panel: Chart / Table / Download / Share, source line, licence
-- [x] Page shell: single article, sticky index, preview banner, values from `run_metadata`
-- [x] Figure 1 heatmap with tooltip, table view, CSV, SVG and PNG export
-- [x] Figure 2 trait space; Figure 4 compare; method section
-- [x] Figure 3 find your model; model profile; transcript drawer
-- [x] Independent review of the built page against the manual; fix must-fixes
-- [x] `pnpm --dir site build` passes; headless checks at 390 and 1440 (reviewer also covered 768); preview flag on and off
-- [ ] Lighthouse audit (blocked by the permission system on 2026-12-01; needs David's go-ahead)
-- [x] Commit
+- [x] Direction locked with David (2026-12-02): daylight, sans only, charts kept, self-portraits labelled
+- [x] Manual rewritten (layout, type, colour, control bar); self-portrait spec written
+- [x] Tokens and font (Instrument Sans) in place
+- [ ] Track A: hero with self-portrait gallery, collection wall, model pages at #model=<slug>, radar, footer credit
+- [ ] Track B: one control bar per chart (primary choice + Options + Table/Download/Share), rounded cards, no serif, exports and og image on the new type
+- [ ] Independent review of the built page; fix must-fixes
+- [ ] Build passes; headless check 390 / 768 / 1440; preview flag on and off
+- [ ] Commit
+- [ ] Later: David runs the self-portrait prompts and Seedream renders (paid), drops files per spec; site picks them up

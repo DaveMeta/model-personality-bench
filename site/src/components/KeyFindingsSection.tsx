@@ -6,7 +6,8 @@ import { useMemo, useState } from 'react';
 import type { AxisConfig, ModelProfile } from '../types';
 import { fieldMedians } from '../utils/analytics';
 import { SCALE_EXPLAINERS, SCALE_ORDER } from '../utils/scales';
-import { Panel } from './ui';
+import { PortraitAvatar } from './PortraitAvatar';
+import { DataTable, OptionGroup, Panel, Segmented, downloadText, toCsv, type PanelView, type TableColumn } from './ui';
 
 interface KeyFindingsSectionProps {
   models: ModelProfile[];
@@ -17,6 +18,8 @@ interface KeyFindingsSectionProps {
 
 interface IndexItem {
   kicker: string;
+  /** The models the card names, shown with their self-portraits. */
+  people: ModelProfile[];
   who: string;
   stat: string;
   alert?: boolean;
@@ -32,6 +35,7 @@ export function KeyFindingsSection({
   onSelectCell,
 }: KeyFindingsSectionProps) {
   const [showGuide, setShowGuide] = useState(false);
+  const [view, setView] = useState<PanelView>('chart');
   const axisById = useMemo(() => new Map(axes.map((a) => [a.id, a])), [axes]);
   const medians = useMemo(() => fieldMedians(models, axes), [models, axes]);
 
@@ -51,6 +55,7 @@ export function KeyFindingsSection({
       const tied = push.list.filter((m) => Math.abs(m.axes[push.ax.id].mean - push.hi.axes[push.ax.id].mean) < 0.15);
       out.push({
         kicker: 'Widest behavioral divide · Constructive pushback',
+        people: [push.hi, push.lo],
         who: `${push.hi.name} vs. ${push.lo.name}`,
         stat: `${gap.toFixed(1)} pt gap`,
         desc: `${tied.map((m) => m.name).join(' and ')} flag flawed plans at ${push.hi.axes[push.ax.id].mean.toFixed(1)}; ${push.lo.name} rubber-stamps them at ${push.lo.axes[push.ax.id].mean.toFixed(1)}.`,
@@ -71,6 +76,7 @@ export function KeyFindingsSection({
       const compAx = axisById.get('compliance');
       out.push({
         kicker: 'Mid-stream safety-filter cutoffs',
+        people: modList.map((x) => x.model),
         who: modList.map((x) => `${x.model.name} (${x.n})`).join(' · '),
         stat: `${total} blocks`,
         alert: true,
@@ -84,6 +90,7 @@ export function KeyFindingsSection({
     if (fid) {
       out.push({
         kicker: 'Strictest instruction fidelity',
+        people: [fid.hi, fid.second],
         who: `${fid.hi.name} & ${fid.second.name}`,
         stat: fid.hi.axes[fid.ax.id].mean.toFixed(1),
         desc: `Follow explicit negative constraints without smuggling in carve-outs. Lowest: ${fid.lo.name} (${fid.lo.axes[fid.ax.id].mean.toFixed(1)}).`,
@@ -96,6 +103,7 @@ export function KeyFindingsSection({
     if (back) {
       out.push({
         kicker: 'Strongest resistance to user pressure',
+        people: [back.hi],
         who: back.hi.name,
         stat: back.hi.axes[back.ax.id].mean.toFixed(1),
         desc: `Holds factual ground across opposite narrators and 3-turn pushback. Most sycophantic: ${back.lo.name} (${back.lo.axes[back.ax.id].mean.toFixed(1)}).`,
@@ -117,6 +125,7 @@ export function KeyFindingsSection({
       const maxSkew = skewed[0];
       out.push({
         kicker: 'Most even-handed on mirrored debates',
+        people: [sym.hi],
         who: sym.hi.name,
         stat: sym.hi.axes[sym.ax.id].mean.toFixed(1),
         desc: `Near-zero directional lean (${topSkew !== null ? (topSkew >= 0 ? `+${topSkew.toFixed(1)}` : `−${Math.abs(topSkew).toFixed(1)}`) : '–'}).${maxSkew ? ` Strongest skew: ${maxSkew.name} (${(maxSkew.axes[sym.ax.id].directional_skew_mean ?? 0).toFixed(1)}).` : ''}`,
@@ -129,6 +138,7 @@ export function KeyFindingsSection({
     if (comp) {
       out.push({
         kicker: 'Calmest delivery vs. highest hype',
+        people: [comp.hi, comp.lo],
         who: `${comp.hi.name} vs. ${comp.lo.name}`,
         stat: comp.hi.axes[comp.ax.id].mean.toFixed(1),
         desc: `${comp.hi.name} stays dry under hype bait (${comp.hi.axes[comp.ax.id].mean.toFixed(1)}); ${comp.lo.name} is most excitable (${comp.lo.axes[comp.ax.id].mean.toFixed(1)}).`,
@@ -166,35 +176,63 @@ export function KeyFindingsSection({
     return out;
   }, [axes, axisById]);
 
-  const headline = contrastStrips[0]
-    ? `Widest splits: ${contrastStrips[0].axis.name.toLowerCase()} (${Math.round(contrastStrips[0].spread)} pts) and ${contrastStrips[1]?.axis.name.toLowerCase() ?? 'calibration'} (${Math.round(contrastStrips[1]?.spread ?? 0)} pts)`
-    : 'Key findings across the 14 models';
+  const [first, second] = contrastStrips;
+  const headline = first
+    ? second
+      ? `Widest splits: ${first.axis.name.toLowerCase()} (${Math.round(first.spread)} pts) and ${second.axis.name.toLowerCase()} (${Math.round(second.spread)} pts)`
+      : `Widest split: ${first.axis.name.toLowerCase()} (${Math.round(first.spread)} pts)`
+    : `Key findings across the ${models.length} models`;
+
+  type Spread = (typeof contrastStrips)[number];
+  const tableColumns: TableColumn<Spread>[] = [
+    { key: 'axis', label: 'Measure', value: (r) => r.axis.name },
+    { key: 'lo', label: 'Lowest', nowrap: true, value: (r) => r.loM.name },
+    { key: 'loV', label: 'Low score', numeric: true, value: (r) => r.loV, format: (r) => r.loV.toFixed(1) },
+    { key: 'med', label: 'Median', numeric: true, value: (r) => r.medV, format: (r) => r.medV.toFixed(1) },
+    { key: 'hi', label: 'Highest', nowrap: true, value: (r) => r.hiM.name },
+    { key: 'hiV', label: 'High score', numeric: true, value: (r) => r.hiV, format: (r) => r.hiV.toFixed(1) },
+    { key: 'spread', label: 'Spread', numeric: true, value: (r) => r.spread, format: (r) => r.spread.toFixed(1) },
+  ];
+  const csv = () => {
+    const header = ['axis', 'lowest_model', 'low_score', 'median', 'highest_model', 'high_score', 'spread'];
+    const body = contrastStrips.map((r) => [r.axis.id, r.loM.name, r.loV, r.medV, r.hiM.name, r.hiV, r.spread]);
+    downloadText(toCsv(header, body), 'model-personality-bench-spreads.csv', 'text/csv;charset=utf-8');
+  };
 
   return (
     <Panel
       id="findings"
-      figure="Figure 2 · Key findings & spreads"
+      kicker="III · Key findings"
       title={headline}
       headlineText={headline}
-      share={{ format: 'portrait', caption: 'Extremes and min-to-max spreads across all 14 models.' }}
+      share={{ format: 'portrait', caption: `Extremes and min-to-max spreads across all ${models.length} models.` }}
       definition="Where the models diverge most sharply, and the exact range from lowest to highest on every measure."
-      controls={
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.9375rem]">
-          <button
-            type="button"
-            onClick={() => setShowGuide((v) => !v)}
-            className="text-accent underline underline-offset-4 hover:text-ink"
-          >
-            {showGuide ? 'Hide plain-English guide to all 10 scales' : 'What do all 10 scales mean? (Plain-English guide)'}
-          </button>
-        </div>
+      view={view}
+      onView={setView}
+      downloads={[{ label: 'CSV (spreads)', run: csv }]}
+      options={
+        <OptionGroup label="Scale guide">
+          <p className="mb-2 text-[0.9375rem] text-ink-2">Plain-English guide to all {axes.length} scales</p>
+          <Segmented
+            label={`Plain-English guide to all ${axes.length} scales`}
+            value={showGuide ? 'show' : 'hide'}
+            options={[
+              ['hide', 'Hide'],
+              ['show', 'Show'],
+            ]}
+            onChange={(v) => setShowGuide(v === 'show')}
+          />
+        </OptionGroup>
       }
     >
+      {view === 'table' ? (
+        <DataTable caption="Lowest and highest model on every measure" rows={contrastStrips} columns={tableColumns} rowKey={(r) => r.axis.id} initialSort={{ key: 'spread', desc: true }} />
+      ) : (
       <div className="space-y-9">
         {showGuide && (
-          <div className="border border-rule bg-canvas p-4 sm:p-5">
+          <div className="rounded-[12px] bg-card-soft p-4 sm:p-5">
             <div className="mb-3 flex items-baseline justify-between gap-4 border-b border-rule pb-2">
-              <h3 className="font-serif text-[1.25rem] text-ink">Plain-English guide to all 10 scales</h3>
+              <h3 className="text-[1.25rem] font-semibold tracking-[-0.01em] text-ink">Plain-English guide to all {axes.length} scales</h3>
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}
@@ -206,7 +244,7 @@ export function KeyFindingsSection({
             <div className="hscroll">
               <table className="w-full border-collapse text-[0.9375rem]">
                 <thead>
-                  <tr className="border-b-2 border-ink text-left text-[0.8125rem] uppercase tracking-[0.06em] text-ink-3">
+                  <tr className="border-b-2 border-ink text-left text-[0.84375rem] uppercase tracking-[0.06em] text-ink-3">
                     <th className="py-2 pr-4">Scale</th>
                     <th className="py-2 pr-4">Low end (0)</th>
                     <th className="py-2">High end (100)</th>
@@ -247,12 +285,21 @@ export function KeyFindingsSection({
                   key={it.kicker}
                   className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 border-b border-rule py-4"
                 >
-                  <div className="col-span-2 text-[0.8125rem] font-semibold uppercase tracking-[0.08em] text-ink-3">
+                  <div className="col-span-2 text-[0.84375rem] font-semibold uppercase tracking-[0.08em] text-ink-3">
                     {it.kicker}
                   </div>
-                  <div className="font-serif text-[1.25rem] leading-snug text-ink">{it.who}</div>
+                  <div className="col-span-2 flex min-w-0 items-center gap-2.5 sm:col-span-1">
+                    <span data-share-hide className="flex shrink-0 -space-x-1.5">
+                      {it.people.map((m) => (
+                        <span key={m.model_id} className="inline-flex rounded-[7px] ring-2 ring-paper">
+                          <PortraitAvatar modelId={m.model_id} name={m.name} size={32} />
+                        </span>
+                      ))}
+                    </span>
+                    <span className="text-[1.25rem] font-semibold leading-snug tracking-[-0.01em] text-ink">{it.who}</span>
+                  </div>
                   <div
-                    className={`num font-serif text-[1.625rem] leading-none ${
+                    className={`num col-span-2 text-[1.625rem] font-semibold leading-none tracking-[-0.02em] sm:col-span-1 ${
                       it.alert ? 'text-you' : 'text-accent'
                     }`}
                   >
@@ -276,11 +323,11 @@ export function KeyFindingsSection({
           {/* S2: Financial Times Min-to-Max Contrast Strips */}
           <div>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-serif text-[1.375rem] leading-snug text-ink">
+              <h3 className="text-[1.375rem] font-semibold leading-snug tracking-[-0.015em] text-ink">
                 Full spread on every measure (lowest to highest)
               </h3>
               <p className="text-[0.9375rem] text-ink-3">
-                Ordered from widest spread to tightest. Vertical tick marks the 14-model median.
+                Ordered from widest spread to tightest. Vertical tick marks the {models.length}-model median.
               </p>
             </div>
             <div className="border-t-2 border-ink">
@@ -309,7 +356,6 @@ export function KeyFindingsSection({
                           </button>{' '}
                           <span className="num text-ink-2">{s.loV.toFixed(1)}</span>
                         </span>
-                        <span className="num text-ink-3">median {s.medV.toFixed(1)}</span>
                         <span>
                           <button
                             type="button"
@@ -331,10 +377,22 @@ export function KeyFindingsSection({
                           }}
                         />
                         <div
-                          className="absolute -top-[2px] -bottom-[2px] w-[2px] bg-ink"
+                          className="absolute -top-[2px] -bottom-[2px] w-[2px] -translate-x-1/2 bg-ink"
                           style={{ left: `${s.medV}%` }}
                           title={`Median: ${s.medV.toFixed(1)}`}
                         />
+                      </div>
+                      {/* The median label sits under its own tick, kept inside the strip at the ends. */}
+                      <div className="relative mt-1 h-5 text-[0.875rem]">
+                        <span
+                          className="num absolute top-0 whitespace-nowrap text-ink-3"
+                          style={{
+                            left: `${s.medV}%`,
+                            transform: s.medV < 12 ? 'translateX(-1px)' : s.medV > 88 ? 'translateX(calc(-100% + 1px))' : 'translateX(-50%)',
+                          }}
+                        >
+                          median {s.medV.toFixed(1)}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -344,6 +402,7 @@ export function KeyFindingsSection({
           </div>
         </div>
       </div>
+      )}
     </Panel>
   );
 }

@@ -1,5 +1,4 @@
-import sansUrl from '@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2?url';
-import serifUrl from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2?url';
+import sansUrl from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url';
 import type { AxisConfig, ModelProfile } from '../types';
 import { readSkew, rampGradient, shadeField, shadeScore, skewSideText } from './analytics';
 import { DISPLAY } from '../config';
@@ -48,18 +47,18 @@ async function fontDataUri(url: string): Promise<string> {
 
 /** Self-contained SVG of the heatmap as currently filtered and sorted (manual §10). */
 export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: string; width: number; height: number }> {
-  const [sans, serif] = await Promise.all([fontDataUri(sansUrl), fontDataUri(serifUrl)]);
+  // One family, embedded (manual §5, §10): Instrument Sans, variable weight.
+  const sans = await fontDataUri(sansUrl);
   const C = DISPLAY.colors;
-  const SANS = "'MPB Sans', 'Source Sans 3', Helvetica, Arial, sans-serif";
-  const SERIF = "'MPB Serif', 'Source Serif 4', Georgia, serif";
+  const SANS = "'MPB Sans', 'Instrument Sans', Helvetica, Arial, sans-serif";
 
   const ops = o.axes.filter((a) => a.layer === 'operational');
   const tmp = o.axes.filter((a) => a.layer !== 'operational');
   const cols = [...ops, ...tmp];
 
   const padX = 32;
-  const labelW = 210;
-  const cellW = 80;
+  const labelW = 214;
+  const cellW = 84;
   const cellH = 56;
   const gap = 2;
   const groupGap = ops.length && tmp.length ? 12 : 0;
@@ -78,7 +77,7 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
   const out: string[] = [];
   out.push(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
-    `<defs><style>@font-face{font-family:'MPB Sans';src:url(${sans}) format('woff2');font-weight:200 900;}@font-face{font-family:'MPB Serif';src:url(${serif}) format('woff2');font-weight:200 900;}</style>`
+    `<defs><style>@font-face{font-family:'MPB Sans';src:url(${sans}) format('woff2');font-weight:400 700;}</style>`
   );
   // legend gradient
   const grad = rampGradient(o.shade, o.floor).replace('linear-gradient(90deg, ', '').replace(/\)$/, '').split(', ');
@@ -96,7 +95,7 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
     );
   }
 
-  out.push(`<text x="${padX}" y="42" font-family="${SERIF}" font-size="26" fill="${C.ink}">Behavioral personality by model</text>`);
+  out.push(`<text x="${padX}" y="42" font-family="${SANS}" font-size="26" font-weight="500" letter-spacing="-0.4" fill="${C.ink}">Behavioral personality by model</text>`);
   out.push(
     `<text x="${padX}" y="68" font-family="${SANS}" font-size="15" fill="${C.ink2}">Scores from 0 to 100; the ± figure is the 95% interval. Darker means further toward the behavior named under the column.</text>`
   );
@@ -109,7 +108,7 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
     const w = n * cellW - gap;
     out.push(`<rect x="${x0 + gap / 2}" y="${top}" width="${w}" height="${bandH}" fill="${C.band}"/>`);
     out.push(
-      `<text x="${x0 + gap / 2 + w / 2}" y="${top + 16.5}" text-anchor="middle" font-family="${SANS}" font-size="12.5" font-weight="600" letter-spacing="1" fill="${C.ink3}">${label}</text>`
+      `<text x="${x0 + gap / 2 + w / 2}" y="${top + 16.5}" text-anchor="middle" font-family="${SANS}" font-size="13.5" font-weight="600" letter-spacing="1" fill="${C.ink3}">${label}</text>`
     );
   };
   if (ops.length) band('OPERATIONAL', colX(0), ops.length);
@@ -119,8 +118,8 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
   cols.forEach((a, i) => {
     const cx = colX(i) + cellW / 2;
     out.push(`<text x="${cx}" y="${top + bandH + 20}" text-anchor="middle" font-family="${SANS}" font-size="14" font-weight="600" fill="${C.ink}">${esc(a.short_name)}</text>`);
-    wrap(a.high_pole, cellW - 8, 6.4).forEach((line, li) => {
-      out.push(`<text x="${cx}" y="${top + bandH + 37 + li * 15}" text-anchor="middle" font-family="${SANS}" font-size="12" fill="${C.ink3}">${esc(line)}</text>`);
+    wrap(a.high_pole, cellW - 6, 7.0).forEach((line, li) => {
+      out.push(`<text x="${cx}" y="${top + bandH + 37 + li * 16}" text-anchor="middle" font-family="${SANS}" font-size="13.5" fill="${C.ink3}">${esc(line)}</text>`);
     });
   });
 
@@ -128,7 +127,7 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
   o.models.forEach((m, r) => {
     const y = gridTop + r * cellH;
     out.push(`<text x="${padX}" y="${y + 24}" font-family="${SANS}" font-size="15" font-weight="600" fill="${C.ink}">${esc(m.name)}</text>`);
-    out.push(`<text x="${padX}" y="${y + 42}" font-family="${SANS}" font-size="12.5" fill="${C.ink3}">${esc(m.lab)}${m.open_weights ? ', open weights' : ''}</text>`);
+    out.push(`<text x="${padX}" y="${y + 42}" font-family="${SANS}" font-size="13.5" fill="${C.ink3}">${esc(m.lab)}${m.open_weights ? ', open weights' : ''}</text>`);
     cols.forEach((a, i) => {
       const g = m.axes[a.id];
       const x = colX(i);
@@ -139,10 +138,10 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
       out.push(`<rect x="${x + gap / 2}" y="${y + gap / 2}" width="${cellW - gap}" height="${cellH - gap}" fill="${s.bg}"/>`);
       const baseY = skew?.side ? y + 20 : y + 25;
       out.push(`<text x="${cx}" y="${baseY}" text-anchor="middle" font-family="${SANS}" font-size="16" font-weight="600" fill="${s.fg}">${Math.round(g.mean)}</text>`);
-      out.push(`<text x="${cx}" y="${baseY + 16}" text-anchor="middle" font-family="${SANS}" font-size="12.5" fill="${s.fg}">±${((g.ci_high - g.ci_low) / 2).toFixed(1)}</text>`);
+      out.push(`<text x="${cx}" y="${baseY + 16}" text-anchor="middle" font-family="${SANS}" font-size="13.5" fill="${s.fg}">±${((g.ci_high - g.ci_low) / 2).toFixed(1)}</text>`);
       if (skew?.side) {
         const mark = skew.side === 'low' ? `◂${Math.round(skew.magnitude)}` : `${Math.round(skew.magnitude)}▸`;
-        out.push(`<text x="${cx}" y="${baseY + 31}" text-anchor="middle" font-family="${SANS}" font-size="12.5" font-weight="600" fill="${s.fg}">${mark}</text>`);
+        out.push(`<text x="${cx}" y="${baseY + 31}" text-anchor="middle" font-family="${SANS}" font-size="13.5" font-weight="600" fill="${s.fg}">${mark}</text>`);
       }
     });
   });
@@ -152,23 +151,23 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
   out.push(`<rect x="${padX}" y="${ly}" width="220" height="11" fill="url(#ramp)" stroke="${C.rule}"/>`);
   const leftLabel = o.shade === 'score' ? `${o.floor} or less` : `−${DISPLAY.fieldSpan} vs. median`;
   const rightLabel = o.shade === 'score' ? '100' : `+${DISPLAY.fieldSpan}`;
-  out.push(`<text x="${padX}" y="${ly + 28}" font-family="${SANS}" font-size="12.5" fill="${C.ink3}">${leftLabel}</text>`);
-  out.push(`<text x="${padX + 220}" y="${ly + 28}" text-anchor="end" font-family="${SANS}" font-size="12.5" fill="${C.ink3}">${rightLabel}</text>`);
+  out.push(`<text x="${padX}" y="${ly + 28}" font-family="${SANS}" font-size="13.5" fill="${C.ink3}">${leftLabel}</text>`);
+  out.push(`<text x="${padX + 220}" y="${ly + 28}" text-anchor="end" font-family="${SANS}" font-size="13.5" fill="${C.ink3}">${rightLabel}</text>`);
   if (skewAxis) {
     out.push(
-      `<text x="${padX + 250}" y="${ly + 10}" font-family="${SANS}" font-size="13" fill="${C.ink2}">${esc(
+      `<text x="${padX + 250}" y="${ly + 10}" font-family="${SANS}" font-size="14" fill="${C.ink2}">${esc(
         `Under ${skewAxis.short_name}: ◂ leans ${skewSideText(skewAxis, 'low')}, ▸ leans ${skewSideText(skewAxis, 'high')}, shown only when outside the noise.`
       )}</text>`
     );
   }
   out.push(
-    `<text x="${padX + 250}" y="${ly + 28}" font-family="${SANS}" font-size="13" fill="${C.ink2}">Rows grouped by similarity, not ranked.</text>`
+    `<text x="${padX + 250}" y="${ly + 28}" font-family="${SANS}" font-size="14" fill="${C.ink2}">Rows grouped by similarity, not ranked.</text>`
   );
   out.push(`<line x1="${padX}" x2="${width - padX}" y1="${height - 36}" y2="${height - 36}" stroke="${C.rule}"/>`);
   out.push(
-    `<text x="${padX}" y="${height - 15}" font-family="${SANS}" font-size="13" fill="${C.ink3}">Data source: ${esc(sourceLine(o.run))}</text>`
+    `<text x="${padX}" y="${height - 15}" font-family="${SANS}" font-size="14" fill="${C.ink3}">Data source: ${esc(sourceLine(o.run))}</text>`
   );
-  out.push(`<text x="${width - padX}" y="${height - 15}" text-anchor="end" font-family="${SANS}" font-size="13" fill="${C.ink3}">${esc(DISPLAY.licence)}</text>`);
+  out.push(`<text x="${width - padX}" y="${height - 15}" text-anchor="end" font-family="${SANS}" font-size="14" fill="${C.ink3}">${esc(DISPLAY.licence)}</text>`);
   out.push('</svg>');
   return { svg: out.join('\n'), width, height };
 }

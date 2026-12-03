@@ -1,13 +1,18 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { DISPLAY } from '../config';
+
+/** Most options a segmented control shows; more become a select (manual §8). */
+const SEGMENT_MAX = 3;
 import { canShareImages, deliverImage, renderSocialCard, sectionUrl, type CardFormat } from '../utils/socialCard';
 
 /* ------------------------------------------------------------------ */
@@ -30,7 +35,7 @@ export function sourceLine(run: RunInfo): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* Figure panel (manual §4)                                             */
+/* Figure panel (manual §4) with its one control bar (manual §8)        */
 /* ------------------------------------------------------------------ */
 
 export type PanelView = 'chart' | 'table';
@@ -40,9 +45,79 @@ export interface DownloadOption {
   run: () => Promise<void> | void;
 }
 
+type Menu = 'options' | 'download' | 'share';
+
+/**
+ * Closes a floating panel on Esc (focus returns to its button) and on a press outside its wrapper.
+ * Active only while `open`.
+ */
+export function useDismiss(
+  open: boolean,
+  wrapper: React.RefObject<HTMLElement | null>,
+  button: React.RefObject<HTMLElement | null>,
+  onClose: () => void
+) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onClose();
+      button.current?.focus();
+    };
+    const onDown = (e: PointerEvent) => {
+      if (wrapper.current && !wrapper.current.contains(e.target as Node)) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown);
+    };
+  }, [open, wrapper, button, onClose]);
+}
+
+/** A button that opens a small floating panel beside it. Controlled, so a bar keeps one panel open at a time. */
+function MenuButton({
+  label,
+  open,
+  onToggle,
+  onClose,
+  align,
+  className,
+  panelLabel,
+  children,
+}: {
+  label: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  align: 'left' | 'right';
+  className: string;
+  panelLabel: string;
+  children: ReactNode;
+}) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const panelId = useId();
+  useDismiss(open, wrapRef, btnRef, onClose);
+  return (
+    <div ref={wrapRef} className="relative">
+      <button ref={btnRef} type="button" className={className} aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
+        {label}
+      </button>
+      {open && (
+        <div id={panelId} role="group" aria-label={panelLabel} className={`menu-panel ${align === 'left' ? 'left-0' : 'right-0'}`}>
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Panel({
   id,
-  figure,
+  kicker,
   title,
   headlineText,
   share,
@@ -50,13 +125,14 @@ export function Panel({
   view,
   onView,
   downloads,
-  controls,
+  primary,
+  options,
   legend,
   children,
 }: {
   id: string;
-  /** Kicker: "Figure 1 · Personality heatmap". */
-  figure?: string;
+  /** Kicker: Roman numeral and section name, "II · Matrix" (manual §4). */
+  kicker?: string;
   /** Headline: a finding computed from the data (manual §4). */
   title: ReactNode;
   /** Plain-text headline for social images and post text. Required when the panel can be shared as an image. */
@@ -67,14 +143,19 @@ export function Panel({
   view?: PanelView;
   onView?: (v: PanelView) => void;
   downloads?: DownloadOption[];
-  controls?: ReactNode;
+  /** The one visible choice in the control bar: a Segmented control or a single select (manual §8). */
+  primary?: ReactNode;
+  /** Every other option, shown in the Options panel. */
+  options?: ReactNode;
   legend?: ReactNode;
   children: ReactNode;
 }) {
   const run = useContext(RunContext);
-  const [menu, setMenu] = useState<'download' | 'share' | null>(null);
+  const [menu, setMenu] = useState<Menu | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const chartRef = useRef<HTMLDivElement | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const toggle = (m: Menu) => setMenu((cur) => (cur === m ? null : m));
 
   useEffect(() => {
     if (!status) return;
@@ -86,6 +167,7 @@ export function Panel({
   const postText = headlineText ?? (typeof title === 'string' ? title : 'Model Personality Bench');
 
   const copyLink = async () => {
+    setMenu(null);
     try {
       await navigator.clipboard.writeText(url);
       setStatus('Link copied');
@@ -95,6 +177,7 @@ export function Panel({
   };
 
   const shareImage = async (mode: 'save' | 'share') => {
+    setMenu(null);
     const root = chartRef.current;
     if (!root || !share) return;
     const node = (root.querySelector('[data-share-target]') as HTMLElement | null) ?? root;
@@ -117,6 +200,7 @@ export function Panel({
   };
 
   const runDownload = async (opt: DownloadOption) => {
+    setMenu(null);
     try {
       setStatus(`Preparing ${opt.label}…`);
       await opt.run();
@@ -129,97 +213,127 @@ export function Panel({
   const canShareFiles = canShareImages();
   const xUrl = `https://x.com/intent/post?text=${encodeURIComponent(postText)}&url=${encodeURIComponent(url)}`;
   const liUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
+  const hasBar = Boolean(primary || options || onView || downloads || share);
+  const dot = (
+    <span aria-hidden="true" className="px-0.5 text-ink-3">
+      ·
+    </span>
+  );
 
   return (
-    <section id={id} className="scroll-mt-16 border border-rule bg-paper px-4 py-5 sm:px-6 sm:py-6">
-      {figure && <div className="text-[0.875rem] font-semibold uppercase tracking-[0.08em] text-ink-3">{figure}</div>}
-      <h2 className="mt-1 max-w-[52rem] font-serif text-[1.75rem] leading-tight text-ink">{title}</h2>
-      {definition && <p className="mt-2 max-w-[46rem] text-[1.0625rem] text-ink-2">{definition}</p>}
+    <section id={id} className="chart-card scroll-mt-16 px-4 py-6 sm:px-8 sm:py-8">
+      {kicker && <div className="kicker">{kicker}</div>}
+      <h2 className="chart-headline mt-2 max-w-[52rem]">{title}</h2>
+      {definition && <p className="mt-2.5 max-w-[46rem] text-[1.0625rem] leading-normal text-ink-2">{definition}</p>}
 
-      {(onView || downloads || controls) && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-          {(onView || downloads) && (
-            <div className="tabs" role="toolbar" aria-label="Figure view">
-              {onView && (
-                <>
-                  <button type="button" aria-pressed={view === 'chart'} onClick={() => onView('chart')}>
-                    Chart
-                  </button>
-                  <button type="button" aria-pressed={view === 'table'} onClick={() => onView('table')}>
-                    Table
-                  </button>
-                </>
-              )}
-              {downloads && downloads.length > 0 && (
+      {hasBar && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3" role="toolbar" aria-label="Figure controls">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            {primary}
+            {options && (
+              <MenuButton
+                label={
+                  <>
+                    Options
+                    <span aria-hidden="true" className="text-[0.75em]">
+                      {menu === 'options' ? '▴' : '▾'}
+                    </span>
+                  </>
+                }
+                open={menu === 'options'}
+                onToggle={() => toggle('options')}
+                onClose={closeMenu}
+                align="left"
+                className="chip"
+                panelLabel="Chart options"
+              >
+                <div className="w-[min(24rem,calc(100vw-6rem))] space-y-4">{options}</div>
+              </MenuButton>
+            )}
+          </div>
+          <div className="ml-auto flex flex-wrap items-center">
+            {onView && (
+              <>
                 <button
                   type="button"
-                  aria-pressed={menu === 'download'}
-                  aria-expanded={menu === 'download'}
-                  onClick={() => setMenu(menu === 'download' ? null : 'download')}
+                  className="bar-action"
+                  aria-pressed={view === 'table'}
+                  onClick={() => {
+                    setMenu(null);
+                    onView(view === 'table' ? 'chart' : 'table');
+                  }}
                 >
-                  Download
+                  Table
                 </button>
-              )}
-              <button
-                type="button"
-                aria-pressed={menu === 'share'}
-                aria-expanded={menu === 'share'}
-                onClick={() => setMenu(menu === 'share' ? null : 'share')}
-              >
-                Share
-              </button>
-            </div>
-          )}
-          {controls}
-        </div>
-      )}
-
-      {(menu || status) && (
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[0.9375rem]">
-          {menu === 'download' &&
-            downloads?.map((d) => (
-              <button key={d.label} type="button" className="text-accent underline underline-offset-2" onClick={() => runDownload(d)}>
-                {d.label}
-              </button>
-            ))}
-          {menu === 'share' && (
-            <>
-              {share && (
-                <button type="button" className="text-accent underline underline-offset-2" onClick={() => shareImage('save')}>
-                  Save image for social
+                {(downloads?.length || share) && dot}
+              </>
+            )}
+            {downloads && downloads.length > 0 && (
+              <>
+                <MenuButton
+                  label="Download"
+                  open={menu === 'download'}
+                  onToggle={() => toggle('download')}
+                  onClose={closeMenu}
+                  align="right"
+                  className="bar-action"
+                  panelLabel="Downloads"
+                >
+                  {downloads.map((d) => (
+                    <button key={d.label} type="button" className="menu-item" onClick={() => runDownload(d)}>
+                      {d.label}
+                    </button>
+                  ))}
+                </MenuButton>
+                {dot}
+              </>
+            )}
+            <MenuButton
+              label="Share"
+              open={menu === 'share'}
+              onToggle={() => toggle('share')}
+              onClose={closeMenu}
+              align="right"
+              className="bar-action"
+              panelLabel="Share"
+            >
+              {share && !canShareFiles && (
+                <button type="button" className="menu-item" onClick={() => shareImage('save')}>
+                  Save image
                 </button>
               )}
               {share && canShareFiles && (
-                <button type="button" className="text-accent underline underline-offset-2" onClick={() => shareImage('share')}>
+                <button type="button" className="menu-item" onClick={() => shareImage('share')}>
                   Share image
                 </button>
               )}
-              <a href={xUrl} target="_blank" rel="noopener noreferrer" className="text-accent">
+              <a href={xUrl} target="_blank" rel="noopener noreferrer" className="menu-item" onClick={closeMenu}>
                 Post on X
               </a>
-              <a href={liUrl} target="_blank" rel="noopener noreferrer" className="text-accent">
+              <a href={liUrl} target="_blank" rel="noopener noreferrer" className="menu-item" onClick={closeMenu}>
                 Post on LinkedIn
               </a>
-              <button type="button" className="text-accent underline underline-offset-2" onClick={copyLink}>
+              <button type="button" className="menu-item" onClick={copyLink}>
                 Copy link
               </button>
-            </>
-          )}
-          {status && (
-            <span role="status" className="text-ink-2">
-              {status}
-            </span>
-          )}
+            </MenuButton>
+          </div>
         </div>
       )}
 
-      <div ref={chartRef} className="mt-5">
+      {status && (
+        <p role="status" className="mt-2 text-right text-[0.9375rem] text-ink-2">
+          {status}
+        </p>
+      )}
+
+      <div ref={chartRef} className="mt-6">
         {children}
       </div>
 
-      {legend && <div className="mt-4 text-[0.9375rem] leading-relaxed text-ink-2">{legend}</div>}
+      {legend && <div className="mt-5 text-[0.9375rem] leading-relaxed text-ink-2">{legend}</div>}
 
-      <div className="mt-5 flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-rule pt-3 text-[0.875rem] text-ink-3">
+      <div className="mt-6 flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-rule pt-3 text-[0.875rem] text-ink-3">
         <span>
           <span className="font-semibold text-ink-2">Data source:</span> {sourceLine(run)}
           {run.isPreview && <span className="text-you"> · preview data, placeholder scores</span>}
@@ -234,27 +348,202 @@ export function Panel({
 /* Controls                                                             */
 /* ------------------------------------------------------------------ */
 
-/** Unified pill selector used across every figure: "Label: [a] [b] [c]". */
-export function Choice<T extends string>({
+/**
+ * THE selected-state control (manual §8): a segmented control of at most 3 options in a soft grey track, the selected
+ * option a white pill. Used in control bars and inside Options panels. More than 3 options render as a select.
+ */
+export function Segmented<T extends string>({
   label,
   value,
   options,
   onChange,
 }: {
-  label?: string;
+  /** Accessible name; not shown. */
+  label: string;
+  value: T;
+  options: ReadonlyArray<readonly [T, string]>;
+  onChange: (v: T) => void;
+}) {
+  if (options.length > SEGMENT_MAX) {
+    return (
+      <select className="sel" aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
+        {options.map(([key, text]) => (
+          <option key={key} value={key}>
+            {text}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  return (
+    <div role="group" aria-label={label} className="seg">
+      {options.map(([key, text]) => (
+        <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A labelled single select, for picking among many items (a scale, a model). */
+export function Picker<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
   value: T;
   options: ReadonlyArray<readonly [T, string]>;
   onChange: (v: T) => void;
 }) {
   return (
-    <span className="inline-flex flex-wrap items-center gap-1.5 text-[0.9375rem]">
-      {label && <span className="mr-1 text-[0.875rem] text-ink-3">{label}:</span>}
-      {options.map(([key, text]) => (
-        <button key={key} type="button" className="pill" aria-pressed={value === key} onClick={() => onChange(key)}>
-          {text}
-        </button>
-      ))}
-    </span>
+    <label className="inline-flex min-w-0 max-w-full items-center gap-2 text-[0.9375rem]">
+      <span className="font-medium text-ink-2">{label}</span>
+      <select className="sel min-w-0" value={value} onChange={(e) => onChange(e.target.value as T)}>
+        {options.map(([key, text]) => (
+          <option key={key} value={key}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** One labelled group inside an Options panel. */
+export function OptionGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label}>
+      <div className="mb-1.5 text-[0.875rem] font-semibold text-ink-2">{label}</div>
+      {children}
+    </div>
+  );
+}
+
+export interface PickItem {
+  id: string;
+  label: string;
+  /** Series key (colour and marker) shown beside a selected item. */
+  marker?: ReactNode;
+  /** Optional picture beside the label (a model's self-portrait). */
+  icon?: ReactNode;
+}
+
+/**
+ * Compact searchable multi-select for many items (manual §8): one button that opens a panel with a search box,
+ * optional presets and a checkbox list. Esc and a click outside close it.
+ */
+export function MultiPicker({
+  label,
+  items,
+  selected,
+  onToggle,
+  presets,
+  onClear,
+  max,
+  panelAlign = 'left-0',
+}: {
+  label: string;
+  items: PickItem[];
+  selected: string[];
+  onToggle: (id: string) => void;
+  presets?: Array<{ label: string; onPick: () => void }>;
+  onClear?: () => void;
+  /** Most items that can be chosen at once; the rest are disabled until one is removed. */
+  max?: number;
+  /** Tailwind classes placing the panel against the button; it opens from the left edge by default. */
+  panelAlign?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const panelId = useId();
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, wrapRef, btnRef, close);
+  const q = query.trim().toLowerCase();
+  const shown = q ? items.filter((it) => it.label.toLowerCase().includes(q)) : items;
+  const full = max !== undefined && selected.length >= max;
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        ref={btnRef}
+        type="button"
+        className="chip"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {label}
+        <span className="num text-ink-3">({selected.length})</span>
+        <span aria-hidden="true" className="text-[0.75em]">
+          {open ? '▴' : '▾'}
+        </span>
+      </button>
+      {open && (
+        <div id={panelId} role="group" aria-label={label} className={`menu-panel ${panelAlign} w-[min(22rem,calc(100vw-3rem))]`}>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search models"
+            aria-label="Search models"
+            className="sel w-full"
+            autoFocus
+          />
+          {(presets?.length || onClear) && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {presets?.map((p) => (
+                <button key={p.label} type="button" className="pill" onClick={p.onPick}>
+                  {p.label}
+                </button>
+              ))}
+              {onClear && (
+                <button type="button" className="pill" onClick={onClear}>
+                  Clear all
+                </button>
+              )}
+            </div>
+          )}
+          {max !== undefined && (
+            <p className="mt-2 text-[0.875rem] text-ink-3">
+              Up to {max} at once{full ? ': remove one to add another.' : '.'}
+            </p>
+          )}
+          <ul className="mt-2 max-h-[18rem] overflow-y-auto">
+            {shown.map((it) => {
+              const on = selected.includes(it.id);
+              const disabled = !on && full;
+              return (
+                <li key={it.id}>
+                  <label
+                    className={`flex items-center gap-2.5 rounded-[7px] px-1.5 py-1.5 text-[0.9375rem] ${
+                      disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-card-soft'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={disabled}
+                      onChange={() => onToggle(it.id)}
+                      className="h-4 w-4 accent-ink"
+                    />
+                    <span aria-hidden="true" className="inline-flex w-4 shrink-0 justify-center">
+                      {on ? it.marker : null}
+                    </span>
+                    {it.icon}
+                    <span className={on ? 'font-semibold text-ink' : 'text-ink-2'}>{it.label}</span>
+                  </label>
+                </li>
+              );
+            })}
+            {shown.length === 0 && <li className="px-1.5 py-1.5 text-[0.9375rem] text-ink-3">No model matches.</li>}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -266,6 +555,10 @@ export interface TableColumn<R> {
   key: string;
   label: string;
   numeric?: boolean;
+  /** Keep the cell on one line (model names). */
+  nowrap?: boolean;
+  /** Fixed narrow width in rem for a short column; its text wraps inside it. */
+  widthRem?: number;
   value: (row: R) => string | number;
   format?: (row: R) => ReactNode;
 }
@@ -276,14 +569,12 @@ export function DataTable<R>({
   rowKey,
   initialSort,
   caption,
-  maxHeight = 560,
 }: {
   caption: string;
   rows: R[];
   columns: TableColumn<R>[];
   rowKey: (row: R) => string;
   initialSort?: { key: string; desc: boolean };
-  maxHeight?: number;
 }) {
   const [sort, setSort] = useState(initialSort ?? { key: columns[0].key, desc: false });
   const col = columns.find((c) => c.key === sort.key) ?? columns[0];
@@ -294,17 +585,22 @@ export function DataTable<R>({
     return sort.desc ? -cmp : cmp;
   });
   return (
-    <div className="hscroll overflow-y-auto border border-rule" style={{ maxHeight }}>
-      <table className="w-full border-collapse text-[0.9375rem]">
+    // No inner scroll box: the page scrolls and the header sticks under the section nav. Only narrow screens scroll
+    // the table sideways (a scroll container there, so the header no longer sticks).
+    <div className="border-y border-rule max-lg:overflow-x-auto">
+      <table className="w-full border-separate border-spacing-0 text-[0.9375rem]">
         <caption className="sr-only">{caption}</caption>
-        <thead className="sticky top-0 z-10 bg-band">
+        <thead>
           <tr>
             {columns.map((c) => (
               <th
                 key={c.key}
                 scope="col"
                 aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined}
-                className={`border-b border-rule px-3 py-2 font-semibold ${c.numeric ? 'text-right' : 'text-left'}`}
+                style={c.widthRem ? { width: `${c.widthRem}rem` } : undefined}
+                className={`z-10 border-b border-rule bg-band px-3 py-2 align-bottom font-semibold lg:sticky lg:top-[var(--sticky-nav-h,0px)] ${
+                  c.numeric ? 'text-right' : 'text-left'
+                }`}
               >
                 <button
                   type="button"
@@ -320,9 +616,15 @@ export function DataTable<R>({
         </thead>
         <tbody>
           {sorted.map((r) => (
-            <tr key={rowKey(r)} className="odd:bg-paper even:bg-[#fafafa]">
+            <tr key={rowKey(r)} className="odd:bg-paper even:bg-card-soft">
               {columns.map((c) => (
-                <td key={c.key} className={`border-b border-[#f0f0f0] px-3 py-1.5 ${c.numeric ? 'num text-right' : ''}`}>
+                <td
+                  key={c.key}
+                  style={c.widthRem ? { width: `${c.widthRem}rem` } : undefined}
+                  className={`border-b border-grid px-3 py-1.5 ${c.numeric ? 'num text-right whitespace-nowrap' : ''} ${
+                    c.nowrap ? 'whitespace-nowrap' : ''
+                  }`}
+                >
                   {c.format ? c.format(r) : c.value(r)}
                 </td>
               ))}
@@ -393,7 +695,7 @@ export function FloatingTip({ rect, width = 300, children }: { rect: DOMRect; wi
   return (
     <div
       role="tooltip"
-      className="pointer-events-none fixed z-40 border border-[#cfcfcf] bg-paper px-4 py-3 text-[0.9375rem] leading-snug shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+      className="pointer-events-none fixed z-40 rounded-[10px] border border-[#cfcfcf] bg-paper px-4 py-3 text-[0.9375rem] leading-snug shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
       style={style}
     >
       {children}

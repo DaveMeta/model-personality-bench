@@ -1,6 +1,7 @@
 /**
- * Figure 3 · Rankings & behavioral fingerprints (D3-powered R1 Beeswarm, R2 Single-Column Lollipop,
- * and R3 Multi-Model Parallel 10-Axis Fingerprint Tracer). Zero snake-sorting.
+ * IV · Rankings & behavioral fingerprints (D3-powered R1 Beeswarm, R2 Single-Column Lollipop,
+ * and R3 Multi-Model Parallel Fingerprint Tracer across every axis). Zero snake-sorting.
+ * Every SVG is drawn at its real pixel width (never below a minimum, then it scrolls), so text keeps its size.
  */
 import { useMemo, useState } from 'react';
 import * as d3 from 'd3';
@@ -8,16 +9,93 @@ import type { AxisConfig, ModelProfile } from '../types';
 import { DISPLAY } from '../config';
 import { fieldMedians, fmtSigned } from '../utils/analytics';
 import { SCALE_EXPLAINERS, SCALE_ORDER } from '../utils/scales';
+import { SERIES, type SeriesMarker } from '../utils/brand';
 import { LabGlyph } from './LabMark';
+import { PortraitAvatar } from './PortraitAvatar';
 import {
-  Choice,
   DataTable,
+  MultiPicker,
+  OptionGroup,
   Panel,
+  Picker,
+  Segmented,
   downloadText,
   toCsv,
+  useElementWidth,
   type PanelView,
   type TableColumn,
 } from './ui';
+
+/** Narrowest drawing width of each chart; below it the chart scrolls sideways instead of shrinking its text. */
+const MIN_SWARM_W = 640;
+const MIN_R2_W = 600;
+const MIN_R3_W = 660;
+/** How many models the fingerprint traces by default and in each preset. */
+const TRACE_COUNT = 3;
+
+/** A series marker (manual §7, Series colours): filled circle, hollow circle, square or diamond, centred on cx, cy. */
+function SeriesMark({ marker, color, cx = 0, cy = 0, r = 6 }: { marker: SeriesMarker; color: string; cx?: number; cy?: number; r?: number }) {
+  if (marker === 'dot') return <circle cx={cx} cy={cy} r={r} fill={color} stroke="#ffffff" strokeWidth={1} />;
+  if (marker === 'ring') return <circle cx={cx} cy={cy} r={r - 0.5} fill="#ffffff" stroke={color} strokeWidth={2.5} />;
+  if (marker === 'square') {
+    const h = r * 0.9;
+    return <rect x={cx - h} y={cy - h} width={h * 2} height={h * 2} fill={color} stroke="#ffffff" strokeWidth={1} />;
+  }
+  const d = r * 1.25;
+  return <path d={`M${cx} ${cy - d}L${cx + d} ${cy}L${cx} ${cy + d}L${cx - d} ${cy}Z`} fill={color} stroke="#ffffff" strokeWidth={1} />;
+}
+
+/** The marker alone as a small inline SVG, for legends and the picker. */
+function SeriesKey({ marker, color }: { marker: SeriesMarker; color: string }) {
+  return (
+    <svg width={16} height={16} viewBox="-8 -8 16 16" aria-hidden="true" className="shrink-0">
+      <SeriesMark marker={marker} color={color} r={5.5} />
+    </svg>
+  );
+}
+
+/**
+ * The k models furthest apart across all axes (farthest-point selection, starting from the most different pair),
+ * so the default comparison is vivid whatever the data.
+ */
+function spreadPick(pool: ModelProfile[], axisIds: string[], k: number): string[] {
+  if (pool.length <= k) return pool.map((m) => m.model_id);
+  const dist = (a: ModelProfile, b: ModelProfile) => {
+    let sum = 0;
+    for (const id of axisIds) {
+      const va = a.axes[id]?.mean;
+      const vb = b.axes[id]?.mean;
+      if (va !== undefined && vb !== undefined) sum += (va - vb) ** 2;
+    }
+    return Math.sqrt(sum);
+  };
+  let pair: [number, number] = [0, 1];
+  let far = -1;
+  for (let i = 0; i < pool.length; i++)
+    for (let j = i + 1; j < pool.length; j++) {
+      const d = dist(pool[i], pool[j]);
+      if (d > far) {
+        far = d;
+        pair = [i, j];
+      }
+    }
+  const chosen = [pool[pair[0]], pool[pair[1]]];
+  while (chosen.length < k) {
+    let best: ModelProfile | null = null;
+    let bestD = -1;
+    for (const m of pool) {
+      if (chosen.includes(m)) continue;
+      const d = Math.min(...chosen.map((c) => dist(c, m)));
+      if (d > bestD) {
+        bestD = d;
+        best = m;
+      }
+    }
+    if (!best) break;
+    chosen.push(best);
+  }
+  return chosen.map((m) => m.model_id);
+}
 
 interface RankingsAndFingerprintsProps {
   models: ModelProfile[];
@@ -59,21 +137,24 @@ export function RankingsAndFingerprints({
   const [rankDisplay, setRankDisplay] = useState<'lollipop' | 'beeswarm'>('lollipop');
   const [axisId, setAxisId] = useState<string>(orderedAxes[0]?.id ?? '');
   const [hoverModelId, setHoverModelId] = useState<string | null>(null);
+  const [wrapRef, wrapW] = useElementWidth<HTMLDivElement>(960);
 
-  // R3 multi-model toggle state: default to 3 distinct frontier models so comparison is immediately vivid
-  const defaultSelected = useMemo(() => {
-    const preferred = [
-      'openai/gpt-6.2-astra',
-      'anthropic/claude-opus-5.5',
-      'meta-llama/llama-4-scout',
-    ].filter((id) => models.some((m) => m.model_id === id));
-    return preferred.length > 0 ? preferred : models.slice(0, 2).map((m) => m.model_id);
-  }, [models]);
-  const [tracedIds, setTracedIds] = useState<string[]>(defaultSelected);
+  // R3 multi-model toggle state: by default the models furthest apart, so the comparison is immediately vivid
+  const axisIds = useMemo(() => orderedAxes.map((a) => a.id), [orderedAxes]);
+  const tracePresets = useMemo(() => {
+    const closed = models.filter((m) => !m.open_weights);
+    const open = models.filter((m) => m.open_weights);
+    return [
+      { label: `Most different ${TRACE_COUNT}`, ids: spreadPick(models, axisIds, TRACE_COUNT) },
+      ...(closed.length >= 2 ? [{ label: 'Closed weights', ids: spreadPick(closed, axisIds, TRACE_COUNT) }] : []),
+      ...(open.length >= 2 ? [{ label: 'Open weights', ids: spreadPick(open, axisIds, TRACE_COUNT) }] : []),
+    ];
+  }, [models, axisIds]);
+  const [tracedIds, setTracedIds] = useState<string[]>(() => tracePresets[0]?.ids ?? []);
 
   const toggleTraced = (id: string) => {
     setTracedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= SERIES.length ? prev : [...prev, id]
     );
   };
 
@@ -112,8 +193,8 @@ export function RankingsAndFingerprints({
   }, [loBound]);
 
   // R1: D3 force-dodged beeswarm (deterministic synchronous tick run)
-  const SWARM_W = 960;
-  const SWARM_H = 260;
+  const SWARM_W = Math.max(MIN_SWARM_W, Math.floor(wrapW));
+  const SWARM_H = 270;
   const SWARM_PAD_L = 42;
   const SWARM_PAD_R = 42;
   const SWARM_BASE_Y = 142;
@@ -121,7 +202,7 @@ export function RankingsAndFingerprints({
 
   const xScaleSwarm = useMemo(
     () => d3.scaleLinear().domain([loBound, hiBound]).range([SWARM_PAD_L, SWARM_W - SWARM_PAD_R]),
-    [loBound]
+    [loBound, SWARM_W]
   );
 
   const swarmNodes = useMemo<SwarmNode[]>(() => {
@@ -152,7 +233,7 @@ export function RankingsAndFingerprints({
       n.y = Math.max(54, Math.min(SWARM_H - 52, n.y));
     }
     return nodes;
-  }, [rankedDesc, xScaleSwarm]);
+  }, [rankedDesc, xScaleSwarm, SWARM_W]);
 
   const hoveredItem = hoverModelId
     ? rankedDesc.find((r) => r.model.model_id === hoverModelId) ?? null
@@ -169,7 +250,7 @@ export function RankingsAndFingerprints({
 
   const tableColumns: TableColumn<(typeof rankedDesc)[number]>[] = [
     { key: 'rank', label: 'Rank', numeric: true, value: (r) => rankedDesc.indexOf(r) + 1 },
-    { key: 'model', label: 'Model', value: (r) => r.model.name },
+    { key: 'model', label: 'Model', nowrap: true, value: (r) => r.model.name },
     { key: 'lab', label: 'Lab', value: (r) => r.model.lab },
     { key: 'score', label: axis?.short_name ?? 'Score', numeric: true, value: (r) => r.score, format: (r) => r.score.toFixed(1) },
     { key: 'ci', label: '95% interval', numeric: true, value: (r) => r.ciLow, format: (r) => `${r.ciLow.toFixed(1)}–${r.ciHigh.toFixed(1)}` },
@@ -192,13 +273,14 @@ export function RankingsAndFingerprints({
   };
 
   // R2 Lollipop geometry
-  const R2_W = 940;
-  const R2_LEFT = 246;
+  const R2_W = Math.max(MIN_R2_W, Math.floor(wrapW));
+  const R2_LEFT = 308;
+  const R2_AVATAR = 24;
   const R2_RIGHT = 72;
-  const R2_ROW_H = 35;
+  const R2_ROW_H = 38;
   const xScaleR2 = useMemo(
     () => d3.scaleLinear().domain([loBound, hiBound]).range([R2_LEFT, R2_W - R2_RIGHT]),
-    [loBound]
+    [loBound, R2_W]
   );
 
   // R3 Parallel 10-axis fingerprint geometry (adds an A − B diff column whenever exactly 2 models are toggled)
@@ -210,12 +292,12 @@ export function RankingsAndFingerprints({
         }
       : null;
   const showPairDiff = Boolean(twoModels?.a && twoModels?.b);
-  const R3_W = 960;
-  const R3_LEFT = 224;
-  const R3_RIGHT = showPairDiff ? 116 : 58;
-  const R3_ROW_H = 44;
+  const R3_W = Math.max(MIN_R3_W, Math.floor(wrapW));
+  const R3_LEFT = 236;
+  const R3_RIGHT = showPairDiff ? 124 : 58;
+  const R3_ROW_H = 50;
   const R3_H = 34 + orderedAxes.length * R3_ROW_H + 26;
-  const xScaleR3 = useMemo(() => d3.scaleLinear().domain([20, 100]).range([R3_LEFT, R3_W - R3_RIGHT]), [R3_RIGHT]);
+  const xScaleR3 = useMemo(() => d3.scaleLinear().domain([20, 100]).range([R3_LEFT, R3_W - R3_RIGHT]), [R3_RIGHT, R3_W]);
   const lineGen = useMemo(
     () =>
       d3
@@ -225,65 +307,53 @@ export function RankingsAndFingerprints({
     []
   );
 
-  const colorForTraced = (id: string) => {
-    const idx = tracedIds.indexOf(id);
-    return DISPLAY.threadPalette[(idx >= 0 ? idx : 0) % DISPLAY.threadPalette.length];
-  };
+  /** Series colour and marker of a traced model, by its place in the selection. */
+  const seriesFor = (id: string) => SERIES[Math.max(0, tracedIds.indexOf(id)) % SERIES.length];
 
-  const controls = (
-    <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center gap-1.5 text-[0.9375rem]">
-        <span className="mr-1 text-[0.875rem] text-ink-3">Scale:</span>
-        {orderedAxes.map((a) => {
-          const active = a.id === axis?.id;
-          return (
-            <button
-              key={a.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => {
-                setAxisId(a.id);
-                setHoverModelId(null);
-              }}
-              className="pill"
-            >
-              {SCALE_EXPLAINERS[a.id]?.chip ?? a.short_name}
-            </button>
-          );
-        })}
-      </div>
-      {view === 'chart' && (
-        <div>
-          <Choice
-            label="Ranking chart"
-            value={rankDisplay}
-            options={[
-              ['lollipop', 'ranked lollipop'],
-              ['beeswarm', 'beeswarm distribution'],
-            ]}
-            onChange={setRankDisplay}
-          />
-        </div>
-      )}
-    </div>
+  const scalePicker = (
+    <Picker
+      label="Scale"
+      value={axis?.id ?? ''}
+      options={orderedAxes.map((a) => [a.id, SCALE_EXPLAINERS[a.id]?.chip ?? a.name] as const)}
+      onChange={(v) => {
+        setAxisId(v);
+        setHoverModelId(null);
+      }}
+    />
   );
+  const options =
+    view === 'chart' ? (
+      <OptionGroup label="Ranking chart">
+        <Segmented
+          label="Ranking chart"
+          value={rankDisplay}
+          options={[
+            ['lollipop', 'Ranked list'],
+            ['beeswarm', 'Beeswarm'],
+          ]}
+          onChange={setRankDisplay}
+        />
+      </OptionGroup>
+    ) : undefined;
 
   return (
     <Panel
       id="rankings"
-      figure="Figure 3 · Rankings & behavioral fingerprints"
+      kicker="IV · Rankings & fingerprints"
       title={headline}
       headlineText={headline}
       share={{
         format: 'portrait',
         caption: axis ? `All ${rankedDesc.length} models ranked on ${axis.name} with 95% bootstrap intervals.` : undefined,
       }}
-      definition="Inspect how every model distributes along a single behavioral scale, then compare multiple models side by side across all 10 scales."
+      definition={`Inspect how every model distributes along a single behavioral scale, then compare models side by side across all ${orderedAxes.length} scales.`}
       view={view}
       onView={setView}
       downloads={[{ label: 'CSV (this ranking)', run: csv }]}
-      controls={controls}
+      primary={scalePicker}
+      options={options}
     >
+      <div ref={wrapRef}>
       {view === 'table' ? (
         <DataTable
           caption={`${axis?.name ?? 'Axis'} ranked highest to lowest`}
@@ -295,15 +365,15 @@ export function RankingsAndFingerprints({
         <div className="space-y-10">
           {/* Plain-English Pole Definitions for the active scale */}
           {explainer && (
-            <div className="grid gap-4 border border-rule bg-canvas px-4 py-3 text-[0.9375rem] md:grid-cols-2">
+            <div className="grid gap-4 rounded-[12px] bg-card-soft px-4 py-3 text-[0.9375rem] md:grid-cols-2">
               <div>
-                <div className="text-[0.8125rem] font-semibold uppercase tracking-[0.07em] text-you">
+                <div className="text-[0.84375rem] font-semibold uppercase tracking-[0.07em] text-you">
                   {explainer.lowTitle}
                 </div>
                 <p className="mt-0.5 text-ink-2">{explainer.lowDesc}</p>
               </div>
               <div>
-                <div className="text-[0.8125rem] font-semibold uppercase tracking-[0.07em] text-accent">
+                <div className="text-[0.84375rem] font-semibold uppercase tracking-[0.07em] text-accent">
                   {explainer.highTitle}
                 </div>
                 <p className="mt-0.5 text-ink-2">{explainer.highDesc}</p>
@@ -315,7 +385,7 @@ export function RankingsAndFingerprints({
           {rankDisplay === 'beeswarm' && (
           <div data-share-target className="bg-paper">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-serif text-[1.25rem] text-ink">Distribution (beeswarm)</h3>
+              <h3 className="text-[1.25rem] font-semibold tracking-[-0.01em] text-ink">Distribution (beeswarm)</h3>
               <div className="num min-h-[1.35rem] text-[0.9375rem] text-ink-2">
                 {hoveredItem ? (
                   <>
@@ -332,8 +402,10 @@ export function RankingsAndFingerprints({
             </div>
             <div className="hscroll">
               <svg
+                width={SWARM_W}
+                height={SWARM_H}
                 viewBox={`0 0 ${SWARM_W} ${SWARM_H}`}
-                className="block w-full min-w-[680px] max-w-[960px] overflow-visible select-none"
+                className="block overflow-visible select-none"
                 role="img"
                 aria-label={`Beeswarm distribution of ${rankedDesc.length} models on ${axis?.name ?? ''}`}
                 onMouseLeave={() => setHoverModelId(null)}
@@ -342,7 +414,7 @@ export function RankingsAndFingerprints({
                 {ticks.map((t) => (
                   <g key={t}>
                     <line x1={xScaleSwarm(t)} x2={xScaleSwarm(t)} y1={32} y2={SWARM_H - 36} stroke={DISPLAY.colors.grid} />
-                    <text x={xScaleSwarm(t)} y={SWARM_H - 18} textAnchor="middle" fontSize={13} fill={DISPLAY.colors.ink3} className="num">
+                    <text x={xScaleSwarm(t)} y={SWARM_H - 18} textAnchor="middle" fontSize={14} fill={DISPLAY.colors.ink3} className="num">
                       {t}
                     </text>
                   </g>
@@ -356,14 +428,14 @@ export function RankingsAndFingerprints({
                   strokeDasharray="3 3"
                   opacity={0.4}
                 />
-                <text x={xScaleSwarm(medVal)} y={16} textAnchor="middle" fontSize={12.5} fill={DISPLAY.colors.ink3}>
+                <text x={xScaleSwarm(medVal)} y={16} textAnchor="middle" fontSize={14} fill={DISPLAY.colors.ink3}>
                   Median {medVal.toFixed(1)}
                 </text>
 
-                <text x={SWARM_PAD_L} y={SWARM_H - 1} fontSize={13} fontWeight={600} fill={DISPLAY.colors.you}>
+                <text x={SWARM_PAD_L} y={SWARM_H - 1} fontSize={14} fontWeight={600} fill={DISPLAY.colors.you}>
                   ← {explainer?.lowTitle.replace(/^0 · /, '') ?? axis?.low_pole}
                 </text>
-                <text x={SWARM_W - SWARM_PAD_R} y={SWARM_H - 1} textAnchor="end" fontSize={13} fontWeight={600} fill={DISPLAY.colors.accent}>
+                <text x={SWARM_W - SWARM_PAD_R} y={SWARM_H - 1} textAnchor="end" fontSize={14} fontWeight={600} fill={DISPLAY.colors.accent}>
                   {explainer?.highTitle.replace(/^100 · /, '') ?? axis?.high_pole} →
                 </text>
 
@@ -458,24 +530,24 @@ export function RankingsAndFingerprints({
           {rankDisplay === 'lollipop' && (
           <div data-share-target className="bg-paper">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-serif text-[1.25rem] text-ink">
-                Ranked order (highest to lowest)
-              </h3>
+              <h3 className="text-[1.25rem] font-semibold tracking-[-0.01em] text-ink">Ranked order (highest to lowest)</h3>
               <span className="text-[0.875rem] text-ink-3">
                 Shaded band behind each dot = 95% bootstrap interval. Click any row for transcripts.
               </span>
             </div>
             <div className="hscroll">
               <svg
-                viewBox={`0 0 ${R2_W} ${38 + rankedDesc.length * R2_ROW_H + 22}`}
-                className="block w-full min-w-[680px] max-w-[940px] select-none"
+                width={R2_W}
+                height={38 + rankedDesc.length * R2_ROW_H + 24}
+                viewBox={`0 0 ${R2_W} ${38 + rankedDesc.length * R2_ROW_H + 24}`}
+                className="block select-none"
                 role="list"
                 aria-label={`${axis?.name ?? ''} ranked 1 to ${rankedDesc.length}`}
               >
-                <text x={R2_LEFT} y={16} fontSize={12.5} fontWeight={600} fill={DISPLAY.colors.you}>
+                <text x={R2_LEFT} y={16} fontSize={14} fontWeight={600} fill={DISPLAY.colors.you}>
                   ← {explainer?.lowTitle.replace(/^0 · /, '') ?? axis?.low_pole}
                 </text>
-                <text x={R2_W - R2_RIGHT} y={16} textAnchor="end" fontSize={12.5} fontWeight={600} fill={DISPLAY.colors.accent}>
+                <text x={R2_W - R2_RIGHT} y={16} textAnchor="end" fontSize={14} fontWeight={600} fill={DISPLAY.colors.accent}>
                   {explainer?.highTitle.replace(/^100 · /, '') ?? axis?.high_pole} →
                 </text>
                 {ticks.map((t) => (
@@ -491,7 +563,7 @@ export function RankingsAndFingerprints({
                       x={xScaleR2(t)}
                       y={38 + rankedDesc.length * R2_ROW_H + 16}
                       textAnchor="middle"
-                      fontSize={12.5}
+                      fontSize={14}
                       fill={DISPLAY.colors.ink3}
                       className="num"
                     >
@@ -540,13 +612,16 @@ export function RankingsAndFingerprints({
                         fill={isHov ? '#f4f1ea' : 'transparent'}
                       />
                       <line x1={0} x2={R2_W} y1={y + R2_ROW_H / 2} y2={y + R2_ROW_H / 2} stroke="#f0ede6" />
-                      <text x={20} y={y + 4.5} textAnchor="end" fontSize={13} fill={DISPLAY.colors.ink3} className="num">
+                      <text x={20} y={y + 4.5} textAnchor="end" fontSize={14} fill={DISPLAY.colors.ink3} className="num">
                         {idx + 1}
                       </text>
-                      <text x={32} y={y + 4.5} fontSize={14.5} fontWeight={600} fill={DISPLAY.colors.ink}>
+                      <foreignObject data-share-hide x={30} y={y - R2_AVATAR / 2} width={R2_AVATAR} height={R2_AVATAR}>
+                        <PortraitAvatar modelId={r.model.model_id} name={r.model.name} size={R2_AVATAR} />
+                      </foreignObject>
+                      <text x={30 + R2_AVATAR + 8} y={y + 4.5} fontSize={15} fontWeight={600} fill={DISPLAY.colors.ink}>
                         {r.model.name}
                       </text>
-                      <text x={R2_LEFT - 14} y={y + 4.5} textAnchor="end" fontSize={12.5} fill={DISPLAY.colors.ink3}>
+                      <text x={R2_LEFT - 14} y={y + 4.5} textAnchor="end" fontSize={14} fill={DISPLAY.colors.ink3}>
                         {r.model.lab}
                       </text>
                       {/* Stem */}
@@ -570,7 +645,7 @@ export function RankingsAndFingerprints({
                         stroke={tone}
                         strokeWidth={2}
                       />
-                      <text x={R2_W - 6} y={y + 4.5} textAnchor="end" fontSize={14.5} fontWeight={600} fill={DISPLAY.colors.ink} className="num">
+                      <text x={R2_W - 6} y={y + 4.5} textAnchor="end" fontSize={15} fontWeight={600} fill={DISPLAY.colors.ink} className="num">
                         {r.score.toFixed(1)}
                       </text>
                     </g>
@@ -583,97 +658,71 @@ export function RankingsAndFingerprints({
 
           {/* R3: Multi-Model Parallel 10-Axis Fingerprint Tracer (replaces standalone Head-to-Head Compare) */}
           <div className="border-t border-rule pt-8">
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <h3 className="font-serif text-[1.375rem] leading-snug text-ink">
-                  10-axis fingerprint &amp; head-to-head comparison
+            {/* The sub-chart's own header: title, one compact model picker, and the series legend */}
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+              <div className="min-w-0">
+                <h3 className="text-[1.375rem] font-semibold leading-snug tracking-[-0.015em] text-ink">
+                  {orderedAxes.length}-axis fingerprint &amp; head-to-head comparison
                 </h3>
-                <p className="mt-0.5 text-[0.9375rem] text-ink-2">
-                  Toggle any combination of models on or off to compare them across all 10 scales. Selecting exactly two
-                  models shows their exact A − B gap (and flags differences within the 95% noise interval).
+                <p className="mt-0.5 max-w-[46rem] text-[0.9375rem] text-ink-2">
+                  Compare up to {SERIES.length} models across all {orderedAxes.length} scales. Choosing exactly two shows
+                  their A − B gap and flags differences within the 95% noise interval.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2 text-[0.875rem]">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setTracedIds(
-                      ['openai/gpt-6.2-astra', 'anthropic/claude-opus-5.5', 'google/gemini-4-neon'].filter((id) =>
-                        models.some((m) => m.model_id === id)
-                      )
-                    )
-                  }
-                  className="text-accent underline underline-offset-2 hover:text-ink"
-                >
-                  Frontier 3
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setTracedIds(
-                      ['qwen/qwen4-max', 'deepseek/deepseek-v4-pro-0813', 'meta-llama/llama-4-scout'].filter((id) =>
-                        models.some((m) => m.model_id === id)
-                      )
-                    )
-                  }
-                  className="text-accent underline underline-offset-2 hover:text-ink"
-                >
-                  Open-weight 3
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTracedIds([])}
-                  className="text-ink-3 underline underline-offset-2 hover:text-ink"
-                >
-                  Clear all
-                </button>
-              </div>
+              <MultiPicker
+                label="Models"
+                items={models.map((m) => {
+                  const sr = tracedIds.includes(m.model_id) ? seriesFor(m.model_id) : null;
+                  return {
+                    id: m.model_id,
+                    label: m.name,
+                    marker: sr ? <SeriesKey marker={sr.marker} color={sr.color} /> : undefined,
+                    icon: <PortraitAvatar modelId={m.model_id} name={m.name} size={24} />,
+                  };
+                })}
+                selected={tracedIds}
+                onToggle={toggleTraced}
+                presets={tracePresets.map((p) => ({ label: p.label, onPick: () => setTracedIds(p.ids) }))}
+                onClear={() => setTracedIds([])}
+                max={SERIES.length}
+                panelAlign="left-0 lg:left-auto lg:right-0"
+              />
             </div>
-
-            {/* Multi-select model toggle pills (same unified pill convention; small swatch keys each thread color) */}
-            <div className="mb-4 flex flex-wrap gap-1.5">
-              {models.map((m) => {
-                const active = tracedIds.includes(m.model_id);
-                const col = active ? colorForTraced(m.model_id) : undefined;
-                return (
-                  <button
-                    key={m.model_id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggleTraced(m.model_id)}
-                    className="pill"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{
-                        backgroundColor: active ? col : 'transparent',
-                        border: active ? `1.5px solid ${col}` : '1.5px solid #b5b0a5',
-                      }}
-                    />
-                    {m.name}
-                  </button>
-                );
-              })}
-            </div>
+            {tracedIds.length > 0 && (
+              <ul aria-label="Legend" className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[0.9375rem] text-ink">
+                {tracedIds.map((id) => {
+                  const m = models.find((x) => x.model_id === id);
+                  if (!m) return null;
+                  const sr = seriesFor(id);
+                  return (
+                    <li key={id} className="inline-flex items-center gap-1.5 font-semibold">
+                      <SeriesKey marker={sr.marker} color={sr.color} />
+                      {m.name}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
             <div className="hscroll">
               <svg
+                width={R3_W}
+                height={R3_H}
                 viewBox={`0 0 ${R3_W} ${R3_H}`}
-                className="block w-full min-w-[700px] max-w-[960px] select-none"
+                className="block select-none"
                 role="img"
-                aria-label="Parallel 10-axis behavioral fingerprint across selected models"
+                aria-label={`Parallel ${orderedAxes.length}-axis behavioral fingerprint across selected models`}
               >
                 {[20, 40, 60, 80, 100].map((t) => (
                   <g key={t}>
                     <line x1={xScaleR3(t)} x2={xScaleR3(t)} y1={22} y2={R3_H - 22} stroke={DISPLAY.colors.grid} />
-                    <text x={xScaleR3(t)} y={R3_H - 6} textAnchor="middle" fontSize={12.5} fill={DISPLAY.colors.ink3} className="num">
+                    <text x={xScaleR3(t)} y={R3_H - 6} textAnchor="middle" fontSize={14} fill={DISPLAY.colors.ink3} className="num">
                       {t}
                     </text>
                   </g>
                 ))}
                 {showPairDiff && twoModels?.a && twoModels?.b && (
-                  <text x={R3_W - 4} y={16} textAnchor="end" fontSize={12} fontWeight={600} fill={DISPLAY.colors.ink3}>
+                  <text x={R3_W - 4} y={16} textAnchor="end" fontSize={14} fontWeight={600} fill={DISPLAY.colors.ink3}>
                     {twoModels.a.name.split(' ')[0]} − {twoModels.b.name.split(' ')[0]}
                   </text>
                 )}
@@ -689,10 +738,10 @@ export function RankingsAndFingerprints({
                   return (
                     <g key={a.id}>
                       <line x1={R3_LEFT} x2={R3_W - R3_RIGHT} y1={y} y2={y} stroke="#ddd8cd" />
-                      <text x={0} y={y + 3} fontSize={14} fontWeight={600} fill={DISPLAY.colors.ink}>
+                      <text x={0} y={y + 3} fontSize={15} fontWeight={600} fill={DISPLAY.colors.ink}>
                         {a.name}
                       </text>
-                      <text x={0} y={y + 18} fontSize={12} fill={DISPLAY.colors.ink3}>
+                      <text x={0} y={y + 19} fontSize={14} fill={DISPLAY.colors.ink3}>
                         {ex?.chip ?? a.short_name}
                       </text>
                       {inactiveModels.map((m) => (
@@ -723,7 +772,7 @@ export function RankingsAndFingerprints({
                             {fmtSigned(pairDiff)}
                           </text>
                           {pairNoise && (
-                            <text x={R3_W - 4} y={y + 15} textAnchor="end" fontSize={11} fill={DISPLAY.colors.ink3}>
+                            <text x={R3_W - 4} y={y + 17} textAnchor="end" fontSize={13.5} fill={DISPLAY.colors.ink3}>
                               within noise
                             </text>
                           )}
@@ -737,7 +786,7 @@ export function RankingsAndFingerprints({
                 {tracedIds.map((mid) => {
                   const m = models.find((x) => x.model_id === mid);
                   if (!m) return null;
-                  const col = colorForTraced(mid);
+                  const sr = seriesFor(mid);
                   const pts = orderedAxes
                     .map((a, i) => {
                       const g = m.axes[a.id];
@@ -748,21 +797,12 @@ export function RankingsAndFingerprints({
                   const dStr = lineGen(pts);
                   return (
                     <g key={mid}>
-                      {dStr && <path d={dStr} fill="none" stroke={col} strokeWidth={2.5} opacity={0.86} />}
+                      {dStr && <path d={dStr} fill="none" stroke={sr.color} strokeWidth={2} opacity={0.8} />}
                       {pts.map((pt) => (
-                        <circle
-                          key={`${mid}-${pt.axis.id}`}
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={6.5}
-                          fill={m.open_weights ? '#ffffff' : col}
-                          stroke={col}
-                          strokeWidth={2}
-                          className="cursor-pointer"
-                          onClick={() => onSelectCell(m, pt.axis)}
-                        >
+                        <g key={`${mid}-${pt.axis.id}`} className="cursor-pointer" onClick={() => onSelectCell(m, pt.axis)}>
                           <title>{`${m.name} · ${pt.axis.name}: ${pt.v.toFixed(1)} (click for transcripts)`}</title>
-                        </circle>
+                          <SeriesMark marker={sr.marker} color={sr.color} cx={pt.x} cy={pt.y} r={6.5} />
+                        </g>
                       ))}
                     </g>
                   );
@@ -771,12 +811,13 @@ export function RankingsAndFingerprints({
             </div>
             {tracedIds.length === 0 && (
               <p className="mt-2 text-[0.9375rem] text-ink-3">
-                Select one or more models above (or click any grey dot on the chart) to trace their signatures.
+                Pick models with the Models button above, or click any grey dot, to trace their fingerprints.
               </p>
             )}
           </div>
         </div>
       )}
+      </div>
     </Panel>
   );
 }
