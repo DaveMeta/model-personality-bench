@@ -265,44 +265,63 @@ function Constellation({ models, width, onOpenModel }: { models: ModelProfile[];
   const scale = zone / C.zoneDesign;
   const manifest = useManifest();
   const ratio = frameRatio(manifest);
+  const [hovered, setHovered] = useState<number | null>(null);
+
+  const items = models.map((m, i) => {
+    const slot = C.slots[i];
+    const w = Math.round(slot.w * scale);
+    const h = Math.round(w * ratio);
+    const offset = C.textHalf + C.textGap + slot.fx * (zone - w);
+    const left = slot.side === 'L' ? half - offset - w : half + offset;
+    const rendered = Boolean(portraitFor(manifest, m).info?.thumb);
+    const tipAbove = slot.y + h > C.height - C.tipFlipZone;
+    return { m, i, slot, w, h, left, rendered, tipAbove };
+  });
+
+  const activeTip = hovered !== null ? items[hovered] ?? null : null;
+
   return (
     <div aria-label="Self-portraits" className="absolute inset-x-0" style={{ top: C.padTop, height: C.height }}>
-      {models.map((m, i) => {
-        const slot = C.slots[i];
-        const w = Math.round(slot.w * scale);
-        const offset = C.textHalf + C.textGap + slot.fx * (zone - w);
-        const left = slot.side === 'L' ? half - offset - w : half + offset;
-        const rendered = Boolean(portraitFor(manifest, m).info?.thumb);
-        const tipAbove = slot.y + w * ratio > C.height - C.tipFlipZone;
-        return (
-          <div
-            key={m.model_id}
-            className="mpb-hero-pop absolute hover:z-20 focus-within:z-20"
-            style={{ left, top: slot.y, width: w, ...portraitIn(i) }}
-          >
-            <div className="mpb-hero-float" style={floatStyle(i)}>
-              <button
-                type="button"
-                onClick={() => onOpenModel(m)}
-                aria-label={`${rendered ? 'Self-portrait of ' : ''}${m.name}: open its profile`}
-                className={`group relative block w-full rounded-[3px] text-left transition-shadow duration-100 ${
-                  rendered ? 'shadow-[0_1px_2px_rgba(21,19,17,0.08),0_10px_24px_-10px_rgba(21,19,17,0.22)] hover:shadow-[0_2px_4px_rgba(21,19,17,0.08),0_18px_36px_-12px_rgba(21,19,17,0.32)]' : 'hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]'
-                }`}
-              >
-                <PortraitFrame model={m} size="xs" eager rounded="rounded-[3px]" />
-                <span
-                  className={`pointer-events-none absolute z-20 block whitespace-nowrap rounded-[8px] border border-[#cfcfcf] bg-paper px-3 py-2 leading-tight opacity-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100 ${
-                    tipAbove ? 'bottom-full mb-2' : 'top-full mt-2'
-                  } ${slot.side === 'L' ? 'left-0' : 'right-0'}`}
-                >
-                  <span className="block text-[0.9375rem] font-semibold text-ink">{m.name}</span>
-                  <span className="mt-0.5 block text-[0.8125rem] text-ink-3">{m.lab}</span>
-                </span>
-              </button>
-            </div>
+      {items.map(({ m, i, slot, w, left, rendered }) => (
+        <div
+          key={m.model_id}
+          className="mpb-hero-pop absolute z-[1] hover:z-20 focus-within:z-20"
+          style={{ left, top: slot.y, width: w, ...portraitIn(i) }}
+        >
+          <div className="mpb-hero-float" style={floatStyle(i)}>
+            <button
+              type="button"
+              onClick={() => onOpenModel(m)}
+              onMouseEnter={() => setHovered(i)}
+              onMouseLeave={() => setHovered((cur) => (cur === i ? null : cur))}
+              onFocus={() => setHovered(i)}
+              onBlur={() => setHovered((cur) => (cur === i ? null : cur))}
+              aria-label={`${rendered ? 'Self-portrait of ' : ''}${m.name}: open its profile`}
+              className={`group relative block w-full rounded-[3px] text-left transition-shadow duration-100 ${
+                rendered ? 'shadow-[0_1px_2px_rgba(21,19,17,0.08),0_10px_24px_-10px_rgba(21,19,17,0.22)] hover:shadow-[0_2px_4px_rgba(21,19,17,0.08),0_18px_36px_-12px_rgba(21,19,17,0.32)]' : 'hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]'
+              }`}
+            >
+              <PortraitFrame model={m} size="xs" eager rounded="rounded-[3px]" />
+            </button>
           </div>
-        );
-      })}
+        </div>
+      ))}
+      {/* Rendered after all animated portraits in its own top layer so no floating image can ever paint over a tooltip. */}
+      {activeTip && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute z-50 block whitespace-nowrap rounded-[8px] border border-[#cfcfcf] bg-paper px-3 py-2 leading-tight shadow-[0_4px_14px_rgba(0,0,0,0.12)]"
+          style={{
+            left: activeTip.slot.side === 'L' ? activeTip.left : undefined,
+            right: activeTip.slot.side === 'R' ? width - (activeTip.left + activeTip.w) : undefined,
+            top: activeTip.tipAbove ? undefined : activeTip.slot.y + activeTip.h + 8,
+            bottom: activeTip.tipAbove ? C.height - activeTip.slot.y + 8 : undefined,
+          }}
+        >
+          <span className="block text-[0.9375rem] font-semibold text-ink">{activeTip.m.name}</span>
+          <span className="mt-0.5 block text-[0.8125rem] text-ink-3">{activeTip.m.lab}</span>
+        </span>
+      )}
     </div>
   );
 }
