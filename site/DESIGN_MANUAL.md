@@ -46,27 +46,36 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
 ## 4. Layout
 
 - One scrolling page on warm stone, in this order:
-  1. **Hero (Ora-style).** Brand line and nav; a centred H1 ("The personalities of N leading AI models", N from the
-     data) and one-line lede; under them two or three very large light-weight stats from the data (models, tasks,
-     transcripts). The fourteen self-portraits float around the headline like a constellation (varied sizes and
-     slight offsets, never covering the text), each with a small "Self-portrait" label and the model name on
-     hover/focus, and each opens its model page. On phones they become a horizontal strip under the headline.
-     The Roman-numeral section index sits below.
+  1. **Hero (Ora-style, compact).** The small brand line and a centred H1 ("The personalities of N leading AI
+     models, charted", N from the data). No subhead, no headline stats and no menu inside the hero (David,
+     2026-12-02): the sticky section nav below is the only menu. The fourteen self-portraits float around the
+     headline like a constellation (never covering the text), each opening its model drawer; on phones they become a
+     strip under the headline. The hero fits within one 1440×900 viewport with the next section starting to show.
   2. **I · The collection.** All N models as small radar shapes showing difference from the median model, one
      tile each (portrait thumbnail above the shape once portraits exist). Click a tile to open that model's page.
   3. **The charts**, unchanged in content: Matrix, Key findings, Rankings & fingerprints, Trait map, Find your model,
      each in a rounded white card.
   4. **Method & data**, then the footer with the credit: "A project by David Barthwell", linking to
      https://davidbarthwell.com.
-- **Model pages** live at `#model=<slug>` as full pages, not a modal: the self-portrait (large) with its label and
-  the model's own prompt; a big radar; the model's own words from a transcript with the prompt that produced it;
-  score bars with a median tick; the Big Five proxy; strengths and watch-outs; links to transcripts; previous and
-  next model.
+- **Model drawer** (David, 2026-12-02): clicking a model anywhere opens a drawer from the right over the page (the
+  page stays put, dimmed behind it); `#model=<slug>` deep links open it; Esc, backdrop click and × close it, focus
+  returns to what opened it; previous/next inside the drawer. Contents, in order: the self-portrait as a
+  **trading card** (holographic sheen that follows the pointer with a slight 3D tilt; clicking the card flips it to
+  show the model's own prompt on the back, with generator and date; a "Self-portrait" label); name, lab, the relative
+  caption; round icon buttons (save card PNG, share, copy link, post on X, LinkedIn); the radar; score bars with median
+  ticks; the Big Five proxy; strengths and watch-outs; behavioral failure patterns **only when one is flagged
+  `elevated`** (mild ones are not shown); transcript links. No model quote in the drawer. **Compact:** card and key
+  facts side by side at the top, a smaller radar with a dense score list, Big Five as five small meters; one card
+  surface with soft dividers, not nested boxes; the main content fits in about 1.5 screens at 1440×900.
 - Page max width 1240px; side padding 36px (16px under 820px). Cards: white `#ffffff`, 14px radius, shadow
   `0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.08)`. Floating cards over imagery use the stronger shadow
   `0 12px 32px rgba(0,0,0,.18)`.
-- **Panel anatomy** for every chart card: kicker (Roman numeral and name, 13.5px caps, coral), headline (a finding
-  computed from the data, sans 700), one-line definition, the control bar (see §8), the chart, notes, source line.
+- **Panel anatomy** for every chart card: kicker (Roman numeral and name), headline, one-line definition, the control
+  bar (see §8), the chart, notes, source line.
+- **Chart headlines describe the chart, not a finding** (David, 2026-12-02): they say what you're looking at, e.g.
+  "All 14 models across 10 measures", "Where the models differ most", "Every model ranked on one measure", "Two
+  measures, every model", "Rank the models against how you work" (counts from the data). When the view changes, the
+  headline follows the view. Computed findings may still be used as the caption and post text of social share cards.
 
 ## 5. Typography
 
@@ -111,7 +120,7 @@ absolute ramp in teal. Coral never appears inside a chart, so it can't be mistak
 
 **Matrix shading (H1 default + H2 toggle).**
 - **H1 (default, NYT column-relative diverging):** Terracotta (`#b5472a`) below the column median, warm bone (`#f7f5f0`) at the column median, deep teal (`#1b5e63`) above the column median, interpolated in CIELAB via D3 (`d3.interpolateLab`). Real 5-to-12-point differences stand out immediately instead of vanishing into a wall of navy; numbers remain exact 0-to-100 scores.
-- **H2 (toggle, Bertin proportional circles):** Airy hairline grid where circle diameter and tone encode score. Numbers print inside circles only when they fit cleanly (`r >= 13.5px`); smaller circles stay clean and reveal their exact number on hover and in the tooltip.
+- **H2 (toggle, Bertin proportional circles):** Airy hairline grid where circle diameter and tone encode score. Every circle shows its number: inside when it fits (`r >= 13.5px`), otherwise in ink with a white halo over the circle, so no cell reads as missing. Proportional circles are the default view (§7).
 - **Absolute score ramp (optional toggle):** Single-hue teal (`#f4f7f7` to `#1b5e63`).
 
 **Text on coloured cells:** `#161616` or `#ffffff` guaranteeing >= 4.5:1 contrast.
@@ -164,6 +173,10 @@ absolute ramp in teal. Coral never appears inside a chart, so it can't be mistak
   the formula skips it, and shown as "not set". The site never invents a target.
 - **Lean marks** use ← and → (Source Sans 3 has them at full size), with the number of points of lean, and the
   legend says what the number is. The score stays on the same baseline in every cell.
+- **Models inside charts and tables** are identified by their lab mark (`LabBadge`), never by portrait thumbnails.
+  Portraits appear only in the hero, the collection and the model drawer.
+- **Matrix default:** proportional circles. Options list the styles in this order: Proportional circles, Diverging
+  (from column median), Absolute score.
 - **Series colours** (several models on one chart, e.g. the fingerprint tracer): a categorical set that never
   reuses teal or terracotta: ink `#151311`, navy `#2f4b7c`, ochre `#a8741a`, plum `#6d3b6e`, with marker shapes
   (filled circle, hollow circle, square, diamond) so series stay distinct in greyscale.
@@ -227,7 +240,15 @@ is the "Table" action. Defaults must make the chart readable with no clicks.
 - Overlays (model profile, transcripts) close with Esc, a backdrop click, or ×. They lock page scroll, take
   focus, and return it when they close.
 - Everything is keyboard-reachable, with a 2px `accent` focus ring.
-- Motion: at most 120ms fades or colour changes. No entrance animations. Respect `prefers-reduced-motion`.
+- **Motion** (David, 2026-12-02): the hero animates in once (brand line and H1 fade and rise over about 700ms; portraits fade in
+  staggered); hero portraits then float gently (each drifts 4-6px on its own slow
+  6-10s loop, out of phase), pausing on hover or focus; the trading card's sheen and tilt (max 8°) follow the pointer;
+  the card flip takes about 500ms; the drawer slides in over about 250ms. Everything else: at most 120ms fades or colour
+  changes. Under `prefers-reduced-motion` all of it is off: things appear in place, cards stay still, the flip is a
+  cross-fade.
+- **Icons:** functional icons only (lucide-react), never decoration. Every download and share action carries an icon
+  next to its text (Table, Download, SVG, PNG, CSV, Share, Save image, Copy link, X, LinkedIn). In the model drawer,
+  save and share are 40px round icon buttons with an aria-label and a tooltip.
 
 ## 9. Copy
 

@@ -41,6 +41,11 @@
   ::selection {
     background: rgba(27, 94, 99, 0.18);
   }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
   a {
     color: var(--color-accent);
     text-decoration: underline;
@@ -86,6 +91,13 @@
   /* Height of the sticky section nav, so table headers stick just under it */
   :root {
     --sticky-nav-h: 53px;
+    /* Height of the grey control pills (Options button, selects): 32px, 40px on phones */
+    --control-h: 32px;
+  }
+  @media (max-width: 639px) {
+    :root {
+      --control-h: 40px;
+    }
   }
 
   .num {
@@ -173,7 +185,8 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.36rem 0.95rem;
+    height: var(--control-h);
+    padding: 0 0.95rem;
     border-radius: 999px;
     background: #ebe8e1;
     font-size: 0.9375rem;
@@ -260,8 +273,11 @@
     text-align: left;
   }
   .menu-item {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
     width: 100%;
+    white-space: nowrap;
     padding: 0.4rem 0.6rem;
     border-radius: 7px;
     font-size: 0.9375rem;
@@ -276,7 +292,9 @@
 
   /* Primary action (manual §8): the one black pill */
   .btn-primary {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
     padding: 0.5rem 1.15rem;
     border-radius: 999px;
     background: var(--color-ink);
@@ -321,7 +339,52 @@
     font-size: 0.875rem;
   }
 
+  /* Native select styled as the grey control pill (manual §8): the same colour, radius and height as the Options
+     button, with a lucide ChevronDown drawn by the Select component in ui.tsx. */
+  .sel-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+  }
   .sel {
+    appearance: none;
+    -webkit-appearance: none;
+    height: var(--control-h);
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 2rem 0 0.95rem;
+    border: 0;
+    border-radius: 999px;
+    background: #ebe8e1;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--color-ink);
+    text-overflow: ellipsis;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+  }
+  .sel:hover {
+    background: #e2ded5;
+  }
+  .sel-chev {
+    position: absolute;
+    right: 0.75rem;
+    pointer-events: none;
+    color: var(--color-ink-2);
+  }
+  /* Chevron inside the Options button: turns over while its panel is open. */
+  .chev {
+    flex: none;
+    transition: transform 120ms ease;
+  }
+  [aria-expanded="true"] > .chev {
+    transform: rotate(180deg);
+  }
+
+  /* Text field (the model search box): white with a hairline, so it reads as a place to type. */
+  .field {
     border: 1px solid var(--color-rule);
     background: var(--color-paper);
     padding: 0.32rem 0.8rem;
@@ -330,6 +393,14 @@
     border-radius: 999px;
     color: var(--color-ink);
     max-width: 100%;
+  }
+
+  /* Phones: every control in a bar is at least a 40px tap target (manual §12). */
+  @media (max-width: 639px) {
+    .seg > button,
+    .bar-action {
+      min-height: 40px;
+    }
   }
 
   /* Range inputs */
@@ -410,8 +481,9 @@
       height: 100dvh;
     }
   }
+  /* Same width as the model drawer (DRAWER.width in ModelDrawer.tsx); full screen on phones */
   .mpb-dialog-right[open] {
-    width: min(48rem, 100%);
+    width: min(720px, 100%);
     height: 100dvh;
     max-height: 100dvh;
     margin: 0 0 0 auto;

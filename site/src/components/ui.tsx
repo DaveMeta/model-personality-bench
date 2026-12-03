@@ -9,7 +9,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { ChevronDown, Download, FileImage, FileSpreadsheet, ImageDown, Link, Linkedin, Share2, Table2, X } from 'lucide-react';
 import { DISPLAY } from '../config';
+import { IconButton } from './IconButton';
+import { noBreakHyphens } from '../utils/scales';
 
 /** Most options a segmented control shows; more become a select (manual §8). */
 const SEGMENT_MAX = 3;
@@ -42,7 +45,24 @@ export type PanelView = 'chart' | 'table';
 
 export interface DownloadOption {
   label: string;
+  /** Picks the menu icon: an image file (SVG, PNG) or a data file (CSV). */
+  kind: 'image' | 'data';
   run: () => Promise<void> | void;
+}
+
+/** Functional icon beside an action's text (manual §8, Icons): 16px, hidden from assistive tech; the text labels it. */
+const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true, className: 'shrink-0' } as const;
+
+/** The chevron on every grey control pill that opens a list (Options, selects, the model picker): 14px. */
+const CHEVRON = { size: 14, strokeWidth: 2, 'aria-hidden': true } as const;
+
+/** The X (formerly Twitter) logo as a small inline mark, sized like the lucide icons beside it. */
+function XLogo() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0" fill="currentColor">
+      <path d="M17.75 3h3.07l-6.7 7.66L22 21h-6.17l-4.83-6.32L5.47 21H2.4l7.17-8.2L2 3h6.33l4.37 5.77L17.75 3Zm-1.08 16.17h1.7L7.4 4.74H5.58l11.09 14.43Z" />
+    </svg>
+  );
 }
 
 type Menu = 'options' | 'download' | 'share';
@@ -223,7 +243,7 @@ export function Panel({
   return (
     <section id={id} className="chart-card scroll-mt-16 px-4 py-6 sm:px-8 sm:py-8">
       {kicker && <div className="kicker">{kicker}</div>}
-      <h2 className="chart-headline mt-2 max-w-[52rem]">{title}</h2>
+      <h2 className="chart-headline mt-2 max-w-[52rem]">{typeof title === 'string' ? noBreakHyphens(title) : title}</h2>
       {definition && <p className="mt-2.5 max-w-[46rem] text-[1.0625rem] leading-normal text-ink-2">{definition}</p>}
 
       {hasBar && (
@@ -235,9 +255,7 @@ export function Panel({
                 label={
                   <>
                     Options
-                    <span aria-hidden="true" className="text-[0.75em]">
-                      {menu === 'options' ? '▴' : '▾'}
-                    </span>
+                    <ChevronDown {...CHEVRON} className="chev" />
                   </>
                 }
                 open={menu === 'options'}
@@ -251,7 +269,9 @@ export function Panel({
               </MenuButton>
             )}
           </div>
-          <div className="ml-auto flex flex-wrap items-center">
+          {/* No auto margin: on one line the bar's space-between puts these on the right; wrapped onto their own
+              line they start at the left, under the controls. */}
+          <div className="flex flex-wrap items-center">
             {onView && (
               <>
                 <button
@@ -263,6 +283,7 @@ export function Panel({
                     onView(view === 'table' ? 'chart' : 'table');
                   }}
                 >
+                  <Table2 {...ICON} />
                   Table
                 </button>
                 {(downloads?.length || share) && dot}
@@ -271,7 +292,12 @@ export function Panel({
             {downloads && downloads.length > 0 && (
               <>
                 <MenuButton
-                  label="Download"
+                  label={
+                    <>
+                      <Download {...ICON} />
+                      Download
+                    </>
+                  }
                   open={menu === 'download'}
                   onToggle={() => toggle('download')}
                   onClose={closeMenu}
@@ -281,6 +307,7 @@ export function Panel({
                 >
                   {downloads.map((d) => (
                     <button key={d.label} type="button" className="menu-item" onClick={() => runDownload(d)}>
+                      {d.kind === 'image' ? <FileImage {...ICON} /> : <FileSpreadsheet {...ICON} />}
                       {d.label}
                     </button>
                   ))}
@@ -289,7 +316,12 @@ export function Panel({
               </>
             )}
             <MenuButton
-              label="Share"
+              label={
+                <>
+                  <Share2 {...ICON} />
+                  Share
+                </>
+              }
               open={menu === 'share'}
               onToggle={() => toggle('share')}
               onClose={closeMenu}
@@ -299,21 +331,26 @@ export function Panel({
             >
               {share && !canShareFiles && (
                 <button type="button" className="menu-item" onClick={() => shareImage('save')}>
+                  <ImageDown {...ICON} />
                   Save image
                 </button>
               )}
               {share && canShareFiles && (
                 <button type="button" className="menu-item" onClick={() => shareImage('share')}>
+                  <Share2 {...ICON} />
                   Share image
                 </button>
               )}
               <a href={xUrl} target="_blank" rel="noopener noreferrer" className="menu-item" onClick={closeMenu}>
+                <XLogo />
                 Post on X
               </a>
               <a href={liUrl} target="_blank" rel="noopener noreferrer" className="menu-item" onClick={closeMenu}>
+                <Linkedin {...ICON} />
                 Post on LinkedIn
               </a>
               <button type="button" className="menu-item" onClick={copyLink}>
+                <Link {...ICON} />
                 Copy link
               </button>
             </MenuButton>
@@ -357,22 +394,34 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  stacked = false,
 }: {
   /** Accessible name; not shown. */
   label: string;
   value: T;
   options: ReadonlyArray<readonly [T, string]>;
   onChange: (v: T) => void;
+  /** One option per line, for labels too long to sit side by side. Same selected look (manual §8). */
+  stacked?: boolean;
 }) {
   if (options.length > SEGMENT_MAX) {
+    return <Select label={label} value={value} options={options} onChange={onChange} />;
+  }
+  if (stacked) {
     return (
-      <select className="sel" aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
+      <div role="group" aria-label={label} className="seg-list">
         {options.map(([key, text]) => (
-          <option key={key} value={key}>
+          <button
+            key={key}
+            type="button"
+            aria-pressed={value === key}
+            onClick={() => onChange(key)}
+            className="seg-item px-3 py-1.5 text-[0.9375rem] font-medium aria-pressed:font-semibold"
+          >
             {text}
-          </option>
+          </button>
         ))}
-      </select>
+      </div>
     );
   }
   return (
@@ -383,6 +432,46 @@ export function Segmented<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * A native select drawn as the grey control pill (manual §8): same colour, radius and height as the Options button,
+ * with a 14px chevron. `label` is its accessible name when no visible <label> points at `id`.
+ */
+export function Select<T extends string>({
+  label,
+  id,
+  value,
+  options,
+  onChange,
+  block = false,
+}: {
+  label?: string;
+  id?: string;
+  value: T;
+  options: ReadonlyArray<readonly [T, string]>;
+  onChange: (v: T) => void;
+  /** Fill the width of its container (a form grid). */
+  block?: boolean;
+}) {
+  return (
+    <span className={`sel-wrap ${block ? 'w-full' : ''}`}>
+      <select
+        id={id}
+        className={`sel ${block ? 'w-full' : ''}`}
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+      >
+        {options.map(([key, text]) => (
+          <option key={key} value={key}>
+            {text}
+          </option>
+        ))}
+      </select>
+      <ChevronDown {...CHEVRON} className="sel-chev" />
+    </span>
   );
 }
 
@@ -398,17 +487,14 @@ export function Picker<T extends string>({
   options: ReadonlyArray<readonly [T, string]>;
   onChange: (v: T) => void;
 }) {
+  const id = useId();
   return (
-    <label className="inline-flex min-w-0 max-w-full items-center gap-2 text-[0.9375rem]">
-      <span className="font-medium text-ink-2">{label}</span>
-      <select className="sel min-w-0" value={value} onChange={(e) => onChange(e.target.value as T)}>
-        {options.map(([key, text]) => (
-          <option key={key} value={key}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </label>
+    <span className="inline-flex min-w-0 max-w-full items-center gap-2 text-[0.9375rem]">
+      <label htmlFor={id} className="font-medium text-ink-2">
+        {label}
+      </label>
+      <Select id={id} value={value} options={options} onChange={onChange} />
+    </span>
   );
 }
 
@@ -427,7 +513,7 @@ export interface PickItem {
   label: string;
   /** Series key (colour and marker) shown beside a selected item. */
   marker?: ReactNode;
-  /** Optional picture beside the label (a model's self-portrait). */
+  /** Optional mark beside the label (a model's lab mark). */
   icon?: ReactNode;
 }
 
@@ -478,9 +564,7 @@ export function MultiPicker({
       >
         {label}
         <span className="num text-ink-3">({selected.length})</span>
-        <span aria-hidden="true" className="text-[0.75em]">
-          {open ? '▴' : '▾'}
-        </span>
+        <ChevronDown {...CHEVRON} className="chev" />
       </button>
       {open && (
         <div id={panelId} role="group" aria-label={label} className={`menu-panel ${panelAlign} w-[min(22rem,calc(100vw-3rem))]`}>
@@ -490,7 +574,7 @@ export function MultiPicker({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search models"
             aria-label="Search models"
-            className="sel w-full"
+            className="field w-full"
             autoFocus
           />
           {(presets?.length || onClear) && (
@@ -789,6 +873,8 @@ export function Overlay({
     };
   }, [onClose]);
 
+  const close = useCallback(() => ref.current?.close(), []);
+
   return (
     <dialog
       ref={ref}
@@ -796,18 +882,22 @@ export function Overlay({
       {...{ closedby: 'any' }}
       className={`mpb-dialog bg-paper p-0 text-ink ${side === 'right' ? 'mpb-dialog-right' : 'mpb-dialog-center'}`}
     >
-      <div className="flex max-h-[inherit] flex-col">{children}</div>
+      <OverlayClose.Provider value={close}>
+        <div className="flex max-h-[inherit] flex-col">{children}</div>
+      </OverlayClose.Provider>
     </dialog>
   );
 }
 
-/** Close control: a dialog-method form button, so the browser closes the dialog and fires "close". */
+/** Closes the enclosing Overlay's dialog; the browser then fires "close", which calls the parent's onClose. */
+const OverlayClose = createContext<() => void>(() => {});
+
+/** Close control: the same 40px round icon button as the model drawer's (manual §8, Icons). */
 export function CloseButton({ label }: { label: string }) {
+  const close = useContext(OverlayClose);
   return (
-    <form method="dialog" className="contents">
-      <button type="submit" aria-label={label} className="-mt-1 px-1 text-[1.75rem] leading-none text-ink-3 hover:text-ink">
-        ×
-      </button>
-    </form>
+    <IconButton label={label} onClick={close}>
+      <X size={18} aria-hidden="true" />
+    </IconButton>
   );
 }

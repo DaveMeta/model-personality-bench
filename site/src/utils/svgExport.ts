@@ -1,15 +1,49 @@
 import sansUrl from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url';
 import type { AxisConfig, ModelProfile } from '../types';
-import { readSkew, rampGradient, shadeField, shadeScore, skewSideText } from './analytics';
+import { readSkew, rampGradient, shadeScore, skewSideText } from './analytics';
+import { columnDivergingCell } from './scales';
 import { DISPLAY } from '../config';
 import { downloadBlob, sourceLine, type RunInfo } from '../components/ui';
+
+/** Matrix styles, in the order the Options panel lists them (manual §7, Matrix default). */
+export type MatrixStyle = 'circles' | 'diverging' | 'score';
+
+/** Radius of the circle for a score of 100 in the proportional-circles matrix. */
+export const MATRIX_CIRCLE_MAX_R = 19;
+/** A number prints inside a circle only from this radius up (manual §6, H2). */
+export const MATRIX_CIRCLE_TEXT_MIN_R = 13.5;
+/** Hairline around every circle, so pale circles near the median still show their size. */
+export const MATRIX_CIRCLE_STROKE = '#cfc9bd';
+
+/**
+ * One cell of the proportional-circles matrix: area proportional to the score (0-100), tone from the column's
+ * median (terracotta below, bone at the median, teal above), with a text colour that keeps 4.5:1 on the fill.
+ */
+export function matrixCircle(score: number, med: number, span: number) {
+  const r = MATRIX_CIRCLE_MAX_R * Math.sqrt(Math.max(0, Math.min(100, score)) / 100);
+  const { bg, fg } = columnDivergingCell(score, med, span);
+  return { r, fill: bg, fg, fitsInside: r >= MATRIX_CIRCLE_TEXT_MIN_R };
+}
+
+/** One-line definition under the export's headline, per style (kept short enough for one line). */
+const EXPORT_DEFINITION: Record<MatrixStyle, string> = {
+  circles: 'Circle area is proportional to the score (0 to 100); tone shows the distance from the column median.',
+  diverging: 'Scores from 0 to 100, shaded by distance from each column median; ± is the 95% interval.',
+  score: 'Scores from 0 to 100; ± is the 95% interval. Darker means further toward the behavior under the column.',
+};
 
 export interface HeatmapExportOptions {
   models: ModelProfile[];
   axes: AxisConfig[];
   floor: number;
-  shade: 'score' | 'field';
+  style: MatrixStyle;
   medians: Record<string, number>;
+  /** Points from the column median that reach full colour, per axis (as on the page). */
+  spans: Record<string, number>;
+  /** The figure's headline as shown on the page. */
+  title: string;
+  /** How the rows are ordered, e.g. "Rows grouped by similarity, not ranked." */
+  orderNote: string;
   run: RunInfo;
 }
 
@@ -58,8 +92,10 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
 
   const padX = 32;
   const labelW = 214;
-  const cellW = 84;
-  const cellH = 56;
+  // Wide enough that neighbouring 14px column heads ("Compliance", "Non-Paternal") never touch. Circle rows are
+  // taller so the lean mark sits under a centred circle, as on the page.
+  const cellW = 90;
+  const cellH = o.style === 'circles' ? 64 : 56;
   const gap = 2;
   const groupGap = ops.length && tmp.length ? 12 : 0;
   const preview = o.run.isPreview;
@@ -80,7 +116,8 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
     `<defs><style>@font-face{font-family:'MPB Sans';src:url(${sans}) format('woff2');font-weight:400 700;}</style>`
   );
   // legend gradient
-  const grad = rampGradient(o.shade, o.floor).replace('linear-gradient(90deg, ', '').replace(/\)$/, '').split(', ');
+  const rampKind = o.style === 'score' ? 'score' : 'field';
+  const grad = rampGradient(rampKind, o.floor).replace('linear-gradient(90deg, ', '').replace(/\)$/, '').split(', ');
   out.push('<linearGradient id="ramp" x1="0" x2="1" y1="0" y2="0">');
   for (const stop of grad) {
     const [color, pct] = stop.split(' ');
@@ -95,9 +132,9 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
     );
   }
 
-  out.push(`<text x="${padX}" y="42" font-family="${SANS}" font-size="26" font-weight="500" letter-spacing="-0.4" fill="${C.ink}">Behavioral personality by model</text>`);
+  out.push(`<text x="${padX}" y="42" font-family="${SANS}" font-size="26" font-weight="500" letter-spacing="-0.4" fill="${C.ink}">${esc(o.title)}</text>`);
   out.push(
-    `<text x="${padX}" y="68" font-family="${SANS}" font-size="15" fill="${C.ink2}">Scores from 0 to 100; the ± figure is the 95% interval. Darker means further toward the behavior named under the column.</text>`
+    `<text x="${padX}" y="68" font-family="${SANS}" font-size="15" fill="${C.ink2}">${esc(EXPORT_DEFINITION[o.style])}</text>`
   );
   if (preview) {
     out.push(`<text x="${padX}" y="90" font-family="${SANS}" font-size="15" font-weight="600" fill="${C.you}">Preview data: placeholder scores, not measurements.</text>`);
@@ -126,21 +163,37 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
   // rows
   o.models.forEach((m, r) => {
     const y = gridTop + r * cellH;
-    out.push(`<text x="${padX}" y="${y + 24}" font-family="${SANS}" font-size="15" font-weight="600" fill="${C.ink}">${esc(m.name)}</text>`);
-    out.push(`<text x="${padX}" y="${y + 42}" font-family="${SANS}" font-size="13.5" fill="${C.ink3}">${esc(m.lab)}${m.open_weights ? ', open weights' : ''}</text>`);
+    out.push(`<text x="${padX}" y="${y + 24 + (cellH - 56) / 2}" font-family="${SANS}" font-size="15" font-weight="600" fill="${C.ink}">${esc(m.name)}</text>`);
+    out.push(`<text x="${padX}" y="${y + 42 + (cellH - 56) / 2}" font-family="${SANS}" font-size="13.5" fill="${C.ink3}">${esc(m.lab)}${m.open_weights ? ', open weights' : ''}</text>`);
     cols.forEach((a, i) => {
       const g = m.axes[a.id];
       const x = colX(i);
       if (!g) return;
-      const s = o.shade === 'score' ? shadeScore(g.mean, o.floor) : shadeField(g.mean - (o.medians[a.id] ?? g.mean));
       const skew = readSkew(a, g);
       const cx = x + cellW / 2;
+      const med = o.medians[a.id] ?? g.mean;
+      if (o.style === 'circles') {
+        const c = matrixCircle(g.mean, med, o.spans[a.id] ?? DISPLAY.fieldSpan);
+        const cy = y + cellH / 2;
+        out.push(`<circle cx="${cx}" cy="${cy}" r="${c.r.toFixed(2)}" fill="${c.fill}" stroke="${MATRIX_CIRCLE_STROKE}" stroke-width="1"/>`);
+        if (c.fitsInside) {
+          out.push(`<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="${SANS}" font-size="14" font-weight="600" fill="${c.fg}">${Math.round(g.mean)}</text>`);
+        } else {
+          out.push(`<text x="${cx + c.r + 4}" y="${cy + 5}" font-family="${SANS}" font-size="13.5" font-weight="600" fill="${C.ink}">${Math.round(g.mean)}</text>`);
+        }
+        if (skew?.side) {
+          const mark = skew.side === 'low' ? `← ${Math.round(skew.magnitude)}` : `${Math.round(skew.magnitude)} →`;
+          out.push(`<text x="${cx}" y="${y + cellH - 2}" text-anchor="middle" font-family="${SANS}" font-size="13.5" font-weight="600" fill="${C.ink}">${mark}</text>`);
+        }
+        return;
+      }
+      const s = o.style === 'score' ? shadeScore(g.mean, o.floor) : columnDivergingCell(g.mean, med, o.spans[a.id] ?? DISPLAY.fieldSpan);
       out.push(`<rect x="${x + gap / 2}" y="${y + gap / 2}" width="${cellW - gap}" height="${cellH - gap}" fill="${s.bg}"/>`);
       const baseY = skew?.side ? y + 20 : y + 25;
       out.push(`<text x="${cx}" y="${baseY}" text-anchor="middle" font-family="${SANS}" font-size="16" font-weight="600" fill="${s.fg}">${Math.round(g.mean)}</text>`);
       out.push(`<text x="${cx}" y="${baseY + 16}" text-anchor="middle" font-family="${SANS}" font-size="13.5" fill="${s.fg}">±${((g.ci_high - g.ci_low) / 2).toFixed(1)}</text>`);
       if (skew?.side) {
-        const mark = skew.side === 'low' ? `◂${Math.round(skew.magnitude)}` : `${Math.round(skew.magnitude)}▸`;
+        const mark = skew.side === 'low' ? `← ${Math.round(skew.magnitude)}` : `${Math.round(skew.magnitude)} →`;
         out.push(`<text x="${cx}" y="${baseY + 31}" text-anchor="middle" font-family="${SANS}" font-size="13.5" font-weight="600" fill="${s.fg}">${mark}</text>`);
       }
     });
@@ -149,20 +202,18 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
   // legend
   const ly = gridBottom + 30;
   out.push(`<rect x="${padX}" y="${ly}" width="220" height="11" fill="url(#ramp)" stroke="${C.rule}"/>`);
-  const leftLabel = o.shade === 'score' ? `${o.floor} or less` : `−${DISPLAY.fieldSpan} vs. median`;
-  const rightLabel = o.shade === 'score' ? '100' : `+${DISPLAY.fieldSpan}`;
+  const leftLabel = o.style === 'score' ? `${o.floor} or less` : 'below column median';
+  const rightLabel = o.style === 'score' ? '100' : 'above';
   out.push(`<text x="${padX}" y="${ly + 28}" font-family="${SANS}" font-size="13.5" fill="${C.ink3}">${leftLabel}</text>`);
   out.push(`<text x="${padX + 220}" y="${ly + 28}" text-anchor="end" font-family="${SANS}" font-size="13.5" fill="${C.ink3}">${rightLabel}</text>`);
   if (skewAxis) {
     out.push(
       `<text x="${padX + 250}" y="${ly + 10}" font-family="${SANS}" font-size="14" fill="${C.ink2}">${esc(
-        `Under ${skewAxis.short_name}: ◂ leans ${skewSideText(skewAxis, 'low')}, ▸ leans ${skewSideText(skewAxis, 'high')}, shown only when outside the noise.`
+        `Under ${skewAxis.short_name}: ← leans ${skewSideText(skewAxis, 'low')}, → leans ${skewSideText(skewAxis, 'high')}, shown only when outside the noise.`
       )}</text>`
     );
   }
-  out.push(
-    `<text x="${padX + 250}" y="${ly + 28}" font-family="${SANS}" font-size="14" fill="${C.ink2}">Rows grouped by similarity, not ranked.</text>`
-  );
+  out.push(`<text x="${padX + 250}" y="${ly + 28}" font-family="${SANS}" font-size="14" fill="${C.ink2}">${esc(o.orderNote)}</text>`);
   out.push(`<line x1="${padX}" x2="${width - padX}" y1="${height - 36}" y2="${height - 36}" stroke="${C.rule}"/>`);
   out.push(
     `<text x="${padX}" y="${height - 15}" font-family="${SANS}" font-size="14" fill="${C.ink3}">Data source: ${esc(sourceLine(o.run))}</text>`

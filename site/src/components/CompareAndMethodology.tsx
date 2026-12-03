@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
+import { Download } from 'lucide-react';
 import type { LeaderboardPayload } from '../types';
 import { DISPLAY } from '../config';
 import { fmtSigned } from '../utils/analytics';
+import { noBreakHyphens } from '../utils/scales';
 import { Panel } from './ui';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -121,7 +123,7 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
               <tbody>
                 {data.axes.map((a) => (
                   <tr key={a.id}>
-                    <td className={td}>{a.name}</td>
+                    <td className={td}>{noBreakHyphens(a.name)}</td>
                     <td className={`${td} text-right`}>{pct(a.deterministic_weight)}</td>
                     <td className={`${td} text-right`}>{pct(a.judge_weight)}</td>
                   </tr>
@@ -281,13 +283,15 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
               download="mpb-v1-labeled-responses.jsonl.gz"
               className="btn-primary"
             >
+              <Download size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
               Download labeled responses (.jsonl.gz)
             </a>
             <a
               href={DISPLAY.dataUrl}
               download="mpb-v1-leaderboard.json"
-              className="text-[0.9375rem] text-accent underline underline-offset-2 hover:text-ink"
+              className="inline-flex items-center gap-1.5 text-[0.9375rem] text-accent underline underline-offset-2 hover:text-ink"
             >
+              <Download size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
               Download aggregated summary (.json)
             </a>
             <span className="num text-[0.875rem] text-ink-3">{DISPLAY.labeledDatasetSizeLabel}</span>

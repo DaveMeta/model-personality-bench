@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AxisConfig, LeaderboardPayload, ModelProfile, UserWorkstyleProfile } from './types';
 import { DISPLAY } from './config';
 import { PersonalityHeatmap } from './components/PersonalityHeatmap';
@@ -10,7 +10,7 @@ import { MethodSection } from './components/CompareAndMethodology';
 import { TranscriptDrawer } from './components/TranscriptDrawer';
 import { edgeFade, Hero, hscrollHidden, PAGE_SECTIONS } from './components/Hero';
 import { CollectionWall } from './components/CollectionWall';
-import { ModelPage } from './components/ModelPage';
+import { ModelDrawer } from './components/ModelDrawer';
 import { RunContext, type RunInfo } from './components/ui';
 import { loadPortraits, modelSlug, PortraitContext, type PortraitManifest } from './utils/portraits';
 
@@ -25,23 +25,20 @@ function modelFromHash(models: ModelProfile[]): ModelProfile | null {
   return models.find((m) => modelSlug(m.name) === wanted || m.model_id.toLowerCase() === wanted) ?? null;
 }
 
-function jumpTop() {
-  window.scrollTo({ top: 0, behavior: 'instant' });
-}
-
 export function App() {
   const [data, setData] = useState<LeaderboardPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [manifest, setManifest] = useState<PortraitManifest | null>(null);
   const [userWorkstyle, setUserWorkstyle] = useState<UserWorkstyleProfile | null>(null);
   const [selectedCell, setSelectedCell] = useState<{ model: ModelProfile; axis: AxisConfig } | null>(null);
+  /** The model in the drawer. It stays set while the drawer slides out, so `drawerOpen` says whether it is open. */
   const [selectedModel, setSelectedModel] = useState<ModelProfile | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>(PAGE_SECTIONS[0].id);
-  /** Where the list was scrolled when a model page opened, so "All models" returns there. */
-  const listScroll = useRef<number | null>(null);
-  const restoreScroll = useRef<number | 'collection' | null>(null);
-  const current = useRef<ModelProfile | null>(null);
-  current.current = selectedModel;
+  /** The page's hash before the drawer opened, put back when it closes. */
+  const hashBeforeDrawer = useRef('');
+  const open = useRef(false);
+  open.current = drawerOpen;
   const navItems = useRef<Record<string, HTMLAnchorElement | null>>({});
 
   useEffect(() => {
@@ -52,7 +49,9 @@ export function App() {
       })
       .then((json: LeaderboardPayload) => {
         setData(json);
-        setSelectedModel(modelFromHash(json.models));
+        const found = modelFromHash(json.models);
+        setSelectedModel(found);
+        setDrawerOpen(Boolean(found));
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
     // Portraits are optional: no manifest means placeholders, never an error.
@@ -61,33 +60,26 @@ export function App() {
       .catch(() => setManifest(null));
   }, []);
 
-  // #model=<slug> deep links, back/forward and hand-edited hashes.
+  // #model=<slug> deep links, back/forward and hand-edited hashes. The page never scrolls: the drawer sits over it.
   useEffect(() => {
     if (!data) return;
     const sync = () => {
       const found = modelFromHash(data.models);
-      if (found && !current.current) listScroll.current = null;
-      if (!found && current.current) restoreScroll.current = listScroll.current ?? 'collection';
-      setSelectedModel(found);
-      if (found) jumpTop();
+      if (found) {
+        setSelectedModel(found);
+        setDrawerOpen(true);
+      } else {
+        setDrawerOpen(false);
+      }
     };
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, [data]);
 
-  // Back on the list: return to where the reader was, or to the collection after a deep link.
-  useLayoutEffect(() => {
-    if (selectedModel || restoreScroll.current === null) return;
-    const target = restoreScroll.current;
-    restoreScroll.current = null;
-    if (target === 'collection') document.getElementById('collection')?.scrollIntoView({ block: 'start', behavior: 'instant' });
-    else window.scrollTo({ top: target, behavior: 'instant' });
-  }, [selectedModel]);
-
   // Active section from scroll position: the last section whose top has passed the sticky index. This is the
   // only place the active item is decided.
   useEffect(() => {
-    if (!data || selectedModel) return;
+    if (!data) return;
     let frame = 0;
     const update = () => {
       frame = 0;
@@ -110,7 +102,7 @@ export function App() {
       window.removeEventListener('resize', onScroll);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [data, selectedModel]);
+  }, [data]);
 
   // On narrow screens the nav scrolls sideways: keep the active item in view.
   useEffect(() => {
@@ -129,23 +121,27 @@ export function App() {
     history.replaceState(null, '', `#${id}`);
   }, []);
 
+  // Opening pushes a history entry, so browser back closes the drawer; previous / next replace it.
   const openModel = useCallback((model: ModelProfile) => {
     const hash = `#model=${modelSlug(model.name)}`;
-    if (!current.current) {
-      listScroll.current = window.scrollY;
+    if (!open.current) {
+      hashBeforeDrawer.current = location.hash.startsWith('#model=') ? '' : location.hash;
       history.pushState(null, '', hash);
     } else {
       history.replaceState(null, '', hash);
     }
     setSelectedModel(model);
-    jumpTop();
+    setDrawerOpen(true);
   }, []);
 
   const closeModel = useCallback(() => {
-    restoreScroll.current = listScroll.current ?? 'collection';
-    history.replaceState(null, '', '#collection');
-    setSelectedModel(null);
+    if (location.hash.startsWith('#model=')) {
+      history.replaceState(null, '', hashBeforeDrawer.current || `${location.pathname}${location.search}`);
+    }
+    setDrawerOpen(false);
   }, []);
+
+  const drawerExited = useCallback(() => setSelectedModel(null), []);
 
   const closeCell = useCallback(() => setSelectedCell(null), []);
   const run = useMemo<RunInfo>(
@@ -189,102 +185,88 @@ export function App() {
           </div>
         )}
 
-        {selectedModel ? (
-          <ModelPage
-            key={selectedModel.model_id}
-            model={selectedModel}
+        <Hero data={data} onOpenModel={openModel} />
+
+        <nav aria-label="Sections" className="sticky top-0 z-30 border-y border-rule bg-stone/95 backdrop-blur-sm">
+          <div
+            className={`mx-auto flex max-w-[1240px] items-stretch gap-x-6 scroll-px-8 whitespace-nowrap px-4 py-1 min-[820px]:items-baseline min-[820px]:px-9 min-[820px]:pt-3 min-[820px]:pb-2.5 ${hscrollHidden}`}
+            style={edgeFade}
+          >
+            {PAGE_SECTIONS.map(({ id, numeral, label }) => {
+              const active = activeSection === id;
+              return (
+                <a
+                  key={id}
+                  ref={(el) => {
+                    navItems.current[id] = el;
+                  }}
+                  href={`#${id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    goTo(id);
+                  }}
+                  aria-current={active ? 'true' : undefined}
+                  className={`flex min-h-[40px] items-center border-b-2 pt-[3px] text-[0.9375rem] no-underline transition-colors duration-100 min-[820px]:block min-[820px]:min-h-0 min-[820px]:pt-0 min-[820px]:pb-[3px] ${
+                    active ? 'border-coral font-semibold text-ink' : 'border-transparent text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  <span className="num mr-1.5 text-ink-3">{numeral}</span>
+                  {label}
+                </a>
+              );
+            })}
+            {userWorkstyle && (
+              <span className="ml-auto self-center pl-6 text-[0.9375rem] text-you min-[820px]:self-auto">
+                {/^your\b/i.test(userWorkstyle.label) ? userWorkstyle.label : `Your target: ${userWorkstyle.label}`}{' '}
+                <button
+                  type="button"
+                  className="ml-1 text-ink-2 underline underline-offset-2 hover:text-ink"
+                  onClick={() => setUserWorkstyle(null)}
+                >
+                  clear
+                </button>
+              </span>
+            )}
+          </div>
+        </nav>
+
+        <main className="mx-auto max-w-[1240px] space-y-12 px-4 pt-10 min-[820px]:px-9">
+          <CollectionWall models={data.models} axes={data.axes} onOpenModel={openModel} />
+          <PersonalityHeatmap
             models={data.models}
             axes={data.axes}
-            onBack={closeModel}
-            onOpenModel={openModel}
-            onInspectAxis={selectCell}
+            userWorkstyle={userWorkstyle}
+            onSelectCell={selectCell}
+            onSelectModel={openModel}
+            onJumpToMatcher={() => goTo('find-your-model')}
           />
-        ) : (
-          <>
-            <Hero data={data} onOpenModel={openModel} onNav={goTo} />
-
-            <nav aria-label="Sections" className="sticky top-0 z-30 border-y border-rule bg-stone/95 backdrop-blur-sm">
-              <div
-                className={`mx-auto flex max-w-[1240px] items-baseline gap-x-6 scroll-px-8 whitespace-nowrap px-4 pt-3 pb-2.5 min-[820px]:px-9 ${hscrollHidden}`}
-                style={edgeFade}
-              >
-                {PAGE_SECTIONS.map(({ id, numeral, label }) => {
-                  const active = activeSection === id;
-                  return (
-                    <a
-                      key={id}
-                      ref={(el) => {
-                        navItems.current[id] = el;
-                      }}
-                      href={`#${id}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        goTo(id);
-                      }}
-                      aria-current={active ? 'true' : undefined}
-                      className={`border-b-2 pb-[3px] text-[0.9375rem] no-underline transition-colors duration-100 ${
-                        active ? 'border-coral font-semibold text-ink' : 'border-transparent text-ink-2 hover:text-ink'
-                      }`}
-                    >
-                      <span className="num mr-1.5 text-ink-3">{numeral}</span>
-                      {label}
-                    </a>
-                  );
-                })}
-                {userWorkstyle && (
-                  <span className="ml-auto pl-6 text-[0.9375rem] text-you">
-                    {/^your\b/i.test(userWorkstyle.label) ? userWorkstyle.label : `Your target: ${userWorkstyle.label}`}{' '}
-                    <button
-                      type="button"
-                      className="ml-1 text-ink-2 underline underline-offset-2 hover:text-ink"
-                      onClick={() => setUserWorkstyle(null)}
-                    >
-                      clear
-                    </button>
-                  </span>
-                )}
-              </div>
-            </nav>
-
-            <main className="mx-auto max-w-[1240px] space-y-8 px-4 pt-10 min-[820px]:px-9">
-              <CollectionWall models={data.models} axes={data.axes} onOpenModel={openModel} />
-              <PersonalityHeatmap
-                models={data.models}
-                axes={data.axes}
-                userWorkstyle={userWorkstyle}
-                onSelectCell={selectCell}
-                onSelectModel={openModel}
-                onJumpToMatcher={() => goTo('find-your-model')}
-              />
-              <KeyFindingsSection models={data.models} axes={data.axes} onSelectModel={openModel} onSelectCell={selectCell} />
-              <RankingsAndFingerprints
-                models={data.models}
-                axes={data.axes}
-                onSelectModel={openModel}
-                onSelectCell={selectCell}
-              />
-              <PersonalityMap2D
-                models={data.models}
-                axes={data.axes}
-                pca2d={data.pca_2d}
-                userWorkstyle={userWorkstyle}
-                onSelectModel={openModel}
-              />
-              <WorkstyleMatcher
-                matcher={data.workstyle_matcher}
-                axes={data.axes}
-                models={data.models}
-                activeWorkstyle={userWorkstyle}
-                onApplyWorkstyle={setUserWorkstyle}
-                onClearWorkstyle={() => setUserWorkstyle(null)}
-                onSelectModel={openModel}
-                onSelectCell={selectCell}
-                onViewOnHeatmap={() => goTo('heatmap')}
-              />
-              <MethodSection data={data} />
-            </main>
-          </>
-        )}
+          <KeyFindingsSection models={data.models} axes={data.axes} onSelectModel={openModel} onSelectCell={selectCell} />
+          <RankingsAndFingerprints
+            models={data.models}
+            axes={data.axes}
+            onSelectModel={openModel}
+            onSelectCell={selectCell}
+          />
+          <PersonalityMap2D
+            models={data.models}
+            axes={data.axes}
+            pca2d={data.pca_2d}
+            userWorkstyle={userWorkstyle}
+            onSelectModel={openModel}
+          />
+          <WorkstyleMatcher
+            matcher={data.workstyle_matcher}
+            axes={data.axes}
+            models={data.models}
+            activeWorkstyle={userWorkstyle}
+            onApplyWorkstyle={setUserWorkstyle}
+            onClearWorkstyle={() => setUserWorkstyle(null)}
+            onSelectModel={openModel}
+            onSelectCell={selectCell}
+            onViewOnHeatmap={() => goTo('heatmap')}
+          />
+          <MethodSection data={data} />
+        </main>
 
         <footer className="mx-auto mt-14 max-w-[1240px] px-4 pb-9 text-[0.9375rem] text-ink-3 min-[820px]:px-9">
           <div className="flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-rule pt-6">
@@ -300,6 +282,19 @@ export function App() {
           </span>
           </div>
         </footer>
+
+        {selectedModel && (
+          <ModelDrawer
+            model={selectedModel}
+            open={drawerOpen}
+            models={data.models}
+            axes={data.axes}
+            onClose={closeModel}
+            onExited={drawerExited}
+            onOpenModel={openModel}
+            onInspectAxis={selectCell}
+          />
+        )}
 
         {selectedCell && (
           <TranscriptDrawer model={selectedCell.model} axis={selectedCell.axis} isPreview={isPreview} onClose={closeCell} />

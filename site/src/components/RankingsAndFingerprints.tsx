@@ -10,8 +10,7 @@ import { DISPLAY } from '../config';
 import { fieldMedians, fmtSigned } from '../utils/analytics';
 import { SCALE_EXPLAINERS, SCALE_ORDER } from '../utils/scales';
 import { SERIES, type SeriesMarker } from '../utils/brand';
-import { LabGlyph } from './LabMark';
-import { PortraitAvatar } from './PortraitAvatar';
+import { LabBadge, LabBadgeShape, LabGlyph, ModelWithMark } from './LabMark';
 import {
   DataTable,
   MultiPicker,
@@ -29,6 +28,15 @@ import {
 /** Narrowest drawing width of each chart; below it the chart scrolls sideways instead of shrinking its text. */
 const MIN_SWARM_W = 640;
 const MIN_R2_W = 600;
+/** Least space between the two pole labels over a chart. */
+const POLE_GAP = 16;
+const measureCtx = document.createElement('canvas').getContext('2d');
+/** Width of a 14px semibold pole label, measured in the page font. */
+function poleTextWidth(text: string): number {
+  if (!measureCtx) throw new Error('Canvas 2D is unavailable');
+  measureCtx.font = `600 14px ${getComputedStyle(document.body).fontFamily}`;
+  return measureCtx.measureText(text).width;
+}
 const MIN_R3_W = 660;
 /** How many models the fingerprint traces by default and in each preset. */
 const TRACE_COUNT = 3;
@@ -241,16 +249,18 @@ export function RankingsAndFingerprints({
 
   const medVal = axis ? medians[axis.id] ?? 50 : 50;
 
-  const headline = useMemo(() => {
-    if (!axis || rankedDesc.length < 2) return 'Models ranked along each behavioral scale';
+  // On-page headline describes the chart (manual §4); the computed finding is the share card's headline and post text.
+  const title = axis ? `Every model ranked on one measure: ${axis.name}` : 'Every model ranked on one measure';
+  const shareHeadline = useMemo(() => {
+    if (!axis || rankedDesc.length < 2) return title;
     const hi = rankedDesc[0];
     const lo = rankedDesc[rankedDesc.length - 1];
     return `${explainer?.chip ?? axis.name}: ${lo.model.name} (${lo.score.toFixed(0)}) to ${hi.model.name} (${hi.score.toFixed(0)})`;
-  }, [axis, rankedDesc, explainer]);
+  }, [axis, rankedDesc, explainer, title]);
 
   const tableColumns: TableColumn<(typeof rankedDesc)[number]>[] = [
     { key: 'rank', label: 'Rank', numeric: true, value: (r) => rankedDesc.indexOf(r) + 1 },
-    { key: 'model', label: 'Model', nowrap: true, value: (r) => r.model.name },
+    { key: 'model', label: 'Model', nowrap: true, value: (r) => r.model.name, format: (r) => <ModelWithMark model={r.model} /> },
     { key: 'lab', label: 'Lab', value: (r) => r.model.lab },
     { key: 'score', label: axis?.short_name ?? 'Score', numeric: true, value: (r) => r.score, format: (r) => r.score.toFixed(1) },
     { key: 'ci', label: '95% interval', numeric: true, value: (r) => r.ciLow, format: (r) => `${r.ciLow.toFixed(1)}–${r.ciHigh.toFixed(1)}` },
@@ -275,9 +285,18 @@ export function RankingsAndFingerprints({
   // R2 Lollipop geometry
   const R2_W = Math.max(MIN_R2_W, Math.floor(wrapW));
   const R2_LEFT = 308;
-  const R2_AVATAR = 24;
+  const R2_BADGE = 24;
   const R2_RIGHT = 72;
   const R2_ROW_H = 38;
+  // Pole labels over the ranked list: the long explainer titles when both fit above the plot, else the short poles.
+  const longPoles = {
+    low: explainer?.lowTitle.replace(/^0 · /, '') ?? axis?.low_pole ?? '',
+    high: explainer?.highTitle.replace(/^100 · /, '') ?? axis?.high_pole ?? '',
+  };
+  const r2Poles =
+    poleTextWidth(`← ${longPoles.low}`) + poleTextWidth(`${longPoles.high} →`) + POLE_GAP <= R2_W - R2_LEFT - R2_RIGHT
+      ? longPoles
+      : { low: axis?.low_pole ?? '', high: axis?.high_pole ?? '' };
   const xScaleR2 = useMemo(
     () => d3.scaleLinear().domain([loBound, hiBound]).range([R2_LEFT, R2_W - R2_RIGHT]),
     [loBound, R2_W]
@@ -340,8 +359,8 @@ export function RankingsAndFingerprints({
     <Panel
       id="rankings"
       kicker="IV · Rankings & fingerprints"
-      title={headline}
-      headlineText={headline}
+      title={title}
+      headlineText={shareHeadline}
       share={{
         format: 'portrait',
         caption: axis ? `All ${rankedDesc.length} models ranked on ${axis.name} with 95% bootstrap intervals.` : undefined,
@@ -349,7 +368,7 @@ export function RankingsAndFingerprints({
       definition={`Inspect how every model distributes along a single behavioral scale, then compare models side by side across all ${orderedAxes.length} scales.`}
       view={view}
       onView={setView}
-      downloads={[{ label: 'CSV (this ranking)', run: csv }]}
+      downloads={[{ label: 'CSV (this ranking)', kind: 'data', run: csv }]}
       primary={scalePicker}
       options={options}
     >
@@ -545,10 +564,10 @@ export function RankingsAndFingerprints({
                 aria-label={`${axis?.name ?? ''} ranked 1 to ${rankedDesc.length}`}
               >
                 <text x={R2_LEFT} y={16} fontSize={14} fontWeight={600} fill={DISPLAY.colors.you}>
-                  ← {explainer?.lowTitle.replace(/^0 · /, '') ?? axis?.low_pole}
+                  ← {r2Poles.low}
                 </text>
                 <text x={R2_W - R2_RIGHT} y={16} textAnchor="end" fontSize={14} fontWeight={600} fill={DISPLAY.colors.accent}>
-                  {explainer?.highTitle.replace(/^100 · /, '') ?? axis?.high_pole} →
+                  {r2Poles.high} →
                 </text>
                 {ticks.map((t) => (
                   <g key={t}>
@@ -615,10 +634,8 @@ export function RankingsAndFingerprints({
                       <text x={20} y={y + 4.5} textAnchor="end" fontSize={14} fill={DISPLAY.colors.ink3} className="num">
                         {idx + 1}
                       </text>
-                      <foreignObject data-share-hide x={30} y={y - R2_AVATAR / 2} width={R2_AVATAR} height={R2_AVATAR}>
-                        <PortraitAvatar modelId={r.model.model_id} name={r.model.name} size={R2_AVATAR} />
-                      </foreignObject>
-                      <text x={30 + R2_AVATAR + 8} y={y + 4.5} fontSize={15} fontWeight={600} fill={DISPLAY.colors.ink}>
+                      <LabBadgeShape lab={r.model.lab} openWeights={r.model.open_weights} cx={30 + R2_BADGE / 2} cy={y} r={R2_BADGE / 2 - 1} />
+                      <text x={30 + R2_BADGE + 8} y={y + 4.5} fontSize={15} fontWeight={600} fill={DISPLAY.colors.ink}>
                         {r.model.name}
                       </text>
                       <text x={R2_LEFT - 14} y={y + 4.5} textAnchor="end" fontSize={14} fill={DISPLAY.colors.ink3}>
@@ -662,11 +679,11 @@ export function RankingsAndFingerprints({
             <div className="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
               <div className="min-w-0">
                 <h3 className="text-[1.375rem] font-semibold leading-snug tracking-[-0.015em] text-ink">
-                  {orderedAxes.length}-axis fingerprint &amp; head-to-head comparison
+                  Compare up to {SERIES.length} models across all {orderedAxes.length} measures
                 </h3>
                 <p className="mt-0.5 max-w-[46rem] text-[0.9375rem] text-ink-2">
-                  Compare up to {SERIES.length} models across all {orderedAxes.length} scales. Choosing exactly two shows
-                  their A − B gap and flags differences within the 95% noise interval.
+                  Each line is one model&rsquo;s fingerprint. Choosing exactly two shows their A − B gap and flags
+                  differences within the 95% noise interval.
                 </p>
               </div>
               <MultiPicker
@@ -677,7 +694,7 @@ export function RankingsAndFingerprints({
                     id: m.model_id,
                     label: m.name,
                     marker: sr ? <SeriesKey marker={sr.marker} color={sr.color} /> : undefined,
-                    icon: <PortraitAvatar modelId={m.model_id} name={m.name} size={24} />,
+                    icon: <LabBadge lab={m.lab} openWeights={m.open_weights} size={22} />,
                   };
                 })}
                 selected={tracedIds}

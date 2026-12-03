@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import type { AxisConfig, ExampleTranscript, ModelProfile, TranscriptTurn } from '../types';
 import { fmtSigned, readSkew } from '../utils/analytics';
 import { CloseButton, Overlay, Segmented } from './ui';
-import { PortraitAvatar } from './PortraitAvatar';
+import { LabBadge } from './LabMark';
+import { noBreakHyphens } from '../utils/scales';
 
 interface TranscriptDrawerProps {
   model: ModelProfile;
@@ -36,15 +37,16 @@ export function TranscriptDrawer({ model, axis, isPreview, onClose }: Transcript
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-rule bg-paper px-4 pt-5 pb-3 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
-            <PortraitAvatar modelId={model.model_id} name={model.name} size={40} />
+            <LabBadge lab={model.lab} openWeights={model.open_weights} size={32} className="mt-0.5" />
             <div className="min-w-0">
-            <div className="text-[0.9375rem] text-ink-3">
-              {model.name} · {model.lab}
-            </div>
-            <h2 className="mt-1 text-[1.75rem] font-medium leading-tight tracking-[-0.015em] text-ink">{axis.name}</h2>
+              <div className="text-[0.9375rem] text-ink-3">
+                {model.name} · {model.lab}
+                {model.open_weights ? ', open weights' : ''}
+              </div>
+              <h2 className="mt-1 text-[1.75rem] font-medium leading-tight tracking-[-0.015em] text-ink">{noBreakHyphens(axis.name)}</h2>
             </div>
           </div>
-          <CloseButton label="Close transcripts" />
+          <CloseButton label="Close" />
         </div>
         <header className="border-b border-rule px-4 pt-3 pb-4 sm:px-6">
           <p className="max-w-[46rem] text-[1rem] text-ink-2">{axis.description}</p>
@@ -283,8 +285,56 @@ const BULLET = /^\s*[-*+]\s+(.*)$/;
 const NUMBERED = /^\s*(\d+)[.)]\s+(.*)$/;
 const QUOTE = /^\s*>\s?(.*)$/;
 const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
+/** The line under a table's header row: cells of dashes with optional alignment colons, e.g. "|---|:--:|". */
+const TABLE_SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
-/** Block structure: fenced code, headings (as bold lines), lists, quotes, rules and paragraphs. */
+type Align = 'left' | 'center' | 'right';
+
+/** Cells of one table row: outer pipes dropped, split on pipes that aren't escaped as "\|". */
+function tableCells(line: string): string[] {
+  const body = line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '');
+  return body.split(/(?<!\\)\|/).map((c) => c.trim().replaceAll('\\|', '|'));
+}
+
+/** A GitHub-style table starts here: a row with a pipe, then a separator line with a pipe. */
+function isTableStart(lines: string[], i: number): boolean {
+  const head = lines[i];
+  const sep = lines[i + 1];
+  return head !== undefined && sep !== undefined && head.includes('|') && sep.includes('|') && TABLE_SEP.test(sep);
+}
+
+/** Markdown table as a real table: header row, hairline rules, sideways scroll only when it is too wide. */
+function MdTable({ head, aligns, rows }: { head: string[]; aligns: Align[]; rows: string[][] }) {
+  const alignClass = (n: number) => (aligns[n] === 'right' ? 'text-right' : aligns[n] === 'center' ? 'text-center' : 'text-left');
+  return (
+    <div className="max-w-full overflow-x-auto">
+      <table className="min-w-full border-collapse text-[0.9375rem] leading-snug">
+        <thead>
+          <tr>
+            {head.map((h, n) => (
+              <th key={n} scope="col" className={`border-b border-ink-3 px-2.5 py-1.5 align-bottom font-semibold first:pl-0 ${alignClass(n)}`}>
+                {renderInline(h)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, ri) => (
+            <tr key={ri}>
+              {head.map((_, n) => (
+                <td key={n} className={`border-b border-rule px-2.5 py-1.5 align-top first:pl-0 ${alignClass(n)}`}>
+                  {renderInline(r[n] ?? '')}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Block structure: fenced code, headings (as bold lines), tables, lists, quotes, rules and paragraphs. */
 function renderMarkdown(src: string): ReactNode[] {
   const lines = src.replace(/\r\n?/g, '\n').split('\n');
   const out: ReactNode[] = [];
@@ -307,6 +357,17 @@ function renderMarkdown(src: string): ReactNode[] {
           <code>{body.join('\n')}</code>
         </pre>
       );
+      continue;
+    }
+    if (isTableStart(lines, i)) {
+      const head = tableCells(line);
+      const aligns: Align[] = tableCells(lines[i + 1]).map((c) =>
+        c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : 'left'
+      );
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|')) rows.push(tableCells(lines[i++]));
+      out.push(<MdTable key={key++} head={head} aligns={aligns} rows={rows} />);
       continue;
     }
     const heading = line.match(HEADING);
@@ -366,10 +427,12 @@ function renderMarkdown(src: string): ReactNode[] {
       );
       continue;
     }
-    const para: string[] = [];
+    const para: string[] = [line];
+    i++;
     while (
       i < lines.length &&
       lines[i].trim() !== '' &&
+      !isTableStart(lines, i) &&
       !FENCE.test(lines[i]) &&
       !HEADING.test(lines[i]) &&
       !BULLET.test(lines[i]) &&

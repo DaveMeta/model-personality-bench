@@ -125,23 +125,17 @@ export function columnDivergingCell(val: number, med: number, span: number): { b
 }
 
 /**
- * Bertin proportional-circle encoding (H2): radius from 5.5 to 17.5px + editorial tone.
- * Text only fits inside when radius >= 13.5px; smaller circles reveal exact number on hover.
+ * Display only: hyphens become non-breaking hyphens (U+2011), so "Non-Paternalism" never breaks as "Non-" /
+ * "Paternalism" in a heading or column head. The data keeps its plain hyphens.
  */
-export function bertinCircleStyle(val: number, med: number): {
-  r: number;
-  fill: string;
-  fitsInside: boolean;
-} {
-  const t = Math.max(0, Math.min(1, (val - 25) / 75));
-  const r = 5.5 + t * 12;
-  const fill =
-    val < 70
-      ? '#b5472a'
-      : val < med - 3
-        ? '#d48263'
-        : val >= med + 3
-          ? '#1b5e63'
-          : '#6f9698';
-  return { r, fill, fitsInside: r >= 13.5 };
+export function noBreakHyphens(text: string): string {
+  return text.replaceAll('-', '\u2011');
+}
+
+/**
+ * Display only: a model name that never breaks across lines (non-breaking spaces and hyphens), so a title wraps
+ * between names, never inside one ("Claude Fable" / "5.2"). Model names are short enough to fit any card.
+ */
+export function displayModelName(name: string): string {
+  return noBreakHyphens(name).replaceAll(' ', '\u00a0');
 }

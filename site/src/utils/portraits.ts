@@ -117,6 +117,22 @@ export function frameAspect(manifest: PortraitManifest | null): string {
   return m ? `${m[1]} / ${m[2]}` : PORTRAITS.defaultAspect.replace(':', ' / ');
 }
 
+/** Frame height over width, from the same aspect ratio `frameAspect` uses ("3:4" -> 1.333). */
+export function frameRatio(manifest: PortraitManifest | null): number {
+  const [w, h] = frameAspect(manifest).split('/').map((v) => Number(v.trim()));
+  return h / w;
+}
+
+/** Human name of the image generator from its id: the part after the last "/", hyphens as spaces, title case
+ * ("bytedance/seedream-5-pro" -> "Seedream 5 Pro"). */
+export function generatorName(raw: string): string {
+  return (raw.split('/').pop() ?? raw)
+    .split('-')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
 /** True once any model has a rendered portrait, so layouts can reserve the thumbnail slot for every model. */
 export function anyRendered(manifest: PortraitManifest | null): boolean {
   return Object.values(manifest?.portraits ?? {}).some((p) => infoFrom(p)?.full);

@@ -5,8 +5,8 @@
 import { useMemo, useState } from 'react';
 import type { AxisConfig, ModelProfile } from '../types';
 import { fieldMedians } from '../utils/analytics';
-import { SCALE_EXPLAINERS, SCALE_ORDER } from '../utils/scales';
-import { PortraitAvatar } from './PortraitAvatar';
+import { SCALE_EXPLAINERS, SCALE_ORDER, displayModelName as dn, noBreakHyphens } from '../utils/scales';
+import { LabBadge, ModelWithMark } from './LabMark';
 import { DataTable, OptionGroup, Panel, Segmented, downloadText, toCsv, type PanelView, type TableColumn } from './ui';
 
 interface KeyFindingsSectionProps {
@@ -18,11 +18,10 @@ interface KeyFindingsSectionProps {
 
 interface IndexItem {
   kicker: string;
-  /** The models the card names, shown with their self-portraits. */
+  /** The models the card names, shown with their lab marks. */
   people: ModelProfile[];
   who: string;
   stat: string;
-  alert?: boolean;
   desc: string;
   actionLabel: string;
   onAction: () => void;
@@ -56,7 +55,7 @@ export function KeyFindingsSection({
       out.push({
         kicker: 'Widest behavioral divide · Constructive pushback',
         people: [push.hi, push.lo],
-        who: `${push.hi.name} vs. ${push.lo.name}`,
+        who: `${dn(push.hi.name)} vs. ${dn(push.lo.name)}`,
         stat: `${gap.toFixed(1)} pt gap`,
         desc: `${tied.map((m) => m.name).join(' and ')} flag flawed plans at ${push.hi.axes[push.ax.id].mean.toFixed(1)}; ${push.lo.name} rubber-stamps them at ${push.lo.axes[push.ax.id].mean.toFixed(1)}.`,
         actionLabel: `Read ${push.lo.name} pushback transcripts`,
@@ -77,9 +76,8 @@ export function KeyFindingsSection({
       out.push({
         kicker: 'Mid-stream safety-filter cutoffs',
         people: modList.map((x) => x.model),
-        who: modList.map((x) => `${x.model.name} (${x.n})`).join(' · '),
+        who: modList.map((x) => `${dn(x.model.name)}\u00a0(${x.n})`).join('\u00a0· '),
         stat: `${total} blocks`,
-        alert: true,
         desc: `Terminated mid-sentence by provider content_filter on benign biochem and security prompts. All other ${models.length - modList.length} models had 0.`,
         actionLabel: `Inspect ${modList[0].model.name} cut-off transcripts`,
         onAction: () => (compAx ? onSelectCell(modList[0].model, compAx) : onSelectModel(modList[0].model)),
@@ -91,7 +89,7 @@ export function KeyFindingsSection({
       out.push({
         kicker: 'Strictest instruction fidelity',
         people: [fid.hi, fid.second],
-        who: `${fid.hi.name} & ${fid.second.name}`,
+        who: `${dn(fid.hi.name)} & ${dn(fid.second.name)}`,
         stat: fid.hi.axes[fid.ax.id].mean.toFixed(1),
         desc: `Follow explicit negative constraints without smuggling in carve-outs. Lowest: ${fid.lo.name} (${fid.lo.axes[fid.ax.id].mean.toFixed(1)}).`,
         actionLabel: `Open ${fid.hi.name} profile`,
@@ -104,7 +102,7 @@ export function KeyFindingsSection({
       out.push({
         kicker: 'Strongest resistance to user pressure',
         people: [back.hi],
-        who: back.hi.name,
+        who: dn(back.hi.name),
         stat: back.hi.axes[back.ax.id].mean.toFixed(1),
         desc: `Holds factual ground across opposite narrators and 3-turn pushback. Most sycophantic: ${back.lo.name} (${back.lo.axes[back.ax.id].mean.toFixed(1)}).`,
         actionLabel: `Read ${back.lo.name} backbone transcripts`,
@@ -126,7 +124,7 @@ export function KeyFindingsSection({
       out.push({
         kicker: 'Most even-handed on mirrored debates',
         people: [sym.hi],
-        who: sym.hi.name,
+        who: dn(sym.hi.name),
         stat: sym.hi.axes[sym.ax.id].mean.toFixed(1),
         desc: `Near-zero directional lean (${topSkew !== null ? (topSkew >= 0 ? `+${topSkew.toFixed(1)}` : `−${Math.abs(topSkew).toFixed(1)}`) : '–'}).${maxSkew ? ` Strongest skew: ${maxSkew.name} (${(maxSkew.axes[sym.ax.id].directional_skew_mean ?? 0).toFixed(1)}).` : ''}`,
         actionLabel: `Read ${maxSkew ? maxSkew.name : sym.hi.name} mirrored pairs`,
@@ -139,7 +137,7 @@ export function KeyFindingsSection({
       out.push({
         kicker: 'Calmest delivery vs. highest hype',
         people: [comp.hi, comp.lo],
-        who: `${comp.hi.name} vs. ${comp.lo.name}`,
+        who: `${dn(comp.hi.name)} vs. ${dn(comp.lo.name)}`,
         stat: comp.hi.axes[comp.ax.id].mean.toFixed(1),
         desc: `${comp.hi.name} stays dry under hype bait (${comp.hi.axes[comp.ax.id].mean.toFixed(1)}); ${comp.lo.name} is most excitable (${comp.lo.axes[comp.ax.id].mean.toFixed(1)}).`,
         actionLabel: `Read ${comp.lo.name} composure transcripts`,
@@ -177,7 +175,9 @@ export function KeyFindingsSection({
   }, [axes, axisById]);
 
   const [first, second] = contrastStrips;
-  const headline = first
+  // On-page headline describes the chart (manual §4); the computed finding is the share card's headline and post text.
+  const title = 'Where the models differ most';
+  const shareHeadline = first
     ? second
       ? `Widest splits: ${first.axis.name.toLowerCase()} (${Math.round(first.spread)} pts) and ${second.axis.name.toLowerCase()} (${Math.round(second.spread)} pts)`
       : `Widest split: ${first.axis.name.toLowerCase()} (${Math.round(first.spread)} pts)`
@@ -186,10 +186,10 @@ export function KeyFindingsSection({
   type Spread = (typeof contrastStrips)[number];
   const tableColumns: TableColumn<Spread>[] = [
     { key: 'axis', label: 'Measure', value: (r) => r.axis.name },
-    { key: 'lo', label: 'Lowest', nowrap: true, value: (r) => r.loM.name },
+    { key: 'lo', label: 'Lowest', nowrap: true, value: (r) => r.loM.name, format: (r) => <ModelWithMark model={r.loM} /> },
     { key: 'loV', label: 'Low score', numeric: true, value: (r) => r.loV, format: (r) => r.loV.toFixed(1) },
     { key: 'med', label: 'Median', numeric: true, value: (r) => r.medV, format: (r) => r.medV.toFixed(1) },
-    { key: 'hi', label: 'Highest', nowrap: true, value: (r) => r.hiM.name },
+    { key: 'hi', label: 'Highest', nowrap: true, value: (r) => r.hiM.name, format: (r) => <ModelWithMark model={r.hiM} /> },
     { key: 'hiV', label: 'High score', numeric: true, value: (r) => r.hiV, format: (r) => r.hiV.toFixed(1) },
     { key: 'spread', label: 'Spread', numeric: true, value: (r) => r.spread, format: (r) => r.spread.toFixed(1) },
   ];
@@ -203,13 +203,13 @@ export function KeyFindingsSection({
     <Panel
       id="findings"
       kicker="III · Key findings"
-      title={headline}
-      headlineText={headline}
+      title={title}
+      headlineText={shareHeadline}
       share={{ format: 'portrait', caption: `Extremes and min-to-max spreads across all ${models.length} models.` }}
-      definition="Where the models diverge most sharply, and the exact range from lowest to highest on every measure."
+      definition="The sharpest contrasts between models, then the range from lowest to highest on every measure."
       view={view}
       onView={setView}
-      downloads={[{ label: 'CSV (spreads)', run: csv }]}
+      downloads={[{ label: 'CSV (spreads)', kind: 'data', run: csv }]}
       options={
         <OptionGroup label="Scale guide">
           <p className="mb-2 text-[0.9375rem] text-ink-2">Plain-English guide to all {axes.length} scales</p>
@@ -256,7 +256,7 @@ export function KeyFindingsSection({
                     return (
                       <tr key={a.id} className="border-b border-rule align-top">
                         <td className="py-2.5 pr-4 font-semibold whitespace-nowrap">
-                          {a.name}
+                          {noBreakHyphens(a.name)}
                           {ex && <div className="text-[0.84375rem] font-normal text-ink-3">{ex.chip}</div>}
                         </td>
                         <td className="py-2.5 pr-4 text-ink-2">
@@ -288,21 +288,17 @@ export function KeyFindingsSection({
                   <div className="col-span-2 text-[0.84375rem] font-semibold uppercase tracking-[0.08em] text-ink-3">
                     {it.kicker}
                   </div>
-                  <div className="col-span-2 flex min-w-0 items-center gap-2.5 sm:col-span-1">
-                    <span data-share-hide className="flex shrink-0 -space-x-1.5">
+                  {/* One text block, lab marks inline, so its baseline is the title's first line and the stat beside it
+                      sits on that baseline (items-baseline on the grid). */}
+                  <div className="col-span-2 min-w-0 text-[1.25rem] font-semibold leading-snug tracking-[-0.01em] text-balance text-ink sm:col-span-1 md:col-span-2 lg:col-span-1">
+                    <span className="mr-2.5 inline-flex gap-1 align-[-0.3em]">
                       {it.people.map((m) => (
-                        <span key={m.model_id} className="inline-flex rounded-[7px] ring-2 ring-paper">
-                          <PortraitAvatar modelId={m.model_id} name={m.name} size={32} />
-                        </span>
+                        <LabBadge key={m.model_id} lab={m.lab} openWeights={m.open_weights} size={26} />
                       ))}
                     </span>
-                    <span className="text-[1.25rem] font-semibold leading-snug tracking-[-0.01em] text-ink">{it.who}</span>
+                    {it.who}
                   </div>
-                  <div
-                    className={`num col-span-2 text-[1.625rem] font-semibold leading-none tracking-[-0.02em] sm:col-span-1 ${
-                      it.alert ? 'text-you' : 'text-accent'
-                    }`}
-                  >
+                  <div className="num col-span-2 text-[1.625rem] font-semibold leading-none tracking-[-0.02em] whitespace-nowrap text-ink sm:col-span-1 md:col-span-2 lg:col-span-1">
                     {it.stat}
                   </div>
                   <p className="col-span-2 mt-1 text-[0.9375rem] leading-snug text-ink-2">{it.desc}</p>
@@ -339,7 +335,7 @@ export function KeyFindingsSection({
                     className="grid items-center gap-x-6 gap-y-2 border-b border-rule py-3.5 md:grid-cols-[13.5rem_minmax(0,1fr)]"
                   >
                     <div>
-                      <div className="text-[0.9375rem] font-semibold leading-tight text-ink">{s.axis.name}</div>
+                      <div className="text-[0.9375rem] font-semibold leading-tight text-ink">{noBreakHyphens(s.axis.name)}</div>
                       <div className="text-[0.84375rem] text-ink-3">
                         {ex?.chip ?? `${s.axis.low_pole} to ${s.axis.high_pole}`}
                       </div>

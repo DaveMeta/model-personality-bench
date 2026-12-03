@@ -1,10 +1,11 @@
 /**
- * Hero (manual §4, Ora-style): brand line and nav, a centred H1 and lede, large stats from the data, and the
- * Roman-numeral index. The self-portraits float around the headline as a constellation on wide screens and
- * become a horizontal strip on narrower ones.
+ * Hero (manual §4, Ora-style; David, 2026-12-02): the brand line and a centred H1, nothing else. The sticky section
+ * nav below the hero is the only menu. The self-portraits float around the headline as a constellation on wide
+ * screens and become a horizontal strip on narrower ones. Motion per manual §8, off under reduced motion.
  */
 import type { LeaderboardPayload, ModelProfile } from '../types';
-import { frameAspect, initials, PORTRAITS, portraitFor, useManifest } from '../utils/portraits';
+import { useState } from 'react';
+import { frameAspect, frameRatio, initials, PORTRAITS, portraitFor, useManifest } from '../utils/portraits';
 import { useElementWidth } from './ui';
 
 /** Page sections in order, with the numerals the chart kickers use too. */
@@ -18,44 +19,93 @@ export const PAGE_SECTIONS = [
   { id: 'method', numeral: 'VII', label: 'Method & data' },
 ] as const;
 
-export const TOP_NAV = [
-  { id: 'collection', label: 'Collection' },
-  { id: 'heatmap', label: 'Charts' },
-  { id: 'find-your-model', label: 'Find yours' },
-  { id: 'method', label: 'Method' },
-] as const;
-
 /**
  * Constellation layout. Each slot is on one side of the text block; `fx` places it across that side's free zone
  * (0 = next to the text, 1 = at the page edge), `w` is its width when the zone is `zoneDesign` px wide (frames
- * scale with the zone), `y` its top in px. Positions are fixed, so every render is the same. Slots were laid out
- * so no two frames on a side share both a horizontal and a vertical range.
+ * scale with the zone), `y` its top in px from the top of the portrait area. Positions are fixed, so every render
+ * is the same. On each side no two frames share both a horizontal and a vertical range, with at least 20px between
+ * neighbours, so the float drift (at most `FLOAT.maxAmp` px each) never makes them touch the text or each other.
  */
 const CONSTELLATION = {
   minWidth: 1320,
   maxWidth: 1440,
-  height: 960,
+  /** Height of the portrait area; the H1 is centred vertically inside it. */
+  height: 640,
+  padTop: 20,
+  padBottom: 36,
   textHalf: 370,
   textGap: 20,
-  edge: 16,
-  zoneDesign: 322,
+  /** Smallest gap between a frame and the viewport edge, drift included (the float amplitude is added on top). */
+  edge: 40,
+  /** A frame whose bottom sits within this many px of the area's foot shows its name tooltip above it, so the
+   * tooltip never slides under the sticky nav. */
+  tipFlipZone: 90,
+  zoneDesign: 314,
   slots: [
-    { side: 'L', fx: 0.05, w: 130, y: 40 },
-    { side: 'R', fx: 0.1, w: 110, y: 10 },
-    { side: 'L', fx: 1, w: 160, y: 0 },
-    { side: 'R', fx: 0.9, w: 150, y: 60 },
-    { side: 'L', fx: 0.2, w: 100, y: 250 },
-    { side: 'R', fx: 0, w: 140, y: 230 },
-    { side: 'L', fx: 0.95, w: 120, y: 270 },
-    { side: 'R', fx: 1, w: 100, y: 310 },
-    { side: 'L', fx: 0, w: 150, y: 430 },
-    { side: 'R', fx: 0.55, w: 125, y: 480 },
-    { side: 'L', fx: 0.85, w: 95, y: 480 },
-    { side: 'R', fx: 0, w: 90, y: 690 },
-    { side: 'L', fx: 0.6, w: 140, y: 670 },
-    { side: 'R', fx: 1, w: 155, y: 680 },
+    { side: 'L', fx: 0.05, w: 100, y: 20 },
+    { side: 'R', fx: 0.1, w: 92, y: 0 },
+    { side: 'L', fx: 1, w: 120, y: 0 },
+    { side: 'R', fx: 0.9, w: 116, y: 40 },
+    { side: 'L', fx: 0.25, w: 86, y: 205 },
+    { side: 'R', fx: 0, w: 110, y: 180 },
+    { side: 'L', fx: 0.95, w: 104, y: 190 },
+    { side: 'R', fx: 1, w: 90, y: 240 },
+    { side: 'L', fx: 0, w: 116, y: 380 },
+    { side: 'R', fx: 0.45, w: 100, y: 390 },
+    { side: 'L', fx: 0.9, w: 90, y: 360 },
+    { side: 'R', fx: 0, w: 76, y: 534 },
+    { side: 'L', fx: 0.6, w: 84, y: 500 },
+    { side: 'R', fx: 1, w: 96, y: 420 },
   ],
 } as const;
+
+/**
+ * Hero motion (manual §8). Text rises in sequence, portraits fade in staggered, then each portrait drifts on its own
+ * slow loop. Every value per portrait comes from its index, so the motion is the same on every visit.
+ */
+const MOTION = {
+  textStepMs: 120,
+  textDurMs: 560,
+  portraitStartMs: 300,
+  portraitStepMs: 40,
+  portraitDurMs: 600,
+} as const;
+const FLOAT = { minDurS: 6, maxDurS: 10, minAmp: 4, maxAmp: 6 } as const;
+
+function floatStyle(i: number): React.CSSProperties {
+  const span = FLOAT.maxDurS - FLOAT.minDurS;
+  const dur = FLOAT.minDurS + ((i * 7) % 9) * (span / 8);
+  const amp = FLOAT.minAmp + (i % (FLOAT.maxAmp - FLOAT.minAmp + 1));
+  const angle = i * 2.39996; // golden angle: neighbouring portraits drift in unrelated directions
+  return {
+    '--fx': `${(Math.cos(angle) * amp).toFixed(2)}px`,
+    '--fy': `${(Math.sin(angle) * amp).toFixed(2)}px`,
+    animationDuration: `${dur.toFixed(2)}s`,
+    animationDelay: `${(-((i * 1.37) % dur)).toFixed(2)}s`,
+  } as React.CSSProperties;
+}
+
+const textIn = (step: number): React.CSSProperties => ({
+  animationDelay: `${step * MOTION.textStepMs}ms`,
+  animationDuration: `${MOTION.textDurMs}ms`,
+});
+const portraitIn = (i: number): React.CSSProperties => ({
+  animationDelay: `${MOTION.portraitStartMs + i * MOTION.portraitStepMs}ms`,
+  animationDuration: `${MOTION.portraitDurMs}ms`,
+});
+
+const HERO_CSS = `
+@keyframes mpb-hero-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes mpb-hero-pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes mpb-hero-float { 0%, 100% { translate: 0 0; } 50% { translate: var(--fx) var(--fy); } }
+.mpb-hero-rise { animation-name: mpb-hero-rise; animation-timing-function: cubic-bezier(.2,.7,.2,1); animation-fill-mode: both; }
+.mpb-hero-pop { animation-name: mpb-hero-pop; animation-timing-function: cubic-bezier(.2,.7,.2,1); animation-fill-mode: both; }
+.mpb-hero-float { animation-name: mpb-hero-float; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+.mpb-hero-float:hover, .mpb-hero-float:focus-within { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .mpb-hero-rise, .mpb-hero-pop, .mpb-hero-float { animation: none !important; }
+}
+`;
 
 /** Strip frame widths under the constellation breakpoint. */
 const STRIP = { narrow: 144, wide: 156 } as const;
@@ -79,37 +129,6 @@ export const edgeFade: React.CSSProperties = {
   WebkitMaskImage: 'linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent)',
 };
 
-export function BrandBar({ onNav, onHome }: { onNav?: (id: string) => void; onHome?: () => void }) {
-  return (
-    <div className="flex items-center justify-between gap-6 py-[22px] text-[0.9375rem] font-semibold">
-      {onHome ? (
-        <button type="button" onClick={onHome} className="text-ink hover:underline hover:underline-offset-4">
-          Model Personality Bench
-        </button>
-      ) : (
-        <span>Model Personality Bench</span>
-      )}
-      {onNav && (
-        <nav aria-label="Main" className="hidden gap-[26px] font-medium min-[820px]:flex">
-          {TOP_NAV.map((n) => (
-            <a
-              key={n.id}
-              href={`#${n.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                onNav(n.id);
-              }}
-              className="text-ink no-underline hover:underline hover:decoration-coral hover:decoration-2 hover:underline-offset-[6px]"
-            >
-              {n.label}
-            </a>
-          ))}
-        </nav>
-      )}
-    </div>
-  );
-}
-
 /**
  * One self-portrait in the manifest's frame shape: the image when rendered, otherwise the one placeholder used
  * everywhere: card-soft with the model's initials and its status line ("Portrait coming", or why there is none).
@@ -128,6 +147,9 @@ export function PortraitFrame({
   const manifest = useManifest();
   const p = portraitFor(manifest, model);
   const src = size === 'lg' ? p.info?.md : p.info?.thumb;
+  // The large frame shows the cached thumb, blurred, until the md image has loaded, then fades the md in.
+  const under = size === 'lg' ? p.info?.thumb : null;
+  const [loaded, setLoaded] = useState<string | null>(null);
   const text = {
     xs: { initials: 'text-[1rem]', line: 'text-[0.84375rem]' },
     sm: { initials: 'text-[1.5rem]', line: 'text-[0.84375rem]' },
@@ -135,13 +157,28 @@ export function PortraitFrame({
   }[size];
   return (
     <div className={`relative w-full overflow-hidden bg-card-soft ${rounded}`} style={{ aspectRatio: frameAspect(manifest) }}>
+      {under && (
+        <img
+          src={under}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          className="absolute inset-0 h-full w-full scale-105 object-cover blur-md"
+          style={{ objectPosition: PORTRAITS.objectPosition }}
+        />
+      )}
       {src ? (
         <img
+          ref={(img) => {
+            // A cached image can finish before React attaches onLoad.
+            if (under && img?.complete && img.naturalWidth > 0 && loaded !== src) setLoaded(src);
+          }}
           src={src}
           alt={`Self-portrait of ${model.name}, painted from the prompt it wrote about itself`}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
-          className="absolute inset-0 h-full w-full object-cover"
+          onLoad={under ? () => setLoaded(src) : undefined}
+          className={`absolute inset-0 h-full w-full object-cover ${under ? `transition-opacity duration-[160ms] ${loaded === src ? 'opacity-100' : 'opacity-0'}` : ''}`}
           style={{ objectPosition: PORTRAITS.objectPosition }}
         />
       ) : (
@@ -168,84 +205,45 @@ export function SelfPortraitLabel() {
 interface HeroProps {
   data: LeaderboardPayload;
   onOpenModel: (m: ModelProfile) => void;
-  onNav: (id: string) => void;
 }
 
-export function Hero({ data, onOpenModel, onNav }: HeroProps) {
+export function Hero({ data, onOpenModel }: HeroProps) {
   const { models } = data;
-  const meta = data.run_metadata;
+  const C = CONSTELLATION;
   const [ref, width] = useElementWidth<HTMLDivElement>(0);
-  const constellation = width >= CONSTELLATION.minWidth && models.length <= CONSTELLATION.slots.length;
-  const responses = models.reduce((sum, m) => sum + Object.values(m.axes).reduce((s, a) => s + a.n_samples, 0), 0);
-  const stats = [
-    { value: models.length, label: 'models' },
-    ...(meta ? [{ value: meta.probes_total, label: 'tasks' }] : []),
-    ...(responses > 0 ? [{ value: responses, label: 'scored responses' }] : []),
-  ];
-
-  const column = 'relative mx-auto px-4 text-center min-[820px]:px-9';
+  const constellation = width >= C.minWidth && models.length <= C.slots.length;
 
   return (
     <header>
-      <div className="mx-auto max-w-[1240px] px-4 min-[820px]:px-9">
-        <BrandBar onNav={onNav} />
-      </div>
+      <style>{HERO_CSS}</style>
       <div
         ref={ref}
-        className="relative mx-auto"
-        style={{ maxWidth: CONSTELLATION.maxWidth, minHeight: constellation ? CONSTELLATION.height : undefined }}
+        className="relative mx-auto flex flex-col justify-center"
+        style={{
+          maxWidth: C.maxWidth,
+          minHeight: constellation ? C.height + C.padTop + C.padBottom : undefined,
+          paddingTop: constellation ? C.padTop : undefined,
+          paddingBottom: constellation ? C.padBottom : undefined,
+        }}
       >
         {constellation && <Constellation models={models} width={width} onOpenModel={onOpenModel} />}
 
-        <div className={column} style={{ maxWidth: CONSTELLATION.textHalf * 2 }}>
-          <Kicker className="justify-center pt-10 min-[820px]:pt-16">Model Personality Bench</Kicker>
-          <h1 className="mt-4 text-[3.25rem] font-medium leading-[0.98] tracking-[-0.035em] text-ink min-[820px]:text-[5.5rem]">
+        <div
+          className={`relative mx-auto px-4 text-center min-[820px]:px-9 ${constellation ? '' : 'pt-10 min-[820px]:pt-14'}`}
+          style={{ maxWidth: C.textHalf * 2 }}
+        >
+          <div className="mpb-hero-rise" style={textIn(0)}>
+            <Kicker className="justify-center">Model Personality Bench</Kicker>
+          </div>
+          <h1
+            className="mpb-hero-rise mt-4 text-[3.25rem] font-medium leading-[0.98] tracking-[-0.035em] text-ink min-[820px]:text-[5.5rem]"
+            style={textIn(1)}
+          >
             The personalities of {models.length} leading AI models, charted
           </h1>
-          <p className="mx-auto mt-6 max-w-[34rem] text-[1.1875rem] leading-[1.45] text-ink-2 min-[820px]:text-[1.3125rem]">
-            Measured from {meta ? `${meta.probes_total} real tasks` : 'real tasks'}, not self-report quizzes. Every score links
-            to the transcripts behind it.
-          </p>
         </div>
 
         {!constellation && <Strip models={models} narrow={width < 820} onOpenModel={onOpenModel} />}
-
-        <div className={`${column} pb-14 min-[820px]:pb-20`} style={{ maxWidth: CONSTELLATION.textHalf * 2 }}>
-          <dl className={`flex flex-wrap justify-center gap-x-6 gap-y-6 min-[820px]:gap-x-12 ${constellation ? 'mt-14' : 'mt-2'}`}>
-            {stats.map((st) => (
-              <div key={st.label}>
-                <dt className="sr-only">{st.label}</dt>
-                <dd className="m-0">
-                  <span className="num block text-[2.75rem] font-light leading-none tracking-[-0.03em] text-ink min-[820px]:text-[4.5rem]">
-                    {st.value.toLocaleString('en-US')}
-                  </span>
-                  <span aria-hidden="true" className="mt-2 block text-[1rem] text-ink-3">
-                    {st.label}
-                  </span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <nav aria-label="On this page" className="mt-12">
-            <ol className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-[1rem] font-medium">
-              {PAGE_SECTIONS.map((s) => (
-                <li key={s.id}>
-                  <a
-                    href={`#${s.id}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNav(s.id);
-                    }}
-                    className="text-ink no-underline hover:underline hover:decoration-coral hover:decoration-2 hover:underline-offset-4"
-                  >
-                    <span className="num mr-1.5 text-ink-3">{s.numeral}</span>
-                    {s.label}
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </nav>
-        </div>
       </div>
     </header>
   );
@@ -254,38 +252,46 @@ export function Hero({ data, onOpenModel, onNav }: HeroProps) {
 function Constellation({ models, width, onOpenModel }: { models: ModelProfile[]; width: number; onOpenModel: (m: ModelProfile) => void }) {
   const C = CONSTELLATION;
   const half = width / 2;
-  const zone = half - C.textHalf - C.textGap - C.edge;
+  const zone = half - C.textHalf - C.textGap - C.edge - FLOAT.maxAmp;
   const scale = zone / C.zoneDesign;
   const manifest = useManifest();
+  const ratio = frameRatio(manifest);
   return (
-    <div aria-label="Self-portraits" className="absolute inset-x-0 top-0" style={{ height: C.height }}>
+    <div aria-label="Self-portraits" className="absolute inset-x-0" style={{ top: C.padTop, height: C.height }}>
       {models.map((m, i) => {
         const slot = C.slots[i];
         const w = Math.round(slot.w * scale);
         const offset = C.textHalf + C.textGap + slot.fx * (zone - w);
         const left = slot.side === 'L' ? half - offset - w : half + offset;
         const rendered = Boolean(portraitFor(manifest, m).info?.thumb);
+        const tipAbove = slot.y + w * ratio > C.height - C.tipFlipZone;
         return (
-          <button
+          <div
             key={m.model_id}
-            type="button"
-            onClick={() => onOpenModel(m)}
-            aria-label={`${rendered ? 'Self-portrait of ' : ''}${m.name}: open its page`}
-            className={`group absolute block rounded-[6px] text-left transition-shadow duration-100 hover:z-20 focus-visible:z-20 ${
-              rendered ? 'shadow-[0_8px_24px_rgba(0,0,0,0.10)] hover:shadow-[0_12px_32px_rgba(0,0,0,0.18)]' : 'hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]'
-            }`}
-            style={{ left, top: slot.y, width: w }}
+            className="mpb-hero-pop absolute hover:z-20 focus-within:z-20"
+            style={{ left, top: slot.y, width: w, ...portraitIn(i) }}
           >
-            <PortraitFrame model={m} size="xs" eager rounded="rounded-[6px]" />
-            <span
-              className={`pointer-events-none absolute top-full z-20 mt-2 block whitespace-nowrap rounded-[8px] bg-paper px-3 py-2 leading-tight opacity-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100 ${
-                slot.side === 'L' ? 'left-0' : 'right-0'
-              }`}
-            >
-              {rendered && <SelfPortraitLabel />}
-              <span className="mt-0.5 block text-[0.9375rem] font-semibold text-ink">{m.name}</span>
-            </span>
-          </button>
+            <div className="mpb-hero-float" style={floatStyle(i)}>
+              <button
+                type="button"
+                onClick={() => onOpenModel(m)}
+                aria-label={`${rendered ? 'Self-portrait of ' : ''}${m.name}: open its profile`}
+                className={`group relative block w-full rounded-[6px] text-left transition-shadow duration-100 ${
+                  rendered ? 'shadow-[0_8px_24px_rgba(0,0,0,0.10)] hover:shadow-[0_12px_32px_rgba(0,0,0,0.18)]' : 'hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]'
+                }`}
+              >
+                <PortraitFrame model={m} size="xs" eager rounded="rounded-[6px]" />
+                <span
+                  className={`pointer-events-none absolute z-20 block whitespace-nowrap rounded-[8px] border border-[#cfcfcf] bg-paper px-3 py-2 leading-tight opacity-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100 ${
+                    tipAbove ? 'bottom-full mb-2' : 'top-full mt-2'
+                  } ${slot.side === 'L' ? 'left-0' : 'right-0'}`}
+                >
+                  {rendered && <SelfPortraitLabel />}
+                  <span className="mt-0.5 block text-[0.9375rem] font-semibold text-ink">{m.name}</span>
+                </span>
+              </button>
+            </div>
+          </div>
         );
       })}
     </div>
@@ -295,10 +301,10 @@ function Constellation({ models, width, onOpenModel }: { models: ModelProfile[];
 function Strip({ models, narrow, onOpenModel }: { models: ModelProfile[]; narrow: boolean; onOpenModel: (m: ModelProfile) => void }) {
   const w = narrow ? STRIP.narrow : STRIP.wide;
   return (
-    <div aria-label="Self-portraits" className={`${hscrollHidden} mt-10 mb-10`} style={edgeFade}>
+    <div aria-label="Self-portraits" className={`${hscrollHidden} mt-8 mb-8`} style={edgeFade}>
       <ul className="flex w-max gap-3 px-4 min-[820px]:px-9">
-        {models.map((m) => (
-          <li key={m.model_id} style={{ width: w }}>
+        {models.map((m, i) => (
+          <li key={m.model_id} className="mpb-hero-pop" style={{ width: w, ...portraitIn(i) }}>
             <StripItem model={m} onOpenModel={onOpenModel} />
           </li>
         ))}
@@ -310,7 +316,7 @@ function Strip({ models, narrow, onOpenModel }: { models: ModelProfile[]; narrow
 function StripItem({ model, onOpenModel }: { model: ModelProfile; onOpenModel: (m: ModelProfile) => void }) {
   const rendered = useHasPortrait(model);
   return (
-    <button type="button" onClick={() => onOpenModel(model)} className="group block w-full text-left" aria-label={`${model.name}: open its page`}>
+    <button type="button" onClick={() => onOpenModel(model)} className="group block w-full text-left" aria-label={`${model.name}: open its profile`}>
       <PortraitFrame model={model} rounded="rounded-[6px]" />
       <span className="mt-2 block leading-tight">
         {rendered && <SelfPortraitLabel />}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import type {
   AxisConfig,
   ModelProfile,
@@ -8,11 +9,13 @@ import type {
 } from '../types';
 import { buildWorkstyleFromAnswers, computeWorkstyleCompatibility, fieldMedians } from '../utils/analytics';
 import { DISPLAY } from '../config';
-import { PortraitAvatar } from './PortraitAvatar';
+import { noBreakHyphens } from '../utils/scales';
+import { LabBadge, ModelWithMark } from './LabMark';
 import {
   DataTable,
   Panel,
   Segmented,
+  Select,
   downloadText,
   toCsv,
   useElementWidth,
@@ -229,15 +232,16 @@ export function WorkstyleMatcher({
     stateText = 'your targets';
   }
 
-  /* Headline: the best fit for the current target (manual §4) */
+  /* Headline: describes the chart (manual §4). The best fit is the share card's headline and post text. */
+  const title = 'Rank the models against how you work';
   const forWhom = !effectiveSource
     ? firstPreset?.name ?? null
     : effectiveSource.kind === 'preset'
       ? matcher.presets.find((x) => x.id === effectiveSource.id)?.name ?? null
       : 'your answers';
-  const headline = best
+  const shareHeadline = best
     ? `Best fit for ${forWhom === 'your answers' ? 'how you work' : forWhom ?? 'your target'}: ${best.model.name}, fit ${best.fit.score.toFixed(1)} of 100`
-    : 'Which model fits how you work?';
+    : title;
 
   /* ---------------- downloads and table ---------------- */
 
@@ -265,9 +269,11 @@ export function WorkstyleMatcher({
       label: 'Model',
       value: (r) => r.model.name,
       format: (r) => (
-        <button type="button" className="text-left text-accent underline underline-offset-2" onClick={() => onSelectModel(r.model)}>
-          {r.model.name}
-        </button>
+        <ModelWithMark model={r.model}>
+          <button type="button" className="text-left text-accent underline underline-offset-2" onClick={() => onSelectModel(r.model)}>
+            {r.model.name}
+          </button>
+        </ModelWithMark>
       ),
     },
     { key: 'lab', label: 'Lab', value: (r) => r.model.lab },
@@ -288,13 +294,13 @@ export function WorkstyleMatcher({
     <Panel
       id="find-your-model"
       kicker="VI · Find your model"
-      title={headline}
-      headlineText={headline}
+      title={title}
+      headlineText={shareHeadline}
       share={{ format: 'portrait' }}
       definition="How close each model's scores sit to a target you set, as a fit from 0 to 100. 100 means the model matches every target exactly."
       view={view}
       onView={setView}
-      downloads={[{ label: 'CSV (ranking)', run: csv }]}
+      downloads={[{ label: 'CSV (ranking)', kind: 'data', run: csv }]}
       primary={
         profile ? (
           <Segmented
@@ -336,7 +342,7 @@ export function WorkstyleMatcher({
                   <>
                     <span className="text-ink-3">Best fit: </span>
                     <span className="inline-flex items-center gap-2 align-middle">
-                      <PortraitAvatar modelId={best.model.model_id} name={best.model.name} size={24} />
+                      <LabBadge lab={best.model.lab} openWeights={best.model.open_weights} size={22} />
                       <span className="font-semibold">{best.model.name}</span>
                     </span>{' '}
                     <span className="num font-semibold">{best.fit.score.toFixed(1)}</span>
@@ -348,7 +354,10 @@ export function WorkstyleMatcher({
               <GroupLabel>Start from</GroupLabel>
               <ul className="seg-list mt-2">
                 {matcher.presets.map((p) => {
-                  const on = effectiveSource?.kind === 'preset' && effectiveSource.id === p.id;
+                  // Until a choice is made the first preset drives the ranking, so it shows as selected.
+                  const on = effectiveSource
+                    ? effectiveSource.kind === 'preset' && effectiveSource.id === p.id
+                    : p.id === firstPreset?.id;
                   return (
                     <li key={p.id}>
                       <button
@@ -425,7 +434,7 @@ export function WorkstyleMatcher({
                       const t = profile.targets[axis.id];
                       return (
                         <div key={axis.id} className="contents">
-                          <dt className="text-ink-2">{axis.name}</dt>
+                          <dt className="text-ink-2">{noBreakHyphens(axis.name)}</dt>
                           <dd className="num text-right">
                             {t === undefined ? (
                               <span className="text-ink-3">not set</span>
@@ -488,7 +497,7 @@ export function WorkstyleMatcher({
                 ) : view === 'table' ? (
                   <DataTable caption="Fit of every model to your target" rows={ranked} columns={tableColumns} rowKey={(r) => r.model.model_id} initialSort={{ key: 'fit', desc: true }} />
                 ) : (
-                  <RankingPlot ranked={ranked} selectedId={showMath ? selected?.model.model_id ?? null : null} onSelect={selectRow} onProfile={onSelectModel} />
+                  <RankingPlot ranked={ranked} selectedId={showMath ? selected?.model.model_id ?? null : null} onProfile={onSelectModel} />
                 )}
               </div>
 
@@ -510,6 +519,8 @@ export function WorkstyleMatcher({
                 <div ref={mathRef}>
                   <TheMath
                     ranked={selected}
+                    all={ranked}
+                    onPick={selectRow}
                     profile={profile}
                     axes={axes}
                     formula={matcher.formula.description}
@@ -571,7 +582,7 @@ function TargetRow({
   return (
     <li className="border-b border-rule py-3 last:border-b-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className={`text-[1rem] font-semibold ${isSet ? 'text-ink' : 'text-ink-2'}`}>{axis.name}</span>
+        <span className={`text-[1rem] font-semibold ${isSet ? 'text-ink' : 'text-ink-2'}`}>{noBreakHyphens(axis.name)}</span>
         <span className="flex items-baseline gap-x-3">
           {!isSet && <span className="text-[0.9375rem] text-ink-3">not set, not counted</span>}
           {isSet && w <= 0 && <span className="text-[0.9375rem] text-ink-3">weight 0, not counted</span>}
@@ -675,23 +686,22 @@ function TargetRow({
 /* ------------------------------------------------------------------ */
 
 /**
- * Row layout. Under 640px: name and fit on one line, the plot full width below it, profile at the end.
- * From 640px: name, plot, fit and profile on one line, sharing columns through a subgrid.
+ * Row layout. Under 640px: name and fit on one line, the plot full width below it, the chevron at the end.
+ * From 640px: name, plot, fit and chevron on one line, sharing columns through a subgrid.
  */
 const ROW =
-  'grid grid-cols-[minmax(0,1fr)_3.25rem] gap-x-3 sm:grid-cols-[minmax(8rem,13rem)_minmax(0,1fr)_3rem_3.25rem] sm:items-center';
+  'grid grid-cols-[minmax(0,1fr)_1rem] gap-x-3 sm:grid-cols-[minmax(8rem,13rem)_minmax(0,1fr)_3rem_1rem] sm:items-center';
 const INNER = 'grid grid-cols-[minmax(0,1fr)_3rem] items-center gap-x-3 gap-y-0.5 sm:col-span-3 sm:grid-cols-subgrid';
 const PLOT = 'relative order-last col-span-2 block sm:order-none sm:col-span-1';
 
 function RankingPlot({
   ranked,
   selectedId,
-  onSelect,
   onProfile,
 }: {
   ranked: Ranked[];
+  /** The model whose math is open, shown as the selected row. */
   selectedId: string | null;
-  onSelect: (id: string) => void;
   onProfile: (m: ModelProfile) => void;
 }) {
   const min = DISPLAY.fitScaleMin;
@@ -748,18 +758,19 @@ function RankingPlot({
           const on = model.model_id === selectedId;
           const below = fit.score < min;
           return (
-            <li key={model.model_id} className={`${ROW} border-t border-[#f0f0f0] ${on ? 'bg-[#ebe8e1]' : ''}`}>
+            <li key={model.model_id} className="border-t border-[#f0f0f0]">
+              {/* The whole row opens the model drawer; the chevron shows on hover and keyboard focus. */}
               <button
                 type="button"
-                aria-pressed={on}
-                onClick={() => onSelect(model.model_id)}
-                aria-label={`${model.name}, fit ${fit.score.toFixed(1)}. Show the math.`}
-                className={`${INNER} py-1.5 text-left`}
+                onClick={() => onProfile(model)}
+                aria-label={`${model.name}, fit ${fit.score.toFixed(1)}. Open the profile.`}
+                className={`${ROW} group min-h-10 w-full items-center py-1.5 text-left transition-colors duration-100 ${
+                  on ? 'bg-[#ebe8e1]' : 'hover:bg-card-soft focus-visible:bg-card-soft'
+                }`}
               >
+                <span className={INNER}>
                 <span className="flex min-w-0 items-center gap-2 text-[1rem] font-semibold leading-tight text-ink">
-                  <span data-share-hide className="inline-flex">
-                    <PortraitAvatar modelId={model.model_id} name={model.name} size={24} />
-                  </span>
+                  <LabBadge lab={model.lab} openWeights={model.open_weights} size={22} />
                   {model.name}
                 </span>
                 <span className={`${PLOT} h-6`}>
@@ -774,15 +785,14 @@ function RankingPlot({
                   />
                 </span>
                 <span className="num text-right text-[1rem] font-semibold text-ink">{fit.score.toFixed(1)}</span>
-              </button>
-              <button
-                type="button"
-                data-share-hide
-                onClick={() => onProfile(model)}
-                className="self-start justify-self-end pt-1.5 text-[0.9375rem] text-accent underline underline-offset-2 sm:self-center sm:pt-0"
-                aria-label={`Open the profile of ${model.name}`}
-              >
-                profile
+                </span>
+                <ChevronRight
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  data-share-hide
+                  className="self-start justify-self-end text-ink-2 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100 max-sm:mt-0.5 sm:self-center"
+                />
               </button>
             </li>
           );
@@ -798,6 +808,8 @@ function RankingPlot({
 
 function TheMath({
   ranked,
+  all,
+  onPick,
   profile,
   axes,
   formula,
@@ -805,6 +817,9 @@ function TheMath({
   onProfile,
 }: {
   ranked: Ranked;
+  /** Every ranked model, for the picker in the heading. */
+  all: Ranked[];
+  onPick: (id: string) => void;
   profile: UserWorkstyleProfile;
   axes: AxisConfig[];
   formula: string;
@@ -831,12 +846,18 @@ function TheMath({
 
   return (
     <div className="mt-6 border-t border-rule pt-5">
-      <h3 className="text-[1.125rem] font-semibold">
-        The math for {model.name}{' '}
-        <button type="button" className="ml-2 text-[0.9375rem] font-normal text-accent underline underline-offset-2" onClick={() => onProfile(model)}>
-          profile
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h3 className="text-[1.125rem] font-semibold">The math for</h3>
+        <Select
+          label="Model for the math"
+          value={model.model_id}
+          options={all.map((r) => [r.model.model_id, r.model.name] as const)}
+          onChange={onPick}
+        />
+        <button type="button" className="text-[0.9375rem] text-accent underline underline-offset-2" onClick={() => onProfile(model)}>
+          Open profile
         </button>
-      </h3>
+      </div>
       <p className="mt-1 max-w-[46rem] text-[0.9375rem] text-ink-2">
         Gap is the model's score minus your target. Each gap is squared and multiplied by its weight. Select a measure
         to read the transcripts behind the model's score.
@@ -860,7 +881,7 @@ function TheMath({
               <tr key={r.axis.id}>
                 <td className={td}>
                   <button type="button" className="text-left text-accent underline underline-offset-2" onClick={() => onSelectCell(model, r.axis)}>
-                    {r.axis.name}
+                    {noBreakHyphens(r.axis.name)}
                   </button>
                 </td>
                 {r.kind === 'unset' ? (

@@ -1,6 +1,6 @@
 /**
  * I · The collection (manual §4): every model as a small radar of its difference from the median model, with
- * its self-portrait above the shape once one exists. A tile opens the model's page.
+ * its self-portrait above the shape once one exists. A tile opens the model drawer.
  */
 import type { AxisConfig, ModelProfile } from '../types';
 import { anyRendered, useManifest } from '../utils/portraits';
@@ -24,7 +24,7 @@ export function CollectionWall({ models, axes, onOpenModel }: CollectionWallProp
         id="collection-title"
         className="mt-1.5 text-[2.5rem] font-medium leading-[1.05] tracking-[-0.03em] text-ink min-[820px]:text-[3rem]"
       >
-        All {models.length} models, side by side
+        All {models.length} models, side{"\u00a0"}by{"\u00a0"}side
       </h2>
       <p className="mt-3 max-w-[46rem] text-[1.0625rem] leading-[1.5] text-ink-3">
         Each shape shows how a model differs from the median model: points outside the dashed ring score higher than
@@ -41,7 +41,7 @@ export function CollectionWall({ models, axes, onOpenModel }: CollectionWallProp
                 type="button"
                 onClick={() => onOpenModel(m)}
                 className="group flex h-full w-full flex-col items-center rounded-[12px] bg-card-soft px-2 pt-2.5 pb-3 text-center transition-shadow duration-100 hover:shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.08)]"
-                aria-label={`${m.name}, ${m.lab}: open its page`}
+                aria-label={`${m.name}, ${m.lab}: open its profile`}
               >
                 {thumbs && (
                   <span className="mb-1.5 block w-[52%]">

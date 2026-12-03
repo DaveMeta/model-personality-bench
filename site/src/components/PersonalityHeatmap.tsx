@@ -11,11 +11,11 @@ import {
   shadeScore,
   skewSideText,
 } from '../utils/analytics';
-import { downloadHeatmap } from '../utils/svgExport';
+import { downloadHeatmap, matrixCircle, MATRIX_CIRCLE_STROKE, type MatrixStyle } from '../utils/svgExport';
 import { heatmapFinding } from '../utils/findings';
-import { bertinCircleStyle, columnDivergingCell } from '../utils/scales';
+import { columnDivergingCell, noBreakHyphens } from '../utils/scales';
 import { DISPLAY } from '../config';
-import { PortraitAvatar } from './PortraitAvatar';
+import { LabBadge, ModelWithMark } from './LabMark';
 import {
   DataTable,
   FloatingTip,
@@ -30,6 +30,9 @@ import {
   type TableColumn,
 } from './ui';
 
+/** Matrix geometry: one width for every measure column and the table's cell spacing (manual §7, Heatmap). */
+const MATRIX = { colRem: 5.375, spacingPx: 2 } as const;
+
 interface PersonalityHeatmapProps {
   models: ModelProfile[];
   axes: AxisConfig[];
@@ -42,7 +45,6 @@ interface PersonalityHeatmapProps {
 type Order = 'cluster' | 'lab' | 'match';
 type LayerFilter = 'all' | 'operational' | 'temperament';
 type WeightFilter = 'all' | 'open' | 'closed';
-type MatrixStyle = 'diverging' | 'circles' | 'score';
 
 interface Hover {
   model: ModelProfile;
@@ -70,7 +72,7 @@ export function PersonalityHeatmap({
   const [sortAsc, setSortAsc] = useState(false);
   const [layer, setLayer] = useState<LayerFilter>('all');
   const [weights, setWeights] = useState<WeightFilter>('all');
-  const [matrixStyle, setMatrixStyle] = useState<MatrixStyle>('diverging');
+  const [matrixStyle, setMatrixStyle] = useState<MatrixStyle>('circles');
   const [hover, setHover] = useState<Hover | null>(null);
 
   const visibleAxes = useMemo(() => (layer === 'all' ? axes : axes.filter((a) => a.layer === layer)), [axes, layer]);
@@ -136,7 +138,8 @@ export function PersonalityHeatmap({
       ? shadeScore(mean, floor)
       : columnDivergingCell(mean, medians[axisId] ?? mean, columnSpans[axisId] ?? DISPLAY.fieldSpan);
 
-  const exportShade = matrixStyle === 'score' ? ('score' as const) : ('field' as const);
+  /** Legend ramp: absolute scores for 'score', difference from the column median otherwise. */
+  const rampKind = matrixStyle === 'score' ? ('score' as const) : ('field' as const);
 
   const csv = () => {
     const header = ['model', 'lab', 'open_weights', 'axis', 'score', 'ci_low', 'ci_high', 'n', 'skew', 'skew_ci_low', 'skew_ci_high'];
@@ -150,11 +153,16 @@ export function PersonalityHeatmap({
     downloadText(toCsv(header, body), 'model-personality-bench-scores.csv', 'text/csv;charset=utf-8');
   };
 
-  const exportOpts = { models: rows, axes: columns, floor, shade: exportShade, medians, run };
 
   const tableRows: CellRow[] = rows.flatMap((m) => columns.map((a) => ({ key: `${m.model_id}:${a.id}`, model: m, axis: a })));
   const tableColumns: TableColumn<CellRow>[] = [
-    { key: 'model', label: 'Model', nowrap: true, value: (r) => r.model.name },
+    {
+      key: 'model',
+      label: 'Model',
+      nowrap: true,
+      value: (r) => r.model.name,
+      format: (r) => <ModelWithMark model={r.model} />,
+    },
     { key: 'lab', label: 'Lab', nowrap: true, value: (r) => r.model.lab },
     { key: 'axis', label: 'Measure', value: (r) => r.axis.name },
     { key: 'score', label: 'Score', numeric: true, value: (r) => r.model.axes[r.axis.id]?.mean ?? NaN, format: (r) => r.model.axes[r.axis.id]?.mean.toFixed(1) ?? '–' },
@@ -195,7 +203,34 @@ export function PersonalityHeatmap({
   ];
 
   const GROUP_GAP = 10;
-  const headline = heatmapFinding(rows, columns);
+  // Every measure column has the same width, so circle centres sit at even intervals (fixed table layout).
+  const groupGapAt = (idx: number) => (idx === operational.length - 1 && temperament.length ? GROUP_GAP : 0);
+  const fitColRem = 4;
+  const tableWidth = `calc(var(--mx-name) + ${userWorkstyle ? `${fitColRem}rem + ` : ''}${columns.length} * ${MATRIX.colRem}rem + ${
+    (columns.length + (userWorkstyle ? 2 : 1) + 1) * MATRIX.spacingPx + (temperament.length && operational.length ? GROUP_GAP : 0)
+  }px)`;
+  // On-page headline describes the chart and follows the filters (manual §4); the computed finding is the share
+  // card's headline and post text.
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const whoText =
+    weights === 'open'
+      ? `The ${plural(rows.length, 'open-weight model')}`
+      : weights === 'closed'
+        ? `The ${plural(rows.length, 'closed-weight model')}`
+        : `All ${plural(rows.length, 'model')}`;
+  const measuresText = layer === 'all' ? plural(columns.length, 'measure') : plural(columns.length, `${layer} measure`);
+  const title = `${whoText} across ${measuresText}`;
+  const shareHeadline = heatmapFinding(rows, columns);
+  const sortAxis = axes.find((a) => a.id === effectiveOrder);
+  const orderNote =
+    effectiveOrder === 'cluster'
+      ? 'Rows are grouped by similarity, not ranked.'
+      : effectiveOrder === 'lab'
+        ? 'Rows are sorted by lab.'
+        : effectiveOrder === 'match'
+          ? 'Rows are sorted by fit to your target.'
+          : `Rows are sorted by ${sortAxis?.name ?? 'the chosen measure'}, ${sortAsc ? 'lowest' : 'highest'} first.`;
+  const exportOpts = { models: rows, axes: columns, floor, style: matrixStyle, medians, spans: columnSpans, title, orderNote, run };
 
   const safetyCutoffSummary = useMemo(() => {
     const items = models
@@ -213,36 +248,33 @@ export function PersonalityHeatmap({
     <Panel
       id="heatmap"
       kicker="II · Matrix"
-      title={headline}
-      headlineText={headline}
+      title={title}
+      headlineText={shareHeadline}
       share={{
         format: 'portrait',
-        caption: `Scores 0 to 100, with 95% intervals. Darker means further toward the behavior named under each column.`,
+        caption:
+          matrixStyle === 'circles'
+            ? 'Circle area is proportional to the score (0 to 100); teal is above the column median, terracotta below.'
+            : matrixStyle === 'diverging'
+              ? 'Scores 0 to 100, with 95% intervals. Teal is above the column median, terracotta below.'
+              : 'Scores 0 to 100, with 95% intervals. Darker means further toward the behavior named under each column.',
       }}
       definition={
-        matrixStyle === 'circles' ? (
-          <>
-            Scores from 0 to 100 on {axes.length} measures. Circle size and tone encode each score (teal above column
-            median, terracotta below); small circles show their exact number on hover.
-          </>
-        ) : matrixStyle === 'diverging' ? (
-          <>
-            Scores from 0 to 100 on {axes.length} measures. Each column shades relative to its own median (teal above,
-            terracotta below) so real differences pop instead of flattening into one shade. Numbers stay exact 0 to 100.
-          </>
-        ) : (
-          <>
-            Scores from 0 to 100 on {axes.length} measures. The ± figure under each score is its 95% interval. Darker
-            means further toward the behavior named under the column. Rows are grouped by similarity, not ranked.
-          </>
-        )
+        <>
+          {matrixStyle === 'circles'
+            ? 'Each circle is one model’s score on one measure. Its area grows with the score (0 to 100), and its tone shows how far the score sits from that column’s median model: teal above, terracotta below. '
+            : matrixStyle === 'diverging'
+              ? 'Each cell is one model’s score (0 to 100) on one measure, shaded by how far it sits from that column’s median model: teal above, terracotta below. '
+              : 'Each cell is one model’s score (0 to 100) on one measure; the ± figure is its 95% interval. Darker means further toward the behavior named under the column. '}
+          {orderNote}
+        </>
       }
       view={view}
       onView={setView}
       downloads={[
-        { label: 'SVG', run: () => downloadHeatmap('svg', exportOpts) },
-        { label: 'PNG', run: () => downloadHeatmap('png', exportOpts) },
-        { label: 'CSV (all scores)', run: csv },
+        { label: 'SVG', kind: 'image', run: () => downloadHeatmap('svg', exportOpts) },
+        { label: 'PNG', kind: 'image', run: () => downloadHeatmap('png', exportOpts) },
+        { label: 'CSV (all scores)', kind: 'data', run: csv },
       ]}
       primary={
         <Segmented
@@ -285,14 +317,15 @@ export function PersonalityHeatmap({
             />
           </OptionGroup>
           {view === 'chart' && (
-            <OptionGroup label="Shading">
+            <OptionGroup label="Style">
               <Segmented
-                label="Shading"
+                label="Style"
+                stacked
                 value={matrixStyle}
                 options={[
-                  ['diverging', 'From median'],
-                  ['circles', 'Circles'],
-                  ['score', 'Absolute'],
+                  ['circles', 'Proportional circles'],
+                  ['diverging', 'Diverging (from column median)'],
+                  ['score', 'Absolute score'],
                 ]}
                 onChange={setMatrixStyle}
               />
@@ -303,39 +336,30 @@ export function PersonalityHeatmap({
       legend={
         view === 'chart' && (
           <div className="flex flex-wrap items-start gap-x-10 gap-y-3">
-            {matrixStyle === 'circles' ? (
-              <div className="flex items-center gap-4 text-[0.875rem] text-ink-3">
-                <span className="inline-flex items-center gap-1.5">
-                  <svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#b5472a" /></svg>
-                  low / below median
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <svg width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1b5e63" /></svg>
-                  high / above median
-                </span>
+            {matrixStyle === 'circles' && <CircleSizeKey />}
+            <div className="w-[17rem] shrink-0">
+              {matrixStyle === 'circles' && (
+                <div className="mb-1.5 text-[0.875rem] font-semibold text-ink-2">Tone: distance from the column median</div>
+              )}
+              <div className="h-3 w-full border border-rule" style={{ background: rampGradient(rampKind, floor) }} />
+              <div className="num mt-1 flex justify-between text-[0.875rem] text-ink-3">
+                {matrixStyle === 'score' ? (
+                  <>
+                    <span>{floor} or less</span>
+                    <span>100</span>
+                  </>
+                ) : (
+                  <>
+                    <span>below median</span>
+                    <span>median</span>
+                    <span>above median</span>
+                  </>
+                )}
               </div>
-            ) : (
-              <div className="w-[17rem] shrink-0">
-                <div className="h-3 w-full border border-rule" style={{ background: rampGradient(exportShade, floor) }} />
-                <div className="num mt-1 flex justify-between text-[0.875rem] text-ink-3">
-                  {matrixStyle === 'score' ? (
-                    <>
-                      <span>{floor} or less</span>
-                      <span>100</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>below median</span>
-                      <span>median</span>
-                      <span>above median</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
+            </div>
             <p className="max-w-[44rem]">
               {matrixStyle === 'diverging' && 'Teal marks above each column’s median model, terracotta marks below. Numbers stay exact 0–100 scores. '}
-              {matrixStyle === 'circles' && 'Circle diameter scales with score. Numbers print inside circles when they fit cleanly; hover smaller circles for exact figures. '}
+              {matrixStyle === 'circles' && 'Every circle shows its score; hover or focus one for the exact value, 95% interval and lean. '}
               Intervals are typically ±{typicalHalfCI.toFixed(1)} points, so differences of two or three points are
               noise.
               {skewAxis && (
@@ -356,8 +380,8 @@ export function PersonalityHeatmap({
                   <strong className="font-semibold text-ink">Safety-filter cutoffs:</strong>{' '}
                   {safetyCutoffSummary.total} responses across the run were terminated mid-stream by a provider safety
                   classifier (<code className="term">finish_reason: content_filter</code>):{' '}
-                  {safetyCutoffSummary.items.map((x) => `${x.name} (${x.n})`).join(', ')}. All other models had 0.
-                  Click any affected Compliance cell to inspect the cut-off transcripts.
+                  {safetyCutoffSummary.items.map((x) => `${x.name} (${x.n})`).join(', ')}. All other models had 0.{' '}
+                  {matrixStyle === 'circles' ? 'A small red dot marks those cells. ' : 'Those cells show ⚠. '}Click one to inspect the cut-off transcripts.
                 </span>
               )}
             </p>
@@ -371,7 +395,18 @@ export function PersonalityHeatmap({
         <>
         <p className="mb-2 text-[0.875rem] text-ink-3 lg:hidden">Scroll the table sideways to see every measure.</p>
         <div className="hscroll" onMouseLeave={() => setHover(null)}>
-          <table data-share-target className="border-separate border-spacing-[2px] bg-paper text-left">
+          <table
+            data-share-target
+            className="table-fixed border-separate border-spacing-[2px] bg-paper text-left [--mx-name:10.5rem] sm:[--mx-name:13rem]"
+            style={{ width: tableWidth }}
+          >
+            <colgroup>
+              <col style={{ width: 'var(--mx-name)' }} />
+              {userWorkstyle && <col style={{ width: `${fitColRem}rem` }} />}
+              {columns.map((axis, idx) => (
+                <col key={axis.id} style={{ width: `calc(${MATRIX.colRem}rem + ${groupGapAt(idx)}px)` }} />
+              ))}
+            </colgroup>
             <thead>
               <tr>
                 <th className="sticky left-0 z-20 bg-paper shadow-[2px_0_0_0_#fff]" />
@@ -411,14 +446,14 @@ export function PersonalityHeatmap({
                         type="button"
                         onClick={() => sortByAxis(axis.id)}
                         title={`Sort by ${axis.name}. 0 = ${axis.low_pole}, 100 = ${axis.high_pole}.`}
-                        className="block w-full text-center leading-tight"
+                        className="flex w-full flex-col items-center text-center leading-tight"
                       >
-                        <span className={`block text-[0.9375rem] font-semibold ${isHover ? 'underline underline-offset-4' : ''}`}>
-                          {axis.short_name}
-                          {active && <span aria-hidden="true" className="text-accent">{sortAsc ? ' ▴' : ' ▾'}</span>}
+                        <span className={`whitespace-nowrap text-[0.875rem] font-semibold tracking-[-0.01em] ${isHover ? 'underline underline-offset-4' : ''}`}>
+                          {noBreakHyphens(axis.short_name)}
                         </span>
                         <span className="mt-0.5 block text-[0.84375rem] text-ink-3">
-                          {matrixStyle === 'score' ? axis.high_pole : `med ${Math.round(medians[axis.id] ?? 0)}`}
+                          {matrixStyle === 'score' ? noBreakHyphens(axis.high_pole) : `med ${Math.round(medians[axis.id] ?? 0)}`}
+                          {active && <span aria-hidden="true" className="text-accent">{sortAsc ? ' ▴' : ' ▾'}</span>}
                         </span>
                       </button>
                     </th>
@@ -430,7 +465,7 @@ export function PersonalityHeatmap({
             <tbody>
               {userWorkstyle && (
                 <tr>
-                  <th scope="row" className="sticky left-0 z-10 bg-paper pr-2 text-left font-normal shadow-[2px_0_0_0_#fff] sm:pr-4">
+                  <th scope="row" className="sticky left-0 z-10 bg-paper pr-2 text-left font-normal shadow-[2px_0_0_0_#fff] sm:pr-3">
                     <span className="block text-[1rem] font-semibold text-you">Your target</span>
                     <span className="block text-[0.875rem] text-ink-3">{userWorkstyle.label}</span>
                   </th>
@@ -457,11 +492,9 @@ export function PersonalityHeatmap({
                 const rowHover = hover?.model.model_id === model.model_id;
                 return (
                   <tr key={model.model_id}>
-                    <th scope="row" className="sticky left-0 z-10 bg-paper pr-2 text-left font-normal shadow-[2px_0_0_0_#fff] sm:pr-4">
-                      <button type="button" onClick={() => onSelectModel(model)} className="flex min-w-[8rem] items-center gap-2.5 text-left leading-tight sm:min-w-[13.5rem]">
-                        <span data-share-hide className="hidden sm:inline-flex">
-                          <PortraitAvatar modelId={model.model_id} name={model.name} size={28} />
-                        </span>
+                    <th scope="row" className="sticky left-0 z-10 bg-paper pr-2 text-left font-normal shadow-[2px_0_0_0_#fff] sm:pr-3">
+                      <button type="button" onClick={() => onSelectModel(model)} className="flex min-h-10 w-full items-center gap-2 text-left leading-tight">
+                        <LabBadge lab={model.lab} openWeights={model.open_weights} size={26} className="hidden sm:block" />
                         <span className="min-w-0">
                           <span className={`block text-[1rem] font-semibold ${rowHover ? 'underline underline-offset-4' : ''}`}>{model.name}</span>
                           <span className="hidden text-[0.875rem] text-ink-3 sm:block">
@@ -490,13 +523,9 @@ export function PersonalityHeatmap({
                       const half = (agg.ci_high - agg.ci_low) / 2;
                       const hasMod = (agg.n_moderation_blocked ?? 0) > 0;
                       if (matrixStyle === 'circles') {
-                        const bc = bertinCircleStyle(agg.mean, medians[axis.id] ?? agg.mean);
+                        const c = matrixCircle(agg.mean, medians[axis.id] ?? agg.mean, columnSpans[axis.id] ?? DISPLAY.fieldSpan);
                         return (
-                          <td
-                            key={axis.id}
-                            style={{ paddingRight: gap }}
-                            className="border-b border-[#efece6]"
-                          >
+                          <td key={axis.id} style={{ paddingRight: gap }}>
                             <button
                               type="button"
                               onClick={() => onSelectCell(model, axis)}
@@ -504,52 +533,44 @@ export function PersonalityHeatmap({
                               onFocus={(e) => setHover({ model, axis, rect: e.currentTarget.getBoundingClientRect() })}
                               onBlur={() => setHover(null)}
                               aria-label={`${model.name}, ${axis.name}: ${agg.mean.toFixed(1)}, plus or minus ${half.toFixed(1)}. Open transcripts.`}
-                              className={`flex h-[3.4rem] w-full min-w-[3.75rem] items-center justify-center transition-colors lg:min-w-[4.75rem] ${
+                              className={`relative flex h-16 w-full items-center justify-center rounded-[2px] leading-none transition-colors ${
                                 isHover ? 'bg-band' : ''
                               }`}
                             >
-                              <svg width="48" height="44" viewBox="-24 -22 48 44" aria-hidden="true" className="overflow-visible">
+                              <svg width="44" height="40" viewBox="-22 -20 44 40" aria-hidden="true" className="overflow-visible">
                                 <circle
                                   cx="0"
                                   cy="0"
-                                  r={bc.r}
-                                  fill={bc.fill}
-                                  opacity={isHover ? 1 : 0.9}
-                                  stroke={isHover ? DISPLAY.colors.ink : 'none'}
-                                  strokeWidth={isHover ? 1.5 : 0}
+                                  r={c.r}
+                                  fill={c.fill}
+                                  stroke={isHover ? DISPLAY.colors.ink : MATRIX_CIRCLE_STROKE}
+                                  strokeWidth={isHover ? 1.5 : 1}
                                 />
-                                {bc.fitsInside ? (
+                                {/* Always show the number: inside when it fits, otherwise in ink with a white halo (readability first). */}
+                                {(
                                   <text
                                     x="0"
-                                    y="4.5"
+                                    y="5"
                                     textAnchor="middle"
-                                    fontSize="13.5"
+                                    fontSize="14"
                                     fontWeight="600"
-                                    fill="#ffffff"
-                                    className="num"
-                                  >
-                                    {Math.round(agg.mean)}
-                                  </text>
-                                ) : isHover ? (
-                                  <text
-                                    x="0"
-                                    y={bc.r + 12 > 20 ? -bc.r - 4 : bc.r + 12}
-                                    textAnchor="middle"
-                                    fontSize="13.5"
-                                    fontWeight="600"
-                                    fill={DISPLAY.colors.ink}
-                                    stroke="#ffffff"
-                                    strokeWidth="3"
+                                    fill={c.fitsInside ? c.fg : DISPLAY.colors.ink}
+                                    stroke={c.fitsInside ? 'none' : '#ffffff'}
+                                    strokeWidth={c.fitsInside ? 0 : 3}
                                     paintOrder="stroke"
                                     className="num"
                                   >
                                     {Math.round(agg.mean)}
                                   </text>
-                                ) : null}
-                                {hasMod && (
-                                  <circle cx="15" cy="-14" r="3.5" fill={DISPLAY.colors.you} stroke="#ffffff" strokeWidth="1" />
                                 )}
+                                {hasMod && <circle cx="16" cy="-14" r="3.5" fill={DISPLAY.colors.you} stroke="#ffffff" strokeWidth="1" />}
                               </svg>
+                              {/* Out of flow, under the circle, so every circle stays centred in its row. */}
+                              {skew?.side && (
+                                <span className="num absolute bottom-[1px] left-1/2 -translate-x-1/2 whitespace-nowrap text-[0.84375rem] font-semibold text-ink">
+                                  {skew.side === 'low' ? `← ${Math.round(skew.magnitude)}` : `${Math.round(skew.magnitude)} →`}
+                                </span>
+                              )}
                             </button>
                           </td>
                         );
@@ -569,7 +590,7 @@ export function PersonalityHeatmap({
                               outline: isHover ? `2px solid ${DISPLAY.colors.ink}` : undefined,
                               outlineOffset: 1,
                             }}
-                            className="flex h-[3.6rem] w-full min-w-[3.75rem] flex-col items-center justify-start rounded-[2px] pt-[9px] leading-none lg:min-w-[4.75rem]"
+                            className="flex h-[3.6rem] w-full flex-col items-center justify-start rounded-[2px] pt-[9px] leading-none"
                           >
                             <span className="num text-[1.0625rem] font-semibold">{Math.round(agg.mean)}</span>
                             <span className="num mt-[3px] text-[0.84375rem]">
@@ -599,6 +620,36 @@ export function PersonalityHeatmap({
   );
 }
 
+/** Size key for the proportional-circles matrix: circles drawn with the same encoding as the cells. */
+function CircleSizeKey() {
+  const steps = [25, 50, 75, 100];
+  const box = 44;
+  return (
+    <div className="shrink-0">
+      <div className="mb-1.5 text-[0.875rem] font-semibold text-ink-2">Size: circle area is the score</div>
+      <div className="flex items-end gap-3">
+        {steps.map((v) => {
+          const c = matrixCircle(v, v, 1);
+          return (
+            <div key={v} className="flex flex-col items-center">
+              <svg width={box} height={box} viewBox={`${-box / 2} ${-box / 2} ${box} ${box}`} aria-hidden="true">
+                <circle cx="0" cy="0" r={c.r} fill={c.fill} stroke={MATRIX_CIRCLE_STROKE} strokeWidth="1" />
+              </svg>
+              <span className="num text-[0.875rem] text-ink-3">{v}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** "1 point", "2 points": the rounded count with the right noun. */
+function pointsText(d: number): string {
+  const n = Math.round(d);
+  return `${n} point${n === 1 ? '' : 's'}`;
+}
+
 function CellTooltip({ hover, models, median: med }: { hover: Hover; models: ModelProfile[]; median: number }) {
   const { model, axis, rect } = hover;
   const agg = model.axes[axis.id];
@@ -615,7 +666,7 @@ function CellTooltip({ hover, models, median: med }: { hover: Hover; models: Mod
       <div className="font-semibold">
         {model.name} <span className="font-normal text-ink-3">· {model.lab}</span>
       </div>
-      <div className="text-ink-2">{axis.name}</div>
+      <div className="text-ink-2">{noBreakHyphens(axis.name)}</div>
       <div className="mt-1.5 flex items-baseline gap-2">
         <span className="num text-[1.5rem] font-semibold leading-none">{agg.mean.toFixed(1)}</span>
         <span className="num text-[0.875rem] text-ink-3">
@@ -632,7 +683,7 @@ function CellTooltip({ hover, models, median: med }: { hover: Hover; models: Mod
       <p className="mt-2 text-ink-2">
         {Math.abs(diff) < 0.5
           ? 'At the median model.'
-          : `${Math.abs(diff).toFixed(0)} points ${diff > 0 ? 'above' : 'below'} the median model (${med.toFixed(0)}).`}{' '}
+          : `${pointsText(Math.abs(diff))} ${diff > 0 ? 'above' : 'below'} the median model (${med.toFixed(0)}).`}{' '}
         Grey ticks are the other models.
       </p>
       {skew && (

@@ -2,6 +2,7 @@
  * Minimal monochrome geometric lab marks designed to sit cleanly inside
  * scatter-plot circles and editorial infoboxes without rainbow brand clutter.
  */
+import type { ReactNode } from 'react';
 import { DISPLAY } from '../config';
 
 const C = DISPLAY.colors;
@@ -103,17 +104,22 @@ interface LabBadgeProps {
   className?: string;
 }
 
-/** Standalone inline circular lab badge (filled ink for closed, hollow for open). */
-export function LabBadge({ lab, openWeights, size = 24, className = '' }: LabBadgeProps) {
-  const r = 10.5;
+/** The badge drawn inside an existing SVG, centred at (cx, cy): filled ink for closed weights, hollow for open. */
+export function LabBadgeShape({
+  lab,
+  openWeights,
+  cx,
+  cy,
+  r = 10.5,
+}: {
+  lab: string;
+  openWeights: boolean;
+  cx: number;
+  cy: number;
+  r?: number;
+}) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="-12 -12 24 24"
-      aria-hidden="true"
-      className={`shrink-0 ${className}`}
-    >
+    <g transform={`translate(${cx} ${cy})`} aria-hidden="true">
       <circle
         cx="0"
         cy="0"
@@ -122,7 +128,32 @@ export function LabBadge({ lab, openWeights, size = 24, className = '' }: LabBad
         stroke={C.ink}
         strokeWidth={openWeights ? 1.75 : 1}
       />
-      <LabGlyph lab={lab} color={openWeights ? C.ink : C.paper} scale={0.92} />
+      <LabGlyph lab={lab} color={openWeights ? C.ink : C.paper} scale={(0.92 * r) / 10.5} />
+    </g>
+  );
+}
+
+/** Standalone inline circular lab badge (filled ink for closed, hollow for open). */
+export function LabBadge({ lab, openWeights, size = 24, className = '' }: LabBadgeProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="-12 -12 24 24"
+      aria-hidden="true"
+      className={`shrink-0 ${className}`}
+    >
+      <LabBadgeShape lab={lab} openWeights={openWeights} cx={0} cy={0} />
     </svg>
+  );
+}
+
+/** A model's name with its lab mark in front, for table cells and lists. */
+export function ModelWithMark({ model, children }: { model: { lab: string; open_weights: boolean; name: string }; children?: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <LabBadge lab={model.lab} openWeights={model.open_weights} size={20} />
+      {children ?? model.name}
+    </span>
   );
 }

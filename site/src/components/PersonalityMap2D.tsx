@@ -3,13 +3,13 @@ import type { AxisConfig, ModelProfile, UserWorkstyleProfile } from '../types';
 import { DISPLAY, TRAIT_SPACE_VIEWS } from '../config';
 import { computeWorkstyleCompatibility, median, pearson } from '../utils/analytics';
 import { pairFinding, pcaFinding } from '../utils/findings';
-import { LabBadge, LabGlyph } from './LabMark';
-import { PortraitAvatar } from './PortraitAvatar';
+import { LabBadge, LabGlyph, ModelWithMark } from './LabMark';
 import {
   DataTable,
   OptionGroup,
   Panel,
   Segmented,
+  Select,
   downloadText,
   toCsv,
   useElementWidth,
@@ -539,7 +539,7 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
   const digits = isPca ? 2 : 1;
   const interval = (lo: number | null, hi: number | null) => (lo === null || hi === null ? '–' : `${fmt(lo, 1)}–${fmt(hi, 1)}`);
   const tableColumns: TableColumn<Pt>[] = [
-    { key: 'model', label: 'Model', nowrap: true, value: (r) => r.model.name },
+    { key: 'model', label: 'Model', nowrap: true, value: (r) => r.model.name, format: (r) => <ModelWithMark model={r.model} /> },
     { key: 'lab', label: 'Lab', value: (r) => r.model.lab },
     { key: 'open', label: 'Open weights', value: (r) => (r.model.open_weights ? 'yes' : 'no') },
     { key: 'x', label: xTitle.short, numeric: true, value: (r) => r.x, format: (r) => fmt(r.x, digits) },
@@ -639,6 +639,7 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
   const activeXId = preset ? preset.x : customX;
   const activeYId = preset ? preset.y : customY;
   const primary = <Segmented label="View" value={viewId} options={viewOptions} onChange={chooseView} />;
+  const axisOptions = axes.map((a) => [a.id, a.name] as const);
   const options = (
     <>
       <OptionGroup label="Measures (a custom pair)">
@@ -646,43 +647,33 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
           <label htmlFor="trait-x" className="text-ink-2">
             Across
           </label>
-          <select
+          <Select
             id="trait-x"
-            className="sel"
+            block
             value={activeXId}
-            onChange={(e) => {
-              setCustomX(e.target.value);
+            options={axisOptions}
+            onChange={(v) => {
+              setCustomX(v);
               setCustomY(activeYId);
               setViewId(CUSTOM);
               setHover(null);
             }}
-          >
-            {axes.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+          />
           <label htmlFor="trait-y" className="text-ink-2">
             Up
           </label>
-          <select
+          <Select
             id="trait-y"
-            className="sel"
+            block
             value={activeYId}
-            onChange={(e) => {
+            options={axisOptions}
+            onChange={(v) => {
               setCustomX(activeXId);
-              setCustomY(e.target.value);
+              setCustomY(v);
               setViewId(CUSTOM);
               setHover(null);
             }}
-          >
-            {axes.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+          />
         </div>
         <button
           type="button"
@@ -772,8 +763,13 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
 
   /* ---------------------------------------------------------------- */
   /* Render                                                            */
-  /* Headline: a finding for the current view (manual §4) */
-  const headline = useMemo(() => {
+  /* Headline: describes the current view (manual §4). The computed finding is the share card's headline and post text. */
+  const title = isPca
+    ? `All ${axes.length} measures compressed into two`
+    : xAxis && yAxis
+      ? `Two measures, every model: ${xAxis.name} and ${yAxis.name}`
+      : 'Two measures, every model';
+  const shareHeadline = useMemo(() => {
     if (isPca) {
       const withPca = models.filter((m) => pca2d[m.model_id]);
       const lead = (comp: 'x' | 'y') =>
@@ -786,8 +782,8 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
           .sort((a, b) => Math.abs(b.r) - Math.abs(a.r))[0]?.axis.name ?? null;
       return pcaFinding(lead('x'), lead('y'));
     }
-    return xAxis && yAxis ? pairFinding(models, xAxis, yAxis) : 'Where the models sit on two measures';
-  }, [isPca, models, axes, pca2d, xAxis, yAxis]);
+    return xAxis && yAxis ? pairFinding(models, xAxis, yAxis) : title;
+  }, [isPca, models, axes, pca2d, xAxis, yAxis, title]);
 
   /* ---------------------------------------------------------------- */
 
@@ -800,13 +796,13 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
     <Panel
       id="trait-space"
       kicker="V · Trait map"
-      title={headline}
-      headlineText={headline}
+      title={title}
+      headlineText={shareHeadline}
       share={{ format: 'landscape', caption: isPca ? undefined : 'Filled badges are closed-weight models; outlined badges are open-weight models. Dashed lines mark the median.' }}
       definition={definition}
       view={view}
       onView={setView}
-      downloads={[{ label: 'CSV (this view)', run: csv }]}
+      downloads={[{ label: 'CSV (this view)', kind: 'data', run: csv }]}
       primary={primary}
       options={options}
       legend={view === 'chart' ? legend : undefined}
@@ -817,8 +813,7 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
         {view === 'chart' && (uncertaintyMode === 'axes' || isPca) && inspectedPt && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[10px] bg-card-soft px-4 py-2.5 text-[0.9375rem]">
             <div className="flex min-w-0 items-center gap-2.5">
-              <PortraitAvatar modelId={inspectedPt.model.model_id} name={inspectedPt.model.name} size={40} />
-              <LabBadge lab={inspectedPt.model.lab} openWeights={inspectedPt.model.open_weights} size={24} />
+              <LabBadge lab={inspectedPt.model.lab} openWeights={inspectedPt.model.open_weights} size={28} />
               <div className="min-w-0">
                 <span className="font-semibold text-ink">{inspectedPt.model.name}</span>{' '}
                 <span className="text-ink-3">
@@ -1106,11 +1101,10 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
             {hover ? 'Hovered model' : 'Selected model'}
           </div>
           <div className="mt-2 flex items-center gap-2.5">
-            <PortraitAvatar modelId={inspectedPt.model.model_id} name={inspectedPt.model.name} size={40} />
+            <LabBadge lab={inspectedPt.model.lab} openWeights={inspectedPt.model.open_weights} size={36} />
             <div className="min-w-0">
               <div className="text-[1.25rem] font-semibold leading-tight tracking-[-0.01em] text-ink">{inspectedPt.model.name}</div>
-              <div className="flex items-center gap-1.5 text-[0.875rem] text-ink-3">
-                <LabBadge lab={inspectedPt.model.lab} openWeights={inspectedPt.model.open_weights} size={18} />
+              <div className="text-[0.875rem] text-ink-3">
                 {inspectedPt.model.lab} · {inspectedPt.model.open_weights ? 'Open weights' : 'Closed weights'}
               </div>
             </div>
