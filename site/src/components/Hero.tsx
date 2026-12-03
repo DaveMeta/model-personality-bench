@@ -8,15 +8,15 @@ import { useState } from 'react';
 import { frameAspect, frameRatio, initials, PORTRAITS, portraitFor, useManifest } from '../utils/portraits';
 import { useElementWidth } from './ui';
 
-/** Page sections in order, with the numerals the chart kickers use too. */
+/** Page sections in order. */
 export const PAGE_SECTIONS = [
-  { id: 'collection', numeral: 'I', label: 'The collection' },
-  { id: 'findings', numeral: 'II', label: 'Key findings' },
-  { id: 'heatmap', numeral: 'III', label: 'Matrix' },
-  { id: 'rankings', numeral: 'IV', label: 'Rankings & fingerprints' },
-  { id: 'trait-space', numeral: 'V', label: 'Trait map' },
-  { id: 'find-your-model', numeral: 'VI', label: 'Find your model' },
-  { id: 'method', numeral: 'VII', label: 'Method & data' },
+  { id: 'collection', label: 'The collection' },
+  { id: 'findings', label: 'Key findings' },
+  { id: 'heatmap', label: 'Matrix' },
+  { id: 'rankings', label: 'Rankings & fingerprints' },
+  { id: 'trait-space', label: 'Trait map' },
+  { id: 'find-your-model', label: 'Find your model' },
+  { id: 'method', label: 'Method & data' },
 ] as const;
 
 /**

@@ -43,7 +43,7 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
   return (
     <Panel
       id="method"
-      kicker="VII · Method & data"
+      kicker="Method & data"
       title="Methodology and dataset"
       definition="What the models were asked, how their answers were scored, safety-filter cutoffs, and judge reliability."
     >

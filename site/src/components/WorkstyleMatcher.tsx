@@ -294,7 +294,7 @@ export function WorkstyleMatcher({
   return (
     <Panel
       id="find-your-model"
-      kicker="VI · Find your model"
+      kicker="Find your model"
       title={title}
       headlineText={shareHeadline}
       share={{ format: 'portrait' }}

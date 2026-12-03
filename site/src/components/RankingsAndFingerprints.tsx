@@ -364,7 +364,7 @@ export function RankingsAndFingerprints({
   return (
     <Panel
       id="rankings"
-      kicker="IV · Rankings & fingerprints"
+      kicker="Rankings & fingerprints"
       title={title}
       headlineText={shareHeadline}
       share={{

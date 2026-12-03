@@ -861,7 +861,7 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
   return (
     <Panel
       id="trait-space"
-      kicker="V · Trait map"
+      kicker="Trait map"
       title={title}
       headlineText={shareHeadline}
       xPostText={xPostText}

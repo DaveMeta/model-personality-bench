@@ -193,7 +193,7 @@ export function App() {
             className={`mx-auto flex max-w-[1240px] items-stretch gap-x-6 scroll-px-8 whitespace-nowrap px-4 py-1 min-[820px]:items-baseline min-[820px]:px-9 min-[820px]:pt-3 min-[820px]:pb-2.5 ${hscrollHidden}`}
             style={edgeFade}
           >
-            {PAGE_SECTIONS.map(({ id, numeral, label }) => {
+            {PAGE_SECTIONS.map(({ id, label }) => {
               const active = activeSection === id;
               return (
                 <a
@@ -211,7 +211,6 @@ export function App() {
                     active ? 'border-coral font-semibold text-ink' : 'border-transparent text-ink-2 hover:text-ink'
                   }`}
                 >
-                  <span className="num mr-1.5 text-ink-3">{numeral}</span>
                   {label}
                 </a>
               );

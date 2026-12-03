@@ -250,7 +250,7 @@ export function PersonalityHeatmap({
   return (
     <Panel
       id="heatmap"
-      kicker="III · Matrix"
+      kicker="Matrix"
       title={title}
       headlineText={shareHeadline}
       share={{
