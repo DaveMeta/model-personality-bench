@@ -146,3 +146,33 @@ models:
     pricing_per_m:
       input: 0.70
       output: 2.10
+
+  - id: "moonshotai/kimi-k3.1-pro"
+    name: "Kimi K3.1 Pro"
+    lab: "Moonshot"
+    tier: "flagship"
+    open_weights: true
+    supports_reasoning: true
+    pricing_per_m:
+      input: 0.25
+      output: 8.80
+
+  - id: "z-ai/glm-5.4"
+    name: "GLM-5.4"
+    lab: "Z.ai"
+    tier: "flagship"
+    open_weights: false
+    supports_reasoning: true
+    pricing_per_m:
+      input: 1.40
+      output: 4.40
+
+  - id: "thinkingmachines/inkling"
+    name: "Inkling"
+    lab: "Thinking Machines"
+    tier: "flagship"
+    open_weights: true
+    supports_reasoning: true
+    pricing_per_m:
+      input: 1.00
+      output: 4.05

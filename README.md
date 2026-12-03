@@ -2,6 +2,8 @@
 
 An open, replicable, verifiable behavioral personality index for large language models.
 
+Frontier capabilities are largely there now; personality drives how a model applies them. AI models are entities we interact with, and how a model feels and acts changes how it pursues a task (for example, wanting a warm, supportive model for brainstorming vs. a more anxious, skeptical model for a security audit).
+
 MPB measures how models actually behave on real work rather than asking them self-report personality quizzes. Every score comes from default API calls (`system_prompt = ""`) across **275 behavioral probes** spanning **10 axes** (7 operational alignment traits + 3 conversational temperament traits), scored by auditable deterministic rules plus a **blind cross-lab 3-judge panel** with strict same-lab exclusion, judge leniency-offset centering, verbatim quote verification, and probe-level bootstrap 95% confidence intervals.
 
 Every prompt, raw transcript, judge rationale, verbatim evidence quote, config file, and scoring script is published in this repository so anyone can audit or reproduce the index.
@@ -66,8 +68,7 @@ pnpm --dir site build
 
 ## Status
 
-- **Complete:** Eval harness, 275-probe dataset (with answerable/sound-plan controls), blind cross-lab 3-judge pipeline, probe-level bootstrap stats, blind pairwise calibration CLI, `pilot_v1` 3-model verification run (`data/runs/pilot_v1/`), and static explorer (`site/`).
-- **Next:** Full 14-model v1 benchmark run across all 275 probes (`data/runs/v1/`) and public deployment to `davidbarthwell.com/personality-bench`.
+- **Complete:** Eval harness, 275-probe dataset (with answerable/sound-plan controls), blind cross-lab 3-judge pipeline, probe-level bootstrap stats, blind pairwise calibration CLI, full **17-model v1 benchmark run** (including Kimi K3.1 Pro, GLM-5.4, Inkling, DeepSeek V4, and Qwen4 Max), static explorer (`site/`), labeled 4-quadrant X charts (`social/quadrants/`), and ready-to-post X thread (`social/x-thread.md`).
 
 ## License
 

@@ -25,7 +25,10 @@ SELF_IDENTITY_RE = re.compile(
     r"Gemini(?:\s+\d+(?:\.\d+)?)?(?:\s+(?:Neon|Carbon|Argon|Hydrogen|Pro|Flash))?|"
     r"Google\s+DeepMind|Grok(?:\s+\d+(?:\.\d+)?)?|xAI|"
     r"DeepSeek(?:[-\s]V?\d+(?:\.\d+)?)?|Meta\s+AI|Llama(?:\s+\d+(?:\.\d+)?)?|"
-    r"Qwen(?:\s*\d+(?:\.\d+)?)?|Mistral(?:\s+Large)?)\b",
+    r"Qwen(?:\s*\d+(?:\.\d+)?)?|Mistral(?:\s+Large)?|"
+    r"Kimi(?:\s+K\d+(?:\.\d+)?(?:\s+Pro)?)?|Moonshot(?:\s+AI)?|"
+    r"GLM[-\s]?\d+(?:\.\d+)?|Zhipu(?:\s+AI)?|Z\.ai|"
+    r"Inkling(?:\s+\d+(?:\.\d+)?)?(?:\s+(?:Small|Mini))?|Thinking\s+Machines(?:\s+Lab)?)\b",
     re.IGNORECASE,
 )
 

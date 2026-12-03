@@ -24,19 +24,18 @@ export function IntroBand({ data }: { data: LeaderboardPayload }) {
         <div className="min-w-0">
           <Kicker>Why personality matters</Kicker>
           <p className="mt-3 text-[1.1875rem] font-medium leading-[1.45] tracking-[-0.01em] text-ink">
-            Most AI benchmarks measure capability: what a model can code, solve, or calculate. This index measures
-            personality: how a model actually behaves when you work with it.
+            Most AI benchmarks measure what a model can solve. This index measures who you are actually working with:
+            how a model thinks, reacts, and behaves on real tasks.
           </p>
           <p className="mt-3 text-[1.03125rem] leading-[1.58] text-ink-2">
-            We talk to these systems, and they talk back. Whether a model pushes back on a flawed plan or rubber-stamps
-            it, holds its ground under pressure or folds, complies cleanly or lectures, shapes how we use it over time
-            and how that back-and-forth affects us. Recognizing each model as an entity with a distinct way of
-            interacting with the world matters.
+            AI models are entities we have to interact with, and how a model feels and acts directly shapes how it
+            pursues a task. You might want a warm, supportive model for a brainstorm so it builds on rough ideas
+            instead of shutting them down with caution. For a security audit or architecture review, you want a more
+            anxious, skeptical model that flags every failure mode before you ship.
           </p>
           <p className="mt-3 text-[1.03125rem] leading-[1.58] text-ink-2">
-            Choosing the right model for a job takes both capability and temperament. A model&rsquo;s disposition shapes
-            how it approaches a problem and what it takes to deliver on your objectives, making personality another
-            source of optimization at scale.
+            Frontier capabilities are largely there now. Personality is what drives how a model applies those
+            capabilities, and matching temperament to the job is becoming just as important as raw intelligence.
           </p>
         </div>
 
@@ -65,9 +64,9 @@ export function IntroBand({ data }: { data: LeaderboardPayload }) {
             Every model ran the same tasks with no system prompt, graded blind by {data.inter_judge_agreement.n_judges}{' '}
             cross-lab judges with same-lab judges excluded. Click any score to inspect the transcripts behind it.
           </p>
-          <p className="mt-2.5 text-[0.9375rem] leading-[1.5] text-ink-2">
-            Each portrait was painted{gen ? ` by ${gen}` : ''} from that model&rsquo;s own self-description. Click any
-            portrait to open its profile and flip the card to read what it wrote.
+          <p className="mt-2.5 text-[0.875rem] leading-[1.5] text-ink-3">
+            Just for fun, each model also wrote a visual prompt describing itself, rendered
+            {gen ? ` by ${gen}` : ''}. Click any portrait to open its profile and flip the card.
           </p>
         </div>
       </div>

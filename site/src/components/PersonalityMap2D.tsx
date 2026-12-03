@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { AxisConfig, ModelProfile, UserWorkstyleProfile } from '../types';
 import { DISPLAY, TRAIT_SPACE_VIEWS } from '../config';
 import { computeWorkstyleCompatibility, median, pearson } from '../utils/analytics';
-import { pairFinding, pcaFinding } from '../utils/findings';
+import { pairFinding, pairXPostText, pcaFinding } from '../utils/findings';
+import { sectionUrl } from '../utils/socialCard';
 import { LabBadge, LabGlyph, ModelWithMark } from './LabMark';
 import {
   DataTable,
@@ -241,6 +242,17 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
   const xAxis = isPca ? null : axisById.get(preset ? preset.x : customX) ?? null;
   const yAxis = isPca ? null : axisById.get(preset ? preset.y : customY) ?? null;
 
+  const quadrantLabels = useMemo(() => {
+    if (isPca || !xAxis || !yAxis) return null;
+    if (preset?.quadrants) return preset.quadrants;
+    return {
+      topRight: `${xAxis.high_pole} · ${yAxis.high_pole}`.toUpperCase(),
+      topLeft: `${xAxis.low_pole} · ${yAxis.high_pole}`.toUpperCase(),
+      bottomRight: `${xAxis.high_pole} · ${yAxis.low_pole}`.toUpperCase(),
+      bottomLeft: `${xAxis.low_pole} · ${yAxis.low_pole}`.toUpperCase(),
+    };
+  }, [isPca, preset, xAxis, yAxis]);
+
   /* Points for the current view */
   const points: Pt[] = useMemo(() => {
     if (isPca) {
@@ -392,10 +404,41 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
       return Math.max(1, Math.ceil((maxW + 14) / gap));
     })();
 
-    /* Obstacles: every marker (indexed like points), then the target cross and its label */
+    /* Obstacles: every marker (indexed like points), quadrant corner labels, then the target cross and its label */
     const markerBoxes: Box[] = points.map((p) => grow({ x0: sx(p.x), y0: sy(p.y), x1: sx(p.x), y1: sy(p.y) }, DOT_R + LABEL_PAD));
-    /** The target cross and its label, once placed. */
+    /** Quadrant corner badges and target cross, once placed. */
     const fixed: Box[] = [];
+
+    const qSize = narrow ? 10.5 : 11.5;
+    const qPadX = 8;
+    const qH = narrow ? 20 : 22;
+    const qInset = 8;
+    type QuadBadge = { text: string; box: Box; textX: number; textY: number; anchor: 'start' | 'end' };
+    const quadBadges: QuadBadge[] = [];
+    if (quadrantLabels && !isPca && plotW >= 320) {
+      const makeBadge = (text: string, corner: 'tl' | 'tr' | 'bl' | 'br'): QuadBadge => {
+        const w = Math.min(plotW * 0.44, textWidth(text, qSize, 600) + qPadX * 2 + 6);
+        const isLeft = corner === 'tl' || corner === 'bl';
+        const isTop = corner === 'tl' || corner === 'tr';
+        const x0 = isLeft ? left + qInset : left + plotW - qInset - w;
+        const y0 = isTop ? top + qInset : top + plotH - qInset - qH;
+        const box = { x0, y0, x1: x0 + w, y1: y0 + qH };
+        return {
+          text,
+          box,
+          textX: isLeft ? x0 + qPadX : x0 + w - qPadX,
+          textY: y0 + qH * 0.67,
+          anchor: isLeft ? 'start' : 'end',
+        };
+      };
+      quadBadges.push(
+        makeBadge(quadrantLabels.topLeft, 'tl'),
+        makeBadge(quadrantLabels.topRight, 'tr'),
+        makeBadge(quadrantLabels.bottomLeft, 'bl'),
+        makeBadge(quadrantLabels.bottomRight, 'br')
+      );
+      for (const qb of quadBadges) fixed.push(grow(qb.box, 3));
+    }
 
     const bounds: Box = { x0: left + 2, y0: top - 4, x1: width - 2, y1: top + plotH - 2 };
     const inBounds = (b: Box) => b.x0 >= bounds.x0 && b.x1 <= bounds.x1 && b.y0 >= bounds.y0 && b.y1 <= bounds.y1;
@@ -529,9 +572,11 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
       poleCol,
       placements,
       targetLabel,
+      quadBadges,
+      qSize,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points, width, isPca, target?.x, target?.y, topMatches, xTitle.name, xTitle.sub, yTitle.name, yTitle.sub, fontsReady]);
+  }, [points, width, isPca, target?.x, target?.y, topMatches, xTitle.name, xTitle.sub, yTitle.name, yTitle.sub, quadrantLabels, fontsReady]);
 
   /* ---------------------------------------------------------------- */
   /* Table and CSV                                                     */
@@ -762,7 +807,7 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
       <TermTip term="pca">principal components</TermTip>).
     </>
   ) : (
-    <>Each dot is a model, placed by its scores (0 to 100) on two measures. Choose a view to change the pair.</>
+    <>Four-quadrant personality compass: each dot is a model plotted on two 0 to 100 measures. Pick a quadrant view or share it straight to X.</>
   );
 
   /* ---------------------------------------------------------------- */
@@ -772,7 +817,7 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
     ? `All ${axes.length} measures in two dimensions`
     : xAxis && yAxis
       ? `${xAxis.name} vs. ${yAxis.name}`
-      : 'Two-measure trait map';
+      : 'Four-quadrant trait map';
   const shareHeadline = useMemo(() => {
     if (isPca) {
       const withPca = models.filter((m) => pca2d[m.model_id]);
@@ -789,6 +834,13 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
     return xAxis && yAxis ? pairFinding(models, xAxis, yAxis) : title;
   }, [isPca, models, axes, pca2d, xAxis, yAxis, title]);
 
+  const xPostText = useMemo(() => {
+    if (!isPca && xAxis && yAxis) return pairXPostText(models, xAxis, yAxis);
+    return shareHeadline;
+  }, [isPca, models, xAxis, yAxis, shareHeadline]);
+
+  const quickXUrl = `https://x.com/intent/post?text=${encodeURIComponent(xPostText)}&url=${encodeURIComponent(sectionUrl('trait-space'))}`;
+
   /* ---------------------------------------------------------------- */
 
   const medX = !isPca && points.length >= 3 ? median(points.map((p) => p.x)) : null;
@@ -802,7 +854,8 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
       kicker="V · Trait map"
       title={title}
       headlineText={shareHeadline}
-      share={{ format: 'landscape', caption: isPca ? undefined : 'Filled badges are closed-weight models; outlined badges are open-weight models. Dashed lines mark the median.' }}
+      xPostText={xPostText}
+      share={{ format: 'landscape', caption: isPca ? undefined : 'Filled badges = closed weights; outlined badges = open weights. Dashed lines mark the median.' }}
       definition={definition}
       view={view}
       onView={setView}
@@ -811,6 +864,25 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
       options={options}
       legend={view === 'chart' ? legend : undefined}
     >
+      {view === 'chart' && !isPca && (
+        <div
+          data-share-hide
+          className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-l-2 border-coral bg-card-soft px-4 py-2.5 text-[0.9375rem]"
+        >
+          <p className="min-w-0 flex-1 font-medium leading-snug text-ink">{shareHeadline}</p>
+          <a
+            href={quickXUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-[0.84375rem] font-semibold text-paper no-underline transition-opacity hover:opacity-85"
+          >
+            <svg width={13} height={13} viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+              <path d="M17.75 3h3.07l-6.7 7.66L22 21h-6.17l-4.83-6.32L5.47 21H2.4l7.17-8.2L2 3h6.33l4.37 5.77L17.75 3Zm-1.08 16.17h1.7L7.4 4.74H5.58l11.09 14.43Z" />
+            </svg>
+            Post this quadrant
+          </a>
+        </div>
+      )}
       <div className={view === 'chart' && uncertaintyMode === 'halo' && !isPca ? 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]' : ''}>
       <div ref={ref} className="min-w-0">
         {/* T2 Top Readout Bar (never overlaps the chart!) */}
@@ -884,13 +956,39 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
               <line key={`gy${t}`} x1={layout.left} x2={layout.left + layout.plotW} y1={layout.sy(t)} y2={layout.sy(t)} stroke={C.grid} />
             ))}
 
-            {/* Subtle dashed median quadrant guides on 2-axis score views */}
+            {/* Subtle dashed median quadrant guides + labeled 4-quadrant corner pills on 2-axis score views */}
             {medX !== null && medY !== null && (
-              <g stroke="#d4d4d8" strokeWidth={1} strokeDasharray="4 4" pointerEvents="none">
+              <g stroke="#cfc8bc" strokeWidth={1.25} strokeDasharray="4 4" pointerEvents="none">
                 <line x1={layout.sx(medX)} x2={layout.sx(medX)} y1={layout.top} y2={layout.top + layout.plotH} />
                 <line x1={layout.left} x2={layout.left + layout.plotW} y1={layout.sy(medY)} y2={layout.sy(medY)} />
               </g>
             )}
+            {layout.quadBadges.map((qb) => (
+              <g key={qb.text} pointerEvents="none">
+                <rect
+                  x={qb.box.x0}
+                  y={qb.box.y0}
+                  width={qb.box.x1 - qb.box.x0}
+                  height={qb.box.y1 - qb.box.y0}
+                  rx={4}
+                  fill="#f6f4ef"
+                  fillOpacity={0.92}
+                  stroke={C.rule}
+                  strokeWidth={0.75}
+                />
+                <text
+                  x={qb.textX}
+                  y={qb.textY}
+                  textAnchor={qb.anchor}
+                  fontSize={layout.qSize}
+                  fontWeight={600}
+                  letterSpacing="0.06em"
+                  fill={C.ink3}
+                >
+                  {qb.text}
+                </text>
+              </g>
+            ))}
 
             {/* Tick labels */}
             {layout.xScale.ticks.map((t, i) =>

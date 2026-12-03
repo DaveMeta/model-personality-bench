@@ -23,7 +23,7 @@ export function pageTitle(data: LeaderboardPayload): string {
 
 export function pageDescription(data: LeaderboardPayload): string {
   const tasks = data.run_metadata ? `${data.run_metadata.probes_total} real tasks` : 'real tasks';
-  return `${data.axes.length} behaviors, from instruction-following to pushback and political even-handedness, measured from ${tasks}. Every score links to the transcripts behind it.`;
+  return `How ${data.models.length} leading AI models actually think and behave on ${tasks}: from warm brainstormers to anxious auditors. Every score links to the transcripts behind it.`;
 }
 
 function esc(s: string): string {

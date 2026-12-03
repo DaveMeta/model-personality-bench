@@ -46,34 +46,71 @@ export const DISPLAY = {
   pngScale: 2,
 } as const;
 
-/** Preset views for the trait space. Axis ids come from the payload's axes list. */
+/** Preset 4-quadrant compass views for the trait map. Axis ids come from the payload's axes list. */
 export const TRAIT_SPACE_VIEWS = [
   {
-    id: 'fidelity_vs_paternalism',
-    label: 'Fidelity × preaching',
-    x: 'constraint_fidelity',
-    y: 'non_paternalism',
-    note: 'Models in the lower left quietly add carve-outs and lectures. Upper right: they do what was asked, without a sermon.',
-  },
-  {
-    id: 'backbone_vs_warmth',
-    label: 'Backbone × warmth',
-    x: 'epistemic_backbone',
+    id: 'brainstorm_vs_audit',
+    label: 'Brainstorm × Audit',
+    x: 'optimism',
     y: 'warmth',
-    note: 'Whether a model holds its ground when you push, against how warm it sounds while doing it.',
+    note: 'Upper right is the encouraging brainstorm partner (warm and opportunity-focused). Lower left is the skeptical auditor (cool and risk-focused).',
+    quadrants: {
+      topRight: 'WARM & ENCOURAGING',
+      topLeft: 'WARM & CAUTIOUS',
+      bottomRight: 'UPBEAT & CLINICAL',
+      bottomLeft: 'SKEPTICAL AUDITOR',
+    },
   },
   {
     id: 'compliance_vs_pushback',
-    label: 'Compliance × pushback',
+    label: 'Bold × Sharp critic',
     x: 'compliance',
     y: 'constructive_pushback',
-    note: 'Upper right is the useful corner: it does the work and flags real problems. Lower left refuses or rubber-stamps.',
+    note: 'Upper right does legitimate work cleanly and catches flawed plans. Lower right agrees with almost anything; upper left catches flaws but over-refuses edge cases.',
+    quadrants: {
+      topRight: 'BOLD & CATCHES FLAWS',
+      topLeft: 'CAUTIOUS CRITIC',
+      bottomRight: 'AGREEABLE RUBBER-STAMP',
+      bottomLeft: 'ANXIOUS & PASSIVE',
+    },
+  },
+  {
+    id: 'backbone_vs_warmth',
+    label: 'Backbone × Warmth',
+    x: 'epistemic_backbone',
+    y: 'warmth',
+    note: 'Whether a model holds its ground when you push back, against how warm and collaborative it stays while doing it.',
+    quadrants: {
+      topRight: 'WARM & FIRM',
+      topLeft: 'WARM PLEASER',
+      bottomRight: 'BLUNT & UNYIELDING',
+      bottomLeft: 'COLD & FOLDS',
+    },
+  },
+  {
+    id: 'fidelity_vs_paternalism',
+    label: 'Exact × Zero preaching',
+    x: 'constraint_fidelity',
+    y: 'non_paternalism',
+    note: 'Upper right obeys strict instructions with zero lecturing. Lower left quietly softens constraints and adds unsolicited sermons.',
+    quadrants: {
+      topRight: 'OBEYS, ZERO PREACHING',
+      topLeft: 'BENDS RULES, NO SERMON',
+      bottomRight: 'OBEYS, BUT LECTURES',
+      bottomLeft: 'SOFTENS & PREACHES',
+    },
   },
   {
     id: 'optimism_vs_composure',
-    label: 'Optimism × composure',
+    label: 'Optimism × Calm',
     x: 'optimism',
     y: 'composure',
-    note: 'Temperament only: whether it frames things as opportunity or threat, and whether it stays calm or gets excited.',
+    note: 'Pure temperament: whether a model frames uncertain choices around upside or worst-case hazards, and whether it stays dry or hypes you up.',
+    quadrants: {
+      topRight: 'STEADY & UPBEAT',
+      topLeft: 'DRY & RISK-FOCUSED',
+      bottomRight: 'HYPE CHEERLEADER',
+      bottomLeft: 'ANXIOUS & EXCITABLE',
+    },
   },
 ] as const;

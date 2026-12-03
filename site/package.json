@@ -8,6 +8,7 @@
     "build": "node scripts/portraitSizes.mjs && tsc -b && vite build",
     "preview": "vite preview",
     "portraits": "node scripts/portraitSizes.mjs",
+    "quadrants": "node scripts/quadrantCards.mjs",
     "predev": "node scripts/portraitSizes.mjs"
   },
   "dependencies": {

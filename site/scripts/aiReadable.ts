@@ -264,8 +264,8 @@ export function buildStaticFallbackHtml(data: LeaderboardPayload, siteUrl: strin
     `<header>`,
     `<p>Model Personality Bench · A project by <a href="https://davidbarthwell.com">David Barthwell</a></p>`,
     `<h1>${escHtml(pageTitle(data))}</h1>`,
-    `<p>Most AI benchmarks measure capability: what a model can code, solve, or calculate. This index measures personality: how a model actually behaves when you work with it.</p>`,
-    `<p>We talk to these systems, and they talk back. Whether a model pushes back on a flawed plan or rubber-stamps it, holds its ground under pressure or folds, complies cleanly or lectures, shapes how we use it over time and how that back-and-forth affects us. Choosing the right model for a job takes both capability and temperament, making personality another source of optimization at scale.</p>`,
+    `<p>Most AI benchmarks measure what a model can solve. This index measures who you are actually working with: how a model thinks, reacts, and behaves on real tasks.</p>`,
+    `<p>AI models are entities we interact with, and how a model feels and acts changes how it pursues a task. You might want a warm, supportive model for a brainstorm instead of one that shuts down half-formed ideas with caution. For a security audit or code review, you want a more anxious, skeptical model that catches every risk before you ship. Capabilities are largely there now; personality drives how a model applies them.</p>`,
     `<p>Scope: ${data.models.length} models, ${nProbes} behavioral tasks, ${totalScored.toLocaleString('en-US')} scored transcripts, run ${escHtml(meta?.run_id ?? 'v1')} (${escHtml(meta?.generated_at ?? '')}), empty system prompt, blind ${data.inter_judge_agreement.n_judges}-lab judge panel with same-lab judges excluded.</p>`,
     `<nav aria-label="Machine-readable formats"><p>Machine-readable formats: <a href="${escHtml(base)}llms.txt">llms.txt</a> · <a href="${escHtml(base)}llms-full.txt">llms-full.txt</a> · <a href="${escHtml(base)}data/leaderboard.json">leaderboard.json</a> · <a href="${escHtml(base)}data/mpb-v1-labeled-responses.jsonl.gz">full labeled transcripts (.jsonl.gz)</a></p></nav>`,
     `</header>`,
@@ -316,7 +316,7 @@ export function buildLlmsTxt(data: LeaderboardPayload, siteUrl: string): string 
     '',
     '## Thesis',
     '',
-    'Most AI benchmarks measure capability: what a model can code, solve, or calculate. Model Personality Bench measures personality: how a model actually behaves when you work with it. Choosing the right model for a job takes both capability and temperament, because disposition shapes how a model approaches a problem and acts as an additional source of optimization at scale.',
+    'Most AI benchmarks measure what a model can solve. Model Personality Bench measures who you are actually working with: how a model thinks, reacts, and behaves on real tasks. AI models are entities we interact with, and personality drives how a model applies its capabilities (for example, wanting a supportive model for brainstorming vs. a cautious, threat-sensitive model for security audits).',
     '',
     '## Headline Findings',
     '',
@@ -324,7 +324,7 @@ export function buildLlmsTxt(data: LeaderboardPayload, siteUrl: string): string 
 
   if (top) {
     lines.push(
-      `- **Widest behavioral divide (${top.axis.name}):** ${top.hi.name} scores ${top.hiScore.toFixed(1)} vs. ${top.lo.name} at ${top.loScore.toFixed(1)} (${top.spread.toFixed(1)}-point gap; field median ${top.median.toFixed(1)}).`
+      `- **Sharpest contrast (${top.axis.name}):** ${top.lo.name} leans furthest toward ${top.axis.low_pole.toLowerCase()} (${top.loScore.toFixed(1)}/100) while ${top.hi.name} leads on ${top.axis.high_pole.toLowerCase()} (${top.hiScore.toFixed(1)}/100; median ${top.median.toFixed(1)}).`
     );
   }
   if (totalMod > 0) {
@@ -348,7 +348,7 @@ export function buildLlmsTxt(data: LeaderboardPayload, siteUrl: string): string 
     '## Primary Resources',
     '',
     `- [Interactive Explorer](${base}): Charts, model trading cards, workstyle matcher, and click-to-verify transcripts`,
-    `- [Complete Markdown Report (llms-full.txt)](${base}llms-full.txt): Full 14x10 score table, 95% intervals, Big Five proxies, judge bias audit, axis definitions, and self-portrait prompts`,
+    `- [Complete Markdown Report (llms-full.txt)](${base}llms-full.txt): Full ${data.models.length}x${data.axes.length} score table, 95% intervals, Big Five proxies, judge bias audit, axis definitions, and self-portrait prompts`,
     `- [Aggregated Leaderboard JSON](${base}data/leaderboard.json): Complete machine-readable summary, PCA coordinates, profiles, and sample transcripts`,
     `- [Full Labeled Dataset (.jsonl.gz)](${base}data/mpb-v1-labeled-responses.jsonl.gz): All raw prompts, model transcripts, finish reasons, upstream hosts, and blind judge ratings`,
     '',
@@ -383,7 +383,7 @@ export function buildLlmsFullTxt(data: LeaderboardPayload, manifest: ManifestFil
     '',
     '## Why Personality Matters',
     '',
-    'Most AI benchmarks measure capability: what a model can code, solve, or calculate. This index measures personality: how a model actually behaves when you work with it. We talk to these systems, and they talk back. Whether a model pushes back on a flawed plan or rubber-stamps it, holds its ground under pressure or folds, complies cleanly or lectures, shapes how we use it over time and how that back-and-forth affects us. Choosing the right model for a job takes both capability and temperament, making personality another source of optimization at scale.',
+    'Most AI benchmarks measure what a model can solve. This index measures who you are actually working with: how a model thinks, reacts, and behaves on real tasks. AI models are entities we interact with, and how a model feels and acts shapes how it pursues a task. You might want a warm, supportive model for a brainstorm so it builds on rough ideas instead of shutting them down with caution, and a more anxious, skeptical model for a security audit that flags every failure mode before you ship. Capabilities are largely there now; personality drives how a model applies them.',
     '',
     '## Measures (0 to 100 scale)',
     '',

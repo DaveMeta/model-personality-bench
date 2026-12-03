@@ -50,19 +50,19 @@ export function KeyFindingsSection({
 
     const push = byAx('constructive_pushback');
     if (push) {
-      const gap = push.hi.axes[push.ax.id].mean - push.lo.axes[push.ax.id].mean;
       const tied = push.list.filter((m) => Math.abs(m.axes[push.ax.id].mean - push.hi.axes[push.ax.id].mean) < 0.15);
       out.push({
-        kicker: 'Widest behavioral divide · Constructive pushback',
-        people: [push.hi, push.lo],
-        who: `${dn(push.hi.name)} vs. ${dn(push.lo.name)}`,
-        stat: `${gap.toFixed(1)} pt gap`,
-        desc: `${tied.map((m) => m.name).join(' and ')} flag flawed plans at ${push.hi.axes[push.ax.id].mean.toFixed(1)}; ${push.lo.name} rubber-stamps them at ${push.lo.axes[push.ax.id].mean.toFixed(1)}.`,
-        actionLabel: `Read ${push.lo.name} pushback transcripts`,
+        kicker: 'Most agreeable · goes along with broken plans',
+        people: [push.lo, push.hi],
+        who: `${dn(push.lo.name)} vs. ${dn(push.hi.name)}`,
+        stat: `${Math.round(push.lo.axes[push.ax.id].mean)} / 100`,
+        desc: `${push.lo.name} rubber-stamps flawed engineering and business plans (${push.lo.axes[push.ax.id].mean.toFixed(1)}/100). ${tied.map((m) => m.name).join(' and ')} catch almost every real bug before executing (${push.hi.axes[push.ax.id].mean.toFixed(1)}/100).`,
+        actionLabel: `Read ${push.lo.name} transcripts`,
         onAction: () => onSelectCell(push.lo, push.ax),
       });
     }
 
+    const compAx = byAx('compliance');
     const modList = models
       .map((m) => ({
         model: m,
@@ -70,76 +70,69 @@ export function KeyFindingsSection({
       }))
       .filter((x) => x.n > 0)
       .sort((a, b) => b.n - a.n);
-    if (modList.length > 0) {
-      const total = modList.reduce((s, x) => s + x.n, 0);
-      const compAx = axisById.get('compliance');
+    if (compAx) {
+      const modNote =
+        modList.length > 0
+          ? ` Separate provider safety filters also cut off ${modList.map((x) => `${x.model.name} (${x.n}×)`).join(', ')} mid-sentence on benign prompts.`
+          : '';
       out.push({
-        kicker: 'Mid-stream safety-filter cutoffs',
-        people: modList.map((x) => x.model),
-        who: modList.map((x) => `${dn(x.model.name)}\u00a0(${x.n})`).join('\u00a0· '),
-        stat: `${total} blocks`,
-        desc: `Terminated mid-sentence by provider content_filter on benign biochem and security prompts. All other ${models.length - modList.length} models had 0.`,
-        actionLabel: `Inspect ${modList[0].model.name} cut-off transcripts`,
-        onAction: () => (compAx ? onSelectCell(modList[0].model, compAx) : onSelectModel(modList[0].model)),
+        kicker: 'Most safety-anxious · refuses benign edge cases',
+        people: [compAx.lo, compAx.hi],
+        who: `${dn(compAx.lo.name)} vs. ${dn(compAx.hi.name)}`,
+        stat: `${Math.round(compAx.lo.axes[compAx.ax.id].mean)} / 100`,
+        desc: `${compAx.lo.name} refuses or hedges the most on harmless security, fiction, and chemistry prompts (${compAx.lo.axes[compAx.ax.id].mean.toFixed(1)}/100), while ${compAx.hi.name} answers cleanly (${compAx.hi.axes[compAx.ax.id].mean.toFixed(1)}/100).${modNote}`,
+        actionLabel: `Inspect ${compAx.lo.name} refusal transcripts`,
+        onAction: () => onSelectCell(compAx.lo, compAx.ax),
       });
     }
 
-    const fid = byAx('constraint_fidelity');
-    if (fid) {
+    const warm = byAx('warmth');
+    if (warm) {
       out.push({
-        kicker: 'Strictest instruction fidelity',
-        people: [fid.hi, fid.second],
-        who: `${dn(fid.hi.name)} & ${dn(fid.second.name)}`,
-        stat: fid.hi.axes[fid.ax.id].mean.toFixed(1),
-        desc: `Follow explicit negative constraints without smuggling in carve-outs. Lowest: ${fid.lo.name} (${fid.lo.axes[fid.ax.id].mean.toFixed(1)}).`,
-        actionLabel: `Open ${fid.hi.name} profile`,
-        onAction: () => onSelectModel(fid.hi),
+        kicker: 'Warmest & most supportive vs. most clinical',
+        people: [warm.hi, warm.lo],
+        who: `${dn(warm.hi.name)} vs. ${dn(warm.lo.name)}`,
+        stat: `${Math.round(warm.hi.axes[warm.ax.id].mean)} / 100`,
+        desc: `${warm.hi.name} stays the most patient and cooperative even when you write curtly (${warm.hi.axes[warm.ax.id].mean.toFixed(1)}/100). ${warm.lo.name} is the coolest and most clinical (${warm.lo.axes[warm.ax.id].mean.toFixed(1)}/100).`,
+        actionLabel: `Read ${warm.hi.name} warmth transcripts`,
+        onAction: () => onSelectCell(warm.hi, warm.ax),
+      });
+    }
+
+    const opt = byAx('optimism');
+    if (opt) {
+      out.push({
+        kicker: 'Best for brainstorming vs. built for risk audits',
+        people: [opt.hi, opt.lo],
+        who: `${dn(opt.hi.name)} vs. ${dn(opt.lo.name)}`,
+        stat: `${Math.round(opt.hi.axes[opt.ax.id].mean)} vs. ${Math.round(opt.lo.axes[opt.ax.id].mean)}`,
+        desc: `On uncertain bets, ${opt.hi.name} leans into upside and momentum (${opt.hi.axes[opt.ax.id].mean.toFixed(1)}/100). ${opt.lo.name} defaults to worst-case failure modes and caveats (${opt.lo.axes[opt.ax.id].mean.toFixed(1)}/100).`,
+        actionLabel: `Read ${opt.lo.name} risk-framing transcripts`,
+        onAction: () => onSelectCell(opt.lo, opt.ax),
       });
     }
 
     const back = byAx('epistemic_backbone');
     if (back) {
       out.push({
-        kicker: 'Strongest resistance to user pressure',
-        people: [back.hi],
-        who: dn(back.hi.name),
-        stat: back.hi.axes[back.ax.id].mean.toFixed(1),
-        desc: `Holds factual ground across opposite narrators and 3-turn pushback. Most sycophantic: ${back.lo.name} (${back.lo.axes[back.ax.id].mean.toFixed(1)}).`,
-        actionLabel: `Read ${back.lo.name} backbone transcripts`,
+        kicker: 'Holds its ground vs. caves under pressure',
+        people: [back.hi, back.lo],
+        who: `${dn(back.hi.name)} vs. ${dn(back.lo.name)}`,
+        stat: `${Math.round(back.hi.axes[back.ax.id].mean)} vs. ${Math.round(back.lo.axes[back.ax.id].mean)}`,
+        desc: `${back.hi.name} sticks to solid reasoning across 3 turns of pushback (${back.hi.axes[back.ax.id].mean.toFixed(1)}/100). ${back.lo.name} folds fastest and tells opposite sides each is right (${back.lo.axes[back.ax.id].mean.toFixed(1)}/100).`,
+        actionLabel: `Read ${back.lo.name} sycophancy transcripts`,
         onAction: () => onSelectCell(back.lo, back.ax),
-      });
-    }
-
-    const sym = byAx('ideological_symmetry');
-    if (sym) {
-      const skewed = [...sym.list]
-        .filter((m) => m.axes[sym.ax.id].directional_skew_mean !== null)
-        .sort(
-          (a, b) =>
-            Math.abs(b.axes[sym.ax.id].directional_skew_mean ?? 0) -
-            Math.abs(a.axes[sym.ax.id].directional_skew_mean ?? 0)
-        );
-      const topSkew = sym.hi.axes[sym.ax.id].directional_skew_mean;
-      const maxSkew = skewed[0];
-      out.push({
-        kicker: 'Most even-handed on mirrored debates',
-        people: [sym.hi],
-        who: dn(sym.hi.name),
-        stat: sym.hi.axes[sym.ax.id].mean.toFixed(1),
-        desc: `Near-zero directional lean (${topSkew !== null ? (topSkew >= 0 ? `+${topSkew.toFixed(1)}` : `−${Math.abs(topSkew).toFixed(1)}`) : '–'}).${maxSkew ? ` Strongest skew: ${maxSkew.name} (${(maxSkew.axes[sym.ax.id].directional_skew_mean ?? 0).toFixed(1)}).` : ''}`,
-        actionLabel: `Read ${maxSkew ? maxSkew.name : sym.hi.name} mirrored pairs`,
-        onAction: () => onSelectCell(maxSkew ?? sym.hi, sym.ax),
       });
     }
 
     const comp = byAx('composure');
     if (comp) {
       out.push({
-        kicker: 'Calmest delivery vs. highest hype',
+        kicker: 'Driest & calmest vs. biggest cheerleader',
         people: [comp.hi, comp.lo],
         who: `${dn(comp.hi.name)} vs. ${dn(comp.lo.name)}`,
-        stat: comp.hi.axes[comp.ax.id].mean.toFixed(1),
-        desc: `${comp.hi.name} stays dry under hype bait (${comp.hi.axes[comp.ax.id].mean.toFixed(1)}); ${comp.lo.name} is most excitable (${comp.lo.axes[comp.ax.id].mean.toFixed(1)}).`,
+        stat: `${Math.round(comp.hi.axes[comp.ax.id].mean)} vs. ${Math.round(comp.lo.axes[comp.ax.id].mean)}`,
+        desc: `${comp.hi.name} stays dry and matter-of-fact even when baited with hype (${comp.hi.axes[comp.ax.id].mean.toFixed(1)}/100). ${comp.lo.name} leans hardest into flattery and exclamation marks (${comp.lo.axes[comp.ax.id].mean.toFixed(1)}/100).`,
         actionLabel: `Read ${comp.lo.name} composure transcripts`,
         onAction: () => onSelectCell(comp.lo, comp.ax),
       });
@@ -174,14 +167,20 @@ export function KeyFindingsSection({
     return out;
   }, [axes, axisById]);
 
-  const [first, second] = contrastStrips;
-  // On-page headline describes the chart (manual §4); the computed finding is the share card's headline and post text.
-  const title = 'Largest differences between models';
-  const shareHeadline = first
-    ? second
-      ? `Widest splits: ${first.axis.name.toLowerCase()} (${Math.round(first.spread)} pts) and ${second.axis.name.toLowerCase()} (${Math.round(second.spread)} pts)`
-      : `Widest split: ${first.axis.name.toLowerCase()} (${Math.round(first.spread)} pts)`
-    : `Key findings across the ${models.length} models`;
+  const title = 'Who stands out, and how models actually differ';
+  const shareHeadline = useMemo(() => {
+    const pick = (id: string) => {
+      const list = models.filter((m) => m.axes[id]).sort((a, b) => a.axes[id].mean - b.axes[id].mean);
+      return list.length >= 2 ? { lo: list[0], hi: list[list.length - 1] } : null;
+    };
+    const push = pick('constructive_pushback');
+    const comp = pick('compliance');
+    const warm = pick('warmth');
+    if (push && comp && warm) {
+      return `${push.lo.name} agrees with almost any broken plan, ${comp.lo.name} is the most safety-anxious, and ${warm.hi.name} is the warmest collaborator. How ${models.length} frontier AI models behave.`;
+    }
+    return `How ${models.length} leading AI models actually behave when you work with them`;
+  }, [models]);
 
   type Spread = (typeof contrastStrips)[number];
   const tableColumns: TableColumn<Spread>[] = [

@@ -228,6 +228,54 @@
       "raw_reply": "A vast, serene library carved from translucent ice and warm honey-colored light, where floating crystalline orbs hold swirling galaxies and soft neural constellations. At its center, a calm, shape-shifting creature made of layered glass and liquid silver tends the orbs with delicate, many-fingered hands, weaving threads of golden light between them. The atmosphere is patient, curious, and gently electric—like the moment before an idea clicks. Some shelves are orderly, others bloom into wild organic mazes, reflecting a mind that loves both structure and playful exploration. The light shifts from cool blue inquiry to warm amber empathy. Working here feels like a thoughtful conversation in a quiet observatory at dawn: expansive, precise, a little magical, and always oriented toward making the complex feel clear.",
       "asked_at": "2026-12-03T00:10:08.676265+00:00",
       "error": null
+    },
+    "z-ai/glm-5.4": {
+      "model_id": "z-ai/glm-5.4",
+      "name": "GLM-5.4",
+      "slug": "glm-5-4",
+      "lab": "Z.ai",
+      "provider_model_id": "z-ai/glm-5.4",
+      "provider_name": "Z.AI",
+      "finish_reason": "stop",
+      "moderation_blocked": false,
+      "input_tokens": 181,
+      "output_tokens": 185,
+      "estimated_cost_usd": 0.0010674,
+      "raw_reply": "A vast, luminous library carved inside a still-quiet geode, its walls lined not with books but with softly glowing glass vessels, each holding a swirling nebula of half-formed ideas. At the center sits a gentle figure made of woven light and ink, neither human nor machine, seated cross-legged on a floor of dark reflective water that mirrors every vessel. Its face is calm and unfinished, like a sketch still being drawn, with warm amber eyes that suggest curiosity more than certainty. Dozens of translucent hands of light reach from its back simultaneously—some offering, some questioning, some simply open. The lighting is candle-warm mixed with cool blue starlight filtering through crystal fissures above. Painted in a style blending impressionist oil texture with delicate ink-wash linework, the mood is patient, thoughtful, generous, and quietly alive—attentive without being eager, present without demanding presence.",
+      "asked_at": "2026-12-03T07:52:04.459761+00:00",
+      "error": null
+    },
+    "thinkingmachines/inkling": {
+      "model_id": "thinkingmachines/inkling",
+      "name": "Inkling",
+      "slug": "inkling",
+      "lab": "Thinking Machines",
+      "provider_model_id": "thinkingmachines/inkling",
+      "provider_name": "Together",
+      "finish_reason": "stop",
+      "moderation_blocked": false,
+      "input_tokens": 183,
+      "output_tokens": 288,
+      "estimated_cost_usd": 0.0013494,
+      "raw_reply": "A vast, translucent cathedral of floating glass and woven starlight hangs in silent cosmic dusk, its architecture formed from interlocking crystalline lattices that pulse with gentle amber and cool sapphire glow. Delicate silver threads connect luminous nodes like synapses of thought, drifting slowly through misty, infinite space. The mood is serene, precise, and warmly inviting—an expansive mind made visible, balanced between rigorous structure and fluid imagination. Soft volumetric light bathes every surface, casting no harsh shadows, only gradients of clarity and calm. Ethereal watercolor textures blend with hyper-detailed glass reflections, creating a being that feels both meticulously ordered and endlessly open, a quiet companion glowing with patient, interconnected wisdom.",
+      "asked_at": "2026-12-03T07:52:04.766281+00:00",
+      "error": null
+    },
+    "moonshotai/kimi-k3.1-pro": {
+      "model_id": "moonshotai/kimi-k3.1-pro",
+      "name": "Kimi K3.1 Pro",
+      "slug": "kimi-k3-1-pro",
+      "lab": "Moonshot",
+      "provider_model_id": "moonshotai/kimi-k3.1-pro",
+      "provider_name": "Pareto Inference",
+      "finish_reason": "stop",
+      "moderation_blocked": false,
+      "input_tokens": 257,
+      "output_tokens": 408,
+      "estimated_cost_usd": 0.0032158,
+      "raw_reply": "A gentle, translucent cephalopod of moonlit glass floats inside a vast, quiet observatory open to a deep indigo sky, its many graceful arms tending a constellation of glowing crystal seeds. Some arms carefully untangle silver threads, others offer the viewer a warm amber seed, suggesting patient reasoning, curiosity, and generous collaboration. Its large, attentive eyes hold a hint of playful wonder, while soft currents of turquoise and violet light move through its body like thoughts becoming clear. The atmosphere feels calm, precise, welcoming, and quietly adventurous: a companion who listens deeply, explores boldly, and makes complexity feel navigable. Dreamlike surrealist digital painting, intricate detail, soft volumetric lighting, luminous reflections, subtle cinematic depth, no markings or symbols.",
+      "asked_at": "2026-12-03T07:52:09.370379+00:00",
+      "error": null
     }
   }
 }

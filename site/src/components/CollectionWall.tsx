@@ -45,7 +45,7 @@ export function CollectionWall({ models, axes, onOpenModel }: CollectionWallProp
       </p>
       <DevLegend />
 
-      <ul className="mt-6 grid grid-cols-2 gap-3 min-[640px]:grid-cols-4 min-[1024px]:grid-cols-7">
+      <ul className="mt-6 grid grid-cols-2 gap-3 min-[640px]:grid-cols-4 min-[1024px]:grid-cols-6">
         {models.map((m) => {
           return (
             <li key={m.model_id}>

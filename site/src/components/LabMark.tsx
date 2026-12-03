@@ -80,6 +80,28 @@ export function LabGlyph({ lab, color, scale = 1 }: LabGlyphProps) {
           <rect x="1.0" y="-2.4" width="2.2" height="2.2" />
           <rect x="-1.1" y="-0.2" width="2.2" height="2.6" />
         </g>
+      ) : key.includes('moonshot') || key.includes('kimi') ? (
+        /* Crescent moon + north star spark */
+        <>
+          <path
+            d="M 1.8 -5.0 A 5.2 5.2 0 1 0 5.0 2.4 A 3.9 3.9 0 1 1 1.8 -5.0 Z"
+            fill={color}
+            stroke="none"
+          />
+          <circle cx="3.6" cy="-3.2" r="1.05" fill={color} stroke="none" />
+        </>
+      ) : key.includes('z.ai') || key.includes('zhipu') || key.includes('glm') ? (
+        /* Crisp geometric Z */
+        <path d="M -4.2 -4.4 L 4.4 -4.4 L -4.4 4.4 L 4.4 4.4" strokeWidth="1.7" />
+      ) : key.includes('thinking') || key.includes('inkling') ? (
+        /* Ink drop with inner ring */
+        <>
+          <path
+            d="M 0 -5.6 C 2.4 -2.2, 4.4 0.1, 4.4 2.1 A 4.4 4.4 0 1 1 -4.4 2.1 C -4.4 0.1, -2.4 -2.2, 0 -5.6 Z"
+            strokeWidth="1.45"
+          />
+          <circle cx="0" cy="2.0" r="1.25" fill={color} stroke="none" />
+        </>
       ) : (
         <text
           x="0"

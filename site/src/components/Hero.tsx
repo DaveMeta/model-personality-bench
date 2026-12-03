@@ -30,32 +30,41 @@ const CONSTELLATION = {
   minWidth: 1320,
   maxWidth: 1440,
   /** Height of the portrait area; the H1 is centred vertically inside it. */
-  height: 640,
+  height: 700,
   padTop: 20,
   padBottom: 36,
   textHalf: 370,
   textGap: 20,
   /** Smallest gap between a frame and the viewport edge, drift included (the float amplitude is added on top). */
-  edge: 40,
+  edge: 36,
   /** A frame whose bottom sits within this many px of the area's foot shows its name tooltip above it, so the
    * tooltip never slides under the sticky nav. */
   tipFlipZone: 90,
-  zoneDesign: 314,
+  zoneDesign: 318,
   slots: [
-    { side: 'L', fx: 0.05, w: 100, y: 20 },
-    { side: 'R', fx: 0.1, w: 92, y: 0 },
-    { side: 'L', fx: 1, w: 120, y: 0 },
-    { side: 'R', fx: 0.9, w: 116, y: 40 },
-    { side: 'L', fx: 0.25, w: 86, y: 205 },
-    { side: 'R', fx: 0, w: 110, y: 180 },
-    { side: 'L', fx: 0.95, w: 104, y: 190 },
-    { side: 'R', fx: 1, w: 90, y: 240 },
-    { side: 'L', fx: 0, w: 116, y: 380 },
-    { side: 'R', fx: 0.45, w: 100, y: 390 },
-    { side: 'L', fx: 0.9, w: 90, y: 360 },
-    { side: 'R', fx: 0, w: 76, y: 534 },
-    { side: 'L', fx: 0.6, w: 84, y: 500 },
-    { side: 'R', fx: 1, w: 96, y: 420 },
+    // Row 1 (top)
+    { side: 'L', fx: 0.04, w: 94, y: 12 },
+    { side: 'R', fx: 0.08, w: 90, y: 0 },
+    { side: 'L', fx: 1.0, w: 112, y: 0 },
+    { side: 'R', fx: 0.94, w: 110, y: 24 },
+    // Row 2
+    { side: 'L', fx: 0.22, w: 84, y: 172 },
+    { side: 'R', fx: 0.02, w: 102, y: 152 },
+    { side: 'L', fx: 0.96, w: 98, y: 184 },
+    { side: 'R', fx: 0.98, w: 88, y: 208 },
+    // Row 3
+    { side: 'L', fx: 0.02, w: 104, y: 332 },
+    { side: 'R', fx: 0.42, w: 94, y: 336 },
+    { side: 'L', fx: 0.92, w: 88, y: 348 },
+    { side: 'R', fx: 1.0, w: 92, y: 374 },
+    // Row 4
+    { side: 'L', fx: 0.56, w: 82, y: 472 },
+    { side: 'R', fx: 0.0, w: 82, y: 480 },
+    { side: 'L', fx: 1.0, w: 88, y: 506 },
+    { side: 'R', fx: 1.0, w: 88, y: 506 },
+    // Row 5 (bottom inner accents, up to 18 models)
+    { side: 'L', fx: 0.0, w: 80, y: 572 },
+    { side: 'R', fx: 0.44, w: 82, y: 576 },
   ],
 } as const;
 

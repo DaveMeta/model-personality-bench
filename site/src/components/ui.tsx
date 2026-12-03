@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ChevronDown, Download, FileImage, FileSpreadsheet, ImageDown, Link, Linkedin, Share2, Table2, X } from 'lucide-react';
+import { ChevronDown, Copy, Download, FileImage, FileSpreadsheet, ImageDown, Link, Linkedin, Share2, Table2, X } from 'lucide-react';
 import { DISPLAY } from '../config';
 import type { AxisConfig } from '../types';
 import { IconButton } from './IconButton';
@@ -141,6 +141,7 @@ export function Panel({
   kicker,
   title,
   headlineText,
+  xPostText,
   share,
   definition,
   view,
@@ -158,6 +159,8 @@ export function Panel({
   title: ReactNode;
   /** Plain-text headline for social images and post text. Required when the panel can be shared as an image. */
   headlineText?: string;
+  /** Optional custom X post copy (falls back to headlineText). */
+  xPostText?: string;
   /** Social image format; omit for panels without a chart (manual §10b). */
   share?: { format: CardFormat; caption?: string };
   definition?: ReactNode;
@@ -186,6 +189,7 @@ export function Panel({
 
   const url = sectionUrl(id);
   const postText = headlineText ?? (typeof title === 'string' ? title : 'Model Personality Bench');
+  const tweetBody = xPostText ?? postText;
 
   const copyLink = async () => {
     setMenu(null);
@@ -194,6 +198,17 @@ export function Panel({
       setStatus('Link copied');
     } catch {
       setStatus(url);
+    }
+  };
+
+  const copyXPost = async () => {
+    setMenu(null);
+    const full = `${tweetBody}\n\n${url}`;
+    try {
+      await navigator.clipboard.writeText(full);
+      setStatus('X post text copied');
+    } catch {
+      setStatus(full);
     }
   };
 
@@ -232,7 +247,7 @@ export function Panel({
   };
 
   const canShareFiles = canShareImages();
-  const xUrl = `https://x.com/intent/post?text=${encodeURIComponent(postText)}&url=${encodeURIComponent(url)}`;
+  const xUrl = `https://x.com/intent/post?text=${encodeURIComponent(tweetBody)}&url=${encodeURIComponent(url)}`;
   const liUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
   const hasBar = Boolean(primary || options || onView || downloads || share);
   const dot = (
@@ -346,6 +361,10 @@ export function Panel({
                 <XLogo />
                 Post on X
               </a>
+              <button type="button" className="menu-item" onClick={copyXPost}>
+                <Copy {...ICON} />
+                Copy X post
+              </button>
               <a href={liUrl} target="_blank" rel="noopener noreferrer" className="menu-item" onClick={closeMenu}>
                 <Linkedin {...ICON} />
                 Post on LinkedIn
