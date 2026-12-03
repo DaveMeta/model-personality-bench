@@ -10,8 +10,8 @@ import { useElementWidth } from './ui';
 
 /** Page sections in order, with the numerals the chart kickers use too. */
 export const PAGE_SECTIONS = [
-  { id: 'findings', numeral: 'I', label: 'Key findings' },
-  { id: 'collection', numeral: 'II', label: 'The collection' },
+  { id: 'collection', numeral: 'I', label: 'The collection' },
+  { id: 'findings', numeral: 'II', label: 'Key findings' },
   { id: 'heatmap', numeral: 'III', label: 'Matrix' },
   { id: 'rankings', numeral: 'IV', label: 'Rankings & fingerprints' },
   { id: 'trait-space', numeral: 'V', label: 'Trait map' },
@@ -295,8 +295,8 @@ function Constellation({ models, width, onOpenModel }: { models: ModelProfile[];
                     tipAbove ? 'bottom-full mb-2' : 'top-full mt-2'
                   } ${slot.side === 'L' ? 'left-0' : 'right-0'}`}
                 >
-                  {rendered && <SelfPortraitLabel />}
-                  <span className="mt-0.5 block text-[0.9375rem] font-semibold text-ink">{m.name}</span>
+                  <span className="block text-[0.9375rem] font-semibold text-ink">{m.name}</span>
+                  <span className="mt-0.5 block text-[0.8125rem] text-ink-3">{m.lab}</span>
                 </span>
               </button>
             </div>
@@ -323,15 +323,14 @@ function Strip({ models, narrow, onOpenModel }: { models: ModelProfile[]; narrow
 }
 
 function StripItem({ model, eager, onOpenModel }: { model: ModelProfile; eager: boolean; onOpenModel: (m: ModelProfile) => void }) {
-  const rendered = useHasPortrait(model);
   return (
     <button type="button" onClick={() => onOpenModel(model)} className="group block w-full text-left" aria-label={`${model.name}: open its profile`}>
       <PortraitFrame model={model} eager={eager} rounded="rounded-[6px]" />
       <span className="mt-2 block leading-tight">
-        {rendered && <SelfPortraitLabel />}
-        <span className="mt-0.5 block text-[0.9375rem] font-semibold text-ink group-hover:underline group-hover:underline-offset-4">
+        <span className="block text-[0.9375rem] font-semibold text-ink group-hover:underline group-hover:underline-offset-4">
           {model.name}
         </span>
+        <span className="mt-0.5 block text-[0.8125rem] text-ink-3">{model.lab}</span>
       </span>
     </button>
   );

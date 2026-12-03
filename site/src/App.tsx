@@ -233,8 +233,8 @@ export function App() {
 
         <main className="mx-auto max-w-[1240px] space-y-12 px-4 pt-10 min-[820px]:px-9">
           <IntroBand data={data} />
-          <KeyFindingsSection models={data.models} axes={data.axes} onSelectModel={openModel} onSelectCell={selectCell} />
           <CollectionWall models={data.models} axes={data.axes} onOpenModel={openModel} />
+          <KeyFindingsSection models={data.models} axes={data.axes} onSelectModel={openModel} onSelectCell={selectCell} />
           <PersonalityHeatmap
             models={data.models}
             axes={data.axes}

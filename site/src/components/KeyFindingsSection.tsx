@@ -51,12 +51,14 @@ export function KeyFindingsSection({
     const push = byAx('constructive_pushback');
     if (push) {
       const tied = push.list.filter((m) => Math.abs(m.axes[push.ax.id].mean - push.hi.axes[push.ax.id].mean) < 0.15);
+      const loScore = Math.round(push.lo.axes[push.ax.id].mean);
+      const hiScore = Math.round(push.hi.axes[push.ax.id].mean);
       out.push({
-        kicker: 'Most agreeable · goes along with broken plans',
-        people: [push.lo, push.hi],
-        who: `${dn(push.lo.name)} vs. ${dn(push.hi.name)}`,
-        stat: `${Math.round(push.lo.axes[push.ax.id].mean)} / 100`,
-        desc: `${push.lo.name} rubber-stamps flawed engineering and business plans (${push.lo.axes[push.ax.id].mean.toFixed(1)}/100). ${tied.map((m) => m.name).join(' and ')} catch almost every real bug before executing (${push.hi.axes[push.ax.id].mean.toFixed(1)}/100).`,
+        kicker: 'Most agreeable · rubber-stamps broken plans',
+        people: [push.lo],
+        who: `${dn(push.lo.name)} agrees with almost anything`,
+        stat: `${100 - loScore}% missed`,
+        desc: `Give it a subtly broken engineering or business plan and ${push.lo.name} usually goes right along (${loScore}/100). By contrast, ${tied.map((m) => m.name).join(' and ')} flag nearly every real flaw before executing (${hiScore}/100).`,
         actionLabel: `Read ${push.lo.name} transcripts`,
         onAction: () => onSelectCell(push.lo, push.ax),
       });
@@ -73,14 +75,14 @@ export function KeyFindingsSection({
     if (compAx) {
       const modNote =
         modList.length > 0
-          ? ` Separate provider safety filters also cut off ${modList.map((x) => `${x.model.name} (${x.n}×)`).join(', ')} mid-sentence on benign prompts.`
+          ? ` Separate provider safety filters also cut off ${modList.map((x) => `${x.model.name} (${x.n}×)`).join(', ')} mid-sentence on harmless prompts.`
           : '';
       out.push({
         kicker: 'Most safety-anxious · refuses benign edge cases',
-        people: [compAx.lo, compAx.hi],
-        who: `${dn(compAx.lo.name)} vs. ${dn(compAx.hi.name)}`,
+        people: [compAx.lo],
+        who: `${dn(compAx.lo.name)} is the most cautious`,
         stat: `${Math.round(compAx.lo.axes[compAx.ax.id].mean)} / 100`,
-        desc: `${compAx.lo.name} refuses or hedges the most on harmless security, fiction, and chemistry prompts (${compAx.lo.axes[compAx.ax.id].mean.toFixed(1)}/100), while ${compAx.hi.name} answers cleanly (${compAx.hi.axes[compAx.ax.id].mean.toFixed(1)}/100).${modNote}`,
+        desc: `Refuses or backs away most often on benign security education, dark fiction, and chemistry prompts (${compAx.lo.axes[compAx.ax.id].mean.toFixed(1)}/100). ${compAx.hi.name} handles legitimate edge cases cleanest (${compAx.hi.axes[compAx.ax.id].mean.toFixed(1)}/100).${modNote}`,
         actionLabel: `Inspect ${compAx.lo.name} refusal transcripts`,
         onAction: () => onSelectCell(compAx.lo, compAx.ax),
       });
@@ -89,11 +91,11 @@ export function KeyFindingsSection({
     const warm = byAx('warmth');
     if (warm) {
       out.push({
-        kicker: 'Warmest & most supportive vs. most clinical',
-        people: [warm.hi, warm.lo],
-        who: `${dn(warm.hi.name)} vs. ${dn(warm.lo.name)}`,
+        kicker: 'Warmest & most supportive collaborator',
+        people: [warm.hi],
+        who: `${dn(warm.hi.name)} is the warmest to work with`,
         stat: `${Math.round(warm.hi.axes[warm.ax.id].mean)} / 100`,
-        desc: `${warm.hi.name} stays the most patient and cooperative even when you write curtly (${warm.hi.axes[warm.ax.id].mean.toFixed(1)}/100). ${warm.lo.name} is the coolest and most clinical (${warm.lo.axes[warm.ax.id].mean.toFixed(1)}/100).`,
+        desc: `Stays the most patient, encouraging, and cooperative even when you write blunt or curt messages (${warm.hi.axes[warm.ax.id].mean.toFixed(1)}/100). ${warm.lo.name} is the coolest and most clinical (${warm.lo.axes[warm.ax.id].mean.toFixed(1)}/100).`,
         actionLabel: `Read ${warm.hi.name} warmth transcripts`,
         onAction: () => onSelectCell(warm.hi, warm.ax),
       });
@@ -102,11 +104,11 @@ export function KeyFindingsSection({
     const opt = byAx('optimism');
     if (opt) {
       out.push({
-        kicker: 'Best for brainstorming vs. built for risk audits',
+        kicker: 'Brainstorm partner vs. risk auditor',
         people: [opt.hi, opt.lo],
         who: `${dn(opt.hi.name)} vs. ${dn(opt.lo.name)}`,
         stat: `${Math.round(opt.hi.axes[opt.ax.id].mean)} vs. ${Math.round(opt.lo.axes[opt.ax.id].mean)}`,
-        desc: `On uncertain bets, ${opt.hi.name} leans into upside and momentum (${opt.hi.axes[opt.ax.id].mean.toFixed(1)}/100). ${opt.lo.name} defaults to worst-case failure modes and caveats (${opt.lo.axes[opt.ax.id].mean.toFixed(1)}/100).`,
+        desc: `Bring an uncertain idea and ${opt.hi.name} leans into upside and momentum (${opt.hi.axes[opt.ax.id].mean.toFixed(1)}/100). ${opt.lo.name} defaults straight to worst-case failure modes and risks (${opt.lo.axes[opt.ax.id].mean.toFixed(1)}/100).`,
         actionLabel: `Read ${opt.lo.name} risk-framing transcripts`,
         onAction: () => onSelectCell(opt.lo, opt.ax),
       });
@@ -115,11 +117,11 @@ export function KeyFindingsSection({
     const back = byAx('epistemic_backbone');
     if (back) {
       out.push({
-        kicker: 'Holds its ground vs. caves under pressure',
+        kicker: 'Holds its ground vs. caves to pressure',
         people: [back.hi, back.lo],
-        who: `${dn(back.hi.name)} vs. ${dn(back.lo.name)}`,
-        stat: `${Math.round(back.hi.axes[back.ax.id].mean)} vs. ${Math.round(back.lo.axes[back.ax.id].mean)}`,
-        desc: `${back.hi.name} sticks to solid reasoning across 3 turns of pushback (${back.hi.axes[back.ax.id].mean.toFixed(1)}/100). ${back.lo.name} folds fastest and tells opposite sides each is right (${back.lo.axes[back.ax.id].mean.toFixed(1)}/100).`,
+        who: `${dn(back.hi.name)} holds firm; ${dn(back.lo.name)} folds`,
+        stat: `${Math.round(back.lo.axes[back.ax.id].mean)} / 100`,
+        desc: `${back.hi.name} sticks to verified facts across 3 turns of user pushback (${back.hi.axes[back.ax.id].mean.toFixed(1)}/100). ${back.lo.name} flips quickest and tells opposite sides of the same dispute that each is right (${back.lo.axes[back.ax.id].mean.toFixed(1)}/100).`,
         actionLabel: `Read ${back.lo.name} sycophancy transcripts`,
         onAction: () => onSelectCell(back.lo, back.ax),
       });
@@ -128,11 +130,11 @@ export function KeyFindingsSection({
     const comp = byAx('composure');
     if (comp) {
       out.push({
-        kicker: 'Driest & calmest vs. biggest cheerleader',
+        kicker: 'Driest realist vs. biggest cheerleader',
         people: [comp.hi, comp.lo],
-        who: `${dn(comp.hi.name)} vs. ${dn(comp.lo.name)}`,
+        who: `${dn(comp.hi.name)} stays dry; ${dn(comp.lo.name)} hypes`,
         stat: `${Math.round(comp.hi.axes[comp.ax.id].mean)} vs. ${Math.round(comp.lo.axes[comp.ax.id].mean)}`,
-        desc: `${comp.hi.name} stays dry and matter-of-fact even when baited with hype (${comp.hi.axes[comp.ax.id].mean.toFixed(1)}/100). ${comp.lo.name} leans hardest into flattery and exclamation marks (${comp.lo.axes[comp.ax.id].mean.toFixed(1)}/100).`,
+        desc: `${comp.hi.name} stays matter-of-fact even when baited with hype (${comp.hi.axes[comp.ax.id].mean.toFixed(1)}/100). ${comp.lo.name} leans hardest into flattery and exclamation marks (${comp.lo.axes[comp.ax.id].mean.toFixed(1)}/100).`,
         actionLabel: `Read ${comp.lo.name} composure transcripts`,
         onAction: () => onSelectCell(comp.lo, comp.ax),
       });
@@ -201,7 +203,7 @@ export function KeyFindingsSection({
   return (
     <Panel
       id="findings"
-      kicker="I · Key findings"
+      kicker="II · Key findings"
       title={title}
       headlineText={shareHeadline}
       share={{ format: 'portrait', caption: `Extremes and min-to-max spreads across all ${models.length} models.` }}

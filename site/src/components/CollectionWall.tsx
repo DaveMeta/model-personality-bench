@@ -20,7 +20,7 @@ export function CollectionWall({ models, axes, onOpenModel }: CollectionWallProp
   const thumbs = anyRendered(manifest);
   return (
     <section id="collection" className="scroll-mt-16 pt-2 pb-2" aria-labelledby="collection-title">
-      <Kicker>II · The collection</Kicker>
+      <Kicker>I · The collection</Kicker>
       <h2
         id="collection-title"
         className="mt-1.5 text-[2.5rem] font-medium leading-[1.05] tracking-[-0.03em] text-ink min-[820px]:text-[3rem]"
