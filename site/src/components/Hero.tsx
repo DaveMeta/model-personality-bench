@@ -119,7 +119,7 @@ const HERO_CSS = `
 /** Strip frame widths under the constellation breakpoint. */
 const STRIP = { narrow: 144, wide: 156 } as const;
 
-export const kicker = 'text-[0.84375rem] font-semibold uppercase tracking-[0.08em]';
+export const kicker = 'text-[0.84375rem] font-medium uppercase tracking-[0.07em]';
 
 /** Kicker (manual §6): ink-3 caps with a small 6px coral square in front. Coral is never text. */
 export function Kicker({ children, as: Tag = 'div', className = '', id }: { children: React.ReactNode; as?: 'div' | 'span' | 'h2' | 'h3'; className?: string; id?: string }) {
@@ -245,7 +245,7 @@ export function Hero({ data, onOpenModel }: HeroProps) {
             <Kicker className="justify-center">Model Personality Bench</Kicker>
           </div>
           <h1
-            className="mpb-hero-rise mt-4 text-[3.25rem] font-medium leading-[0.98] tracking-[-0.035em] text-ink min-[820px]:text-[5.5rem]"
+            className="mpb-hero-rise mt-5 text-[3.25rem] font-normal leading-[0.96] tracking-[-0.045em] text-ink min-[820px]:text-[5.5rem]"
             style={textIn(1)}
           >
             The personalities of {models.length} leading AI models, charted
@@ -285,11 +285,11 @@ function Constellation({ models, width, onOpenModel }: { models: ModelProfile[];
                 type="button"
                 onClick={() => onOpenModel(m)}
                 aria-label={`${rendered ? 'Self-portrait of ' : ''}${m.name}: open its profile`}
-                className={`group relative block w-full rounded-[6px] text-left transition-shadow duration-100 ${
-                  rendered ? 'shadow-[0_8px_24px_rgba(0,0,0,0.10)] hover:shadow-[0_12px_32px_rgba(0,0,0,0.18)]' : 'hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]'
+                className={`group relative block w-full rounded-[3px] text-left transition-shadow duration-100 ${
+                  rendered ? 'shadow-[0_1px_2px_rgba(21,19,17,0.08),0_10px_24px_-10px_rgba(21,19,17,0.22)] hover:shadow-[0_2px_4px_rgba(21,19,17,0.08),0_18px_36px_-12px_rgba(21,19,17,0.32)]' : 'hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]'
                 }`}
               >
-                <PortraitFrame model={m} size="xs" eager rounded="rounded-[6px]" />
+                <PortraitFrame model={m} size="xs" eager rounded="rounded-[3px]" />
                 <span
                   className={`pointer-events-none absolute z-20 block whitespace-nowrap rounded-[8px] border border-[#cfcfcf] bg-paper px-3 py-2 leading-tight opacity-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100 ${
                     tipAbove ? 'bottom-full mb-2' : 'top-full mt-2'
@@ -325,7 +325,7 @@ function Strip({ models, narrow, onOpenModel }: { models: ModelProfile[]; narrow
 function StripItem({ model, eager, onOpenModel }: { model: ModelProfile; eager: boolean; onOpenModel: (m: ModelProfile) => void }) {
   return (
     <button type="button" onClick={() => onOpenModel(model)} className="group block w-full text-left" aria-label={`${model.name}: open its profile`}>
-      <PortraitFrame model={model} eager={eager} rounded="rounded-[6px]" />
+      <PortraitFrame model={model} eager={eager} rounded="rounded-[3px]" />
       <span className="mt-2 block leading-tight">
         <span className="block text-[0.9375rem] font-semibold text-ink group-hover:underline group-hover:underline-offset-4">
           {model.name}

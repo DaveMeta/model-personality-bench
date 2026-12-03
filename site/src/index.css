@@ -38,6 +38,16 @@
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
   }
+  /* Paper grain on the stone ground (manual §6): a fixed, static noise tile behind all content. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.7;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.08 0 0 0 0 0.07 0 0 0 0 0.06 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
   ::selection {
     background: rgba(27, 94, 99, 0.18);
   }
@@ -104,11 +114,11 @@
     font-variant-numeric: lining-nums tabular-nums;
   }
 
-  /* Chart card (manual §4): white, 14px radius, soft shadow, on the stone page */
+  /* Chart card (manual §4): white, 14px radius, a hairline edge and a soft low shadow, on the stone page */
   .chart-card {
     background: var(--color-paper);
     border-radius: 14px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 0 0 1px rgba(21, 19, 17, 0.05), 0 1px 2px rgba(21, 19, 17, 0.05), 0 16px 40px -18px rgba(21, 19, 17, 0.16);
   }
 
   /* Kicker: Roman numeral and name, 13.5px caps, ink-3 text after a 6px coral square (manual §6: coral is never
@@ -118,8 +128,8 @@
     align-items: center;
     gap: 0.5rem;
     font-size: 0.84375rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
+    font-weight: 500;
+    letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--color-ink-3);
   }

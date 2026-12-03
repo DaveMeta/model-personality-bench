@@ -188,7 +188,7 @@ export function App() {
 
         <Hero data={data} onOpenModel={openModel} />
 
-        <nav aria-label="Sections" className="sticky top-0 z-30 border-y border-rule bg-stone/95 backdrop-blur-sm">
+        <nav aria-label="Sections" className="sticky top-0 z-30 border-b border-ink/10 bg-stone/80 backdrop-blur-md backdrop-saturate-150">
           <div
             className={`mx-auto flex max-w-[1240px] items-stretch gap-x-6 scroll-px-8 whitespace-nowrap px-4 py-1 min-[820px]:items-baseline min-[820px]:px-9 min-[820px]:pt-3 min-[820px]:pb-2.5 ${hscrollHidden}`}
             style={edgeFade}
@@ -231,7 +231,7 @@ export function App() {
           </div>
         </nav>
 
-        <main className="mx-auto max-w-[1240px] space-y-12 px-4 pt-10 min-[820px]:px-9">
+        <main className="mx-auto max-w-[1240px] space-y-12 px-4 pt-10 min-[820px]:space-y-16 min-[820px]:px-9 min-[820px]:pt-14">
           <IntroBand data={data} />
           <CollectionWall models={data.models} axes={data.axes} onOpenModel={openModel} />
           <KeyFindingsSection models={data.models} axes={data.axes} onSelectModel={openModel} onSelectCell={selectCell} />

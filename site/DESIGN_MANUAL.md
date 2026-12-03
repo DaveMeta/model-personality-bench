@@ -20,6 +20,7 @@ credible as research, never generic AI SaaS.
 |---|---|---|
 | Shopify Editions Winter '26, "The Renaissance Edition", [shopify.com/editions/winter2026](https://www.shopify.com/editions/winter2026) | recognized (David's pick) | old-master imagery in full colour, used big; a bold modern sans; crisp product cards floating over the art; a Roman-numeral section index |
 | Ora, [ora.ai](https://ora.ai/) and [journey.ora.ai](https://journey.ora.ai/) | recognized (David's pick, 2026-12-02) | calm warm off-white, large medium-weight sans headlines, a centred hero with small artefacts floating around it like a constellation, soft grey pill chips with a white active chip, one black pill for the main action, hairline frame lines, very large light-weight numbers for headline stats |
+| Contra Labs, [contralabs.com](https://contralabs.com/) | recognized (David's pick, 2026-12-03) | type handling and finish only, not its serif: regular-weight display type with very tight tracking (about -0.04em) and line height near 1; soft near-black ink; quiet caps labels at weight 500; a warm ground with faint paper grain; a frosted sticky bar; crisp image corners; generous air around statements |
 | Qode, "The Renaissance trend in web design", [qodeinteractive.com](https://qodeinteractive.com/magazine/renaissance-web-design-trend/) | survey | classical art as content, interface unapologetically modern |
 | Our World in Data grapher, [ourworldindata.org](https://ourworldindata.org/grapher/life-expectancy) | 2019 Lovie, Be Greater with Data ([source](https://www.lovieawards.com/features/2019-winners-announced/)) | the figure panel: title, one-line definition, Chart / Table / Download / Share tabs, a source line at the foot |
 | Epoch AI Benchmarking Hub, [epoch.ai/benchmarks](https://epoch.ai/benchmarks) | none needed (closest LLM peer) | direct point labels, uncertainty bars, licence and download on every figure |
@@ -71,8 +72,11 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
   `elevated`** (mild ones are not shown); transcript links. No model quote in the drawer. **Compact:** card and key
   facts side by side at the top, a smaller radar with a dense score list, Big Five as five small meters; one card
   surface with soft dividers, not nested boxes; the main content fits in about 1.5 screens at 1440×900.
-- Page max width 1240px; side padding 36px (16px under 820px). Cards: white `#ffffff`, 14px radius, shadow
-  `0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.08)`. Floating cards over imagery use the stronger shadow
+- Page max width 1240px; side padding 36px (16px under 820px); 64px between sections (48px under 820px). Cards:
+  white `#ffffff`, 14px radius, a hairline edge plus a soft low shadow
+  `0 0 0 1px rgba(21,19,17,.05), 0 1px 2px rgba(21,19,17,.05), 0 16px 40px -18px rgba(21,19,17,.16)` (`.chart-card`).
+  The sticky section nav is frosted (stone at 80% with a backdrop blur) with one hairline under it. Hero portraits
+  have 3px corners. Floating cards over imagery use the stronger shadow
   `0 12px 32px rgba(0,0,0,.18)`.
 - **Panel anatomy** for every chart card: kicker (Roman numeral and name), headline, one-line definition, the control
   bar (see §8), the chart, notes, source line.
@@ -92,14 +96,14 @@ heading. Hierarchy comes from size, weight and tracking.
 
 | Role | Size / line height | Weight | Tracking |
 |---|---|---|---|
-| H1 | 88px / .98 (52px under 820px) | 500 | -0.035em |
+| H1 (hero) | 88px / .96 (52px under 820px) | 400, the family's lightest (David, 2026-12-03) | -0.045em |
 | Section headline | 48px / 1.05 | 500 | -0.03em |
 | Chart headline | 28-30px / 1.2 | 500 | -0.015em |
-| Headline stats | 64-80px / 1 | 300-400 | -0.03em |
+| Headline stats | 64-80px / 1 (intro band: 40px, 32px under 480px) | 400 | -0.04em |
 | Model quote | 26-30px / 1.25 | 500 | -0.01em |
 | Lede, prose | 18-22px / 1.4-1.55 | 400-500 | 0 |
 | Labels, controls | 15-16px | 500-600 | 0 |
-| Kicker | 13.5px caps | 600 | +0.08em |
+| Kicker | 13.5px caps | 500 | +0.07em |
 | Numbers | as context, `tabular-nums` | 600 | 0 |
 
 - Minimum text size 13.5px anywhere; 15px for anything people must read to use the page.
@@ -113,7 +117,7 @@ Page tokens (daylight):
 
 | Token | Hex | Use |
 |---|---|---|
-| stone | `#e9e6df` | page ground |
+| stone | `#e9e6df` | page ground, with a faint fixed paper-grain tile behind all content (`body::before`) |
 | card | `#ffffff` | chart and model cards |
 | card-soft | `#f6f4ef` | tiles, wells |
 | ink | `#151311` | text |

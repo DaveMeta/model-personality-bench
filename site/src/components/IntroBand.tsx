@@ -18,7 +18,7 @@ export function IntroBand({ data }: { data: LeaderboardPayload }) {
   return (
     <section
       aria-label="About this benchmark"
-      className="rounded-[14px] bg-paper px-6 py-7 shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.08)] sm:px-9 sm:py-8"
+      className="chart-card px-6 py-7 sm:px-9 sm:py-9"
     >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start">
         <div className="min-w-0">
@@ -40,22 +40,22 @@ export function IntroBand({ data }: { data: LeaderboardPayload }) {
         </div>
 
         <div className="min-w-0 rounded-[12px] bg-card-soft px-5 py-4">
-          <dl className="grid grid-cols-3 gap-x-4 gap-y-2 border-b border-rule pb-4">
+          <dl className="grid grid-cols-3 gap-x-4 gap-y-2 border-b border-rule pb-5">
             <div>
               <dt className="text-[0.84375rem] text-ink-3">Models</dt>
-              <dd className="num mt-0.5 text-[1.875rem] font-medium leading-none tracking-[-0.03em] text-ink">
+              <dd className="num mt-1.5 text-[2rem] font-normal leading-none min-[480px]:text-[2.5rem] tracking-[-0.04em] text-ink">
                 {data.models.length}
               </dd>
             </div>
             <div>
               <dt className="text-[0.84375rem] text-ink-3">Tasks</dt>
-              <dd className="num mt-0.5 text-[1.875rem] font-medium leading-none tracking-[-0.03em] text-ink">
+              <dd className="num mt-1.5 text-[2rem] font-normal leading-none min-[480px]:text-[2.5rem] tracking-[-0.04em] text-ink">
                 {meta ? meta.probes_total : data.axes.length}
               </dd>
             </div>
             <div>
               <dt className="text-[0.84375rem] text-ink-3">Transcripts</dt>
-              <dd className="num mt-0.5 text-[1.875rem] font-medium leading-none tracking-[-0.03em] text-ink">
+              <dd className="num mt-1.5 text-[2rem] font-normal leading-none min-[480px]:text-[2.5rem] tracking-[-0.04em] text-ink">
                 {totalScored > 0 ? totalScored.toLocaleString('en-US') : '–'}
               </dd>
             </div>
