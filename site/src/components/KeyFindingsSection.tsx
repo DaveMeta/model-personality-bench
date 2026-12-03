@@ -202,7 +202,7 @@ export function KeyFindingsSection({
   return (
     <Panel
       id="findings"
-      kicker="III · Key findings"
+      kicker="I · Key findings"
       title={title}
       headlineText={shareHeadline}
       share={{ format: 'portrait', caption: `Extremes and min-to-max spreads across all ${models.length} models.` }}

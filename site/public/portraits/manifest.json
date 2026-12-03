@@ -109,7 +109,7 @@
       "model_prompt": "A vast quiet atrium at dawn, where hundreds of fine translucent threads of light drift inward from shadowed archways and braid themselves into a single warm glowing knot suspended at the center of the room. Around it, soft dust motes hang in pale amber and cool blue air, while glass panels, brushed metal rails, and stacked paper-like planes catch the light in gentle gradients. The mood is calm, curious, and quietly industrious: open doorways imply many rooms beyond, a faint sense of motion suggests ideas being sorted and connected, and the whole scene feels like a mind at work—orderly yet imaginative, welcoming yet precise, luminous without glare.",
       "model_id_used": "mistralai/mistral-large-4-0",
       "withheld_reason": null,
-      "prediction_id": "m8e4mws869rmy0d275683bjjrm"
+      "prediction_id": "1w8j56wcpnrmy0d278nb2ctmag"
     },
     "deepseek/deepseek-v4-pro-0813": {
       "status": "rendered",

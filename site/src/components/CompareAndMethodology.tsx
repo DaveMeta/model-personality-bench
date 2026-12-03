@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { Download } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Check, Copy, Download } from 'lucide-react';
+import siteConfig from '../../site.config.json';
 import type { LeaderboardPayload } from '../types';
 import { DISPLAY } from '../config';
 import { fmtSigned } from '../utils/analytics';
@@ -297,7 +298,63 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
             <span className="num text-[0.875rem] text-ink-3">{DISPLAY.labeledDatasetSizeLabel}</span>
           </div>
         </Section>
+
+        <CiteSection runId={meta?.run_id ?? 'v1'} generatedAt={meta?.generated_at ?? '2026'} nModels={data.models.length} nProbes={meta?.probes_total ?? 275} />
       </div>
     </Panel>
+  );
+}
+
+function CiteSection({
+  runId,
+  generatedAt,
+  nModels,
+  nProbes,
+}: {
+  runId: string;
+  generatedAt: string;
+  nModels: number;
+  nProbes: number;
+}) {
+  const [copied, setCopied] = useState<'text' | 'bibtex' | null>(null);
+  const year = generatedAt.slice(0, 4) || '2026';
+  const url = siteConfig.siteUrl || 'https://davidbarthwell.com/personality-bench';
+  const plainCitation = `Barthwell, D. (${year}). Model Personality Bench (${runId}): Behavioral personality profiles of ${nModels} language models across ${nProbes} tasks. ${url}`;
+  const bibtex = `@misc{barthwell${year}mpb,\n  author = {Barthwell, David},\n  title = {Model Personality Bench (${runId}): Behavioral personality profiles of ${nModels} language models across ${nProbes} tasks},\n  year = {${year}},\n  url = {${url}}\n}`;
+
+  const copy = async (kind: 'text' | 'bibtex') => {
+    try {
+      await navigator.clipboard.writeText(kind === 'text' ? plainCitation : bibtex);
+      setCopied(kind);
+      window.setTimeout(() => setCopied((cur) => (cur === kind ? null : cur)), 2000);
+    } catch {
+      setCopied(null);
+    }
+  };
+
+  return (
+    <Section title="Cite this benchmark">
+      <div className="rounded-[12px] bg-card-soft px-4 py-3.5 text-[0.9375rem]">
+        <p className="leading-relaxed text-ink">{plainCitation}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => copy('text')}
+            className="inline-flex items-center gap-1.5 rounded-full bg-paper px-3.5 py-1.5 text-[0.875rem] font-medium text-ink shadow-[0_1px_2px_rgba(0,0,0,0.08)] ring-1 ring-rule hover:bg-band"
+          >
+            {copied === 'text' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+            {copied === 'text' ? 'Copied citation' : 'Copy citation'}
+          </button>
+          <button
+            type="button"
+            onClick={() => copy('bibtex')}
+            className="inline-flex items-center gap-1.5 rounded-full bg-paper px-3.5 py-1.5 text-[0.875rem] font-medium text-ink shadow-[0_1px_2px_rgba(0,0,0,0.08)] ring-1 ring-rule hover:bg-band"
+          >
+            {copied === 'bibtex' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+            {copied === 'bibtex' ? 'Copied BibTeX' : 'Copy BibTeX'}
+          </button>
+        </div>
+      </div>
+    </Section>
   );
 }

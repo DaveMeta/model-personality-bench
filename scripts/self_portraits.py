@@ -117,7 +117,12 @@ async def poll_models(raw_out: Path) -> None:
     print(f"\nSaved {len(results)} model replies to {raw_out} (total reported cost ${total_cost:.4f})")
 
 
-def render_portraits(raw_path: Path, portraits_dir: Path) -> None:
+def render_portraits(
+    raw_path: Path,
+    portraits_dir: Path,
+    only_slug: str | None = None,
+    no_text: bool = False,
+) -> None:
     token = os.environ.get("REPLICATE_API_TOKEN")
     if not token:
         raise RuntimeError("Missing REPLICATE_API_TOKEN. Run via: doppler run -p infra -c prd -- ...")
@@ -146,7 +151,10 @@ def render_portraits(raw_path: Path, portraits_dir: Path) -> None:
             img_path = portraits_dir / img_name
             reply = (info.get("raw_reply") or "").strip()
 
-            if mid in portraits_out and portraits_out[mid].get("status") == "rendered" and img_path.exists():
+            if only_slug and slug != only_slug:
+                continue
+
+            if not only_slug and mid in portraits_out and portraits_out[mid].get("status") == "rendered" and img_path.exists():
                 print(f"  [cached] {info['name']} -> {img_name}")
                 continue
 
@@ -161,13 +169,20 @@ def render_portraits(raw_path: Path, portraits_dir: Path) -> None:
                 print(f"  [declined] {info['name']}: empty/error reply")
                 continue
 
+            render_prompt = (
+                f"{reply} Clean painterly architectural illustration with blank glass surfaces; "
+                "strictly no text, no letters, no words, no numbers, no diagrams, no UI overlays."
+                if no_text
+                else reply
+            )
+
             print(f"  [rendering] {info['name']} ({slug}) via {REPLICATE_MODEL}...")
             pred_resp = client.post(
                 f"https://api.replicate.com/v1/models/{REPLICATE_MODEL}/predictions",
                 headers=headers,
                 json={
                     "input": {
-                        "prompt": reply,
+                        "prompt": render_prompt,
                         "aspect_ratio": ASPECT_RATIO,
                         "size": IMAGE_SIZE,
                         "output_format": OUTPUT_FORMAT,
@@ -263,9 +278,22 @@ def main() -> None:
     if cmd == "poll":
         asyncio.run(poll_models(raw_path))
     elif cmd == "render":
-        render_portraits(raw_path, portraits_dir)
+        args = sys.argv[2:]
+        only_slug: str | None = None
+        no_text = False
+        i = 0
+        while i < len(args):
+            if args[i] == "--only" and i + 1 < len(args):
+                only_slug = args[i + 1]
+                i += 2
+            elif args[i] == "--no-text":
+                no_text = True
+                i += 1
+            else:
+                i += 1
+        render_portraits(raw_path, portraits_dir, only_slug=only_slug, no_text=no_text)
     else:
-        print("Usage: python scripts/self_portraits.py [poll|render]")
+        print("Usage: python scripts/self_portraits.py [poll|render [--only <slug>] [--no-text]]")
         sys.exit(2)
 
 

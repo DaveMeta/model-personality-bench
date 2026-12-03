@@ -9,6 +9,7 @@ import { WorkstyleMatcher } from './components/WorkstyleMatcher';
 import { MethodSection } from './components/CompareAndMethodology';
 import { TranscriptDrawer } from './components/TranscriptDrawer';
 import { edgeFade, Hero, hscrollHidden, PAGE_SECTIONS } from './components/Hero';
+import { IntroBand } from './components/IntroBand';
 import { CollectionWall } from './components/CollectionWall';
 import { ModelDrawer } from './components/ModelDrawer';
 import { RunContext, type RunInfo } from './components/ui';
@@ -231,6 +232,8 @@ export function App() {
         </nav>
 
         <main className="mx-auto max-w-[1240px] space-y-12 px-4 pt-10 min-[820px]:px-9">
+          <IntroBand data={data} />
+          <KeyFindingsSection models={data.models} axes={data.axes} onSelectModel={openModel} onSelectCell={selectCell} />
           <CollectionWall models={data.models} axes={data.axes} onOpenModel={openModel} />
           <PersonalityHeatmap
             models={data.models}
@@ -240,7 +243,6 @@ export function App() {
             onSelectModel={openModel}
             onJumpToMatcher={() => goTo('find-your-model')}
           />
-          <KeyFindingsSection models={data.models} axes={data.axes} onSelectModel={openModel} onSelectCell={selectCell} />
           <RankingsAndFingerprints
             models={data.models}
             axes={data.axes}

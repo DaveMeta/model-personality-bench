@@ -151,15 +151,17 @@ export function RankingsAndFingerprints({
   const [axisHover, setAxisHover] = useState<{ axis: AxisConfig; rect: DOMRect } | null>(null);
   const [wrapRef, wrapW] = useElementWidth<HTMLDivElement>(960);
 
-  // R3 multi-model toggle state: by default the models furthest apart, so the comparison is immediately vivid
+  // R3 multi-model toggle state: default to the 2 most different models so the A − B diff column and noise flags
+  // are immediately visible on first view.
   const axisIds = useMemo(() => orderedAxes.map((a) => a.id), [orderedAxes]);
   const tracePresets = useMemo(() => {
     const closed = models.filter((m) => !m.open_weights);
     const open = models.filter((m) => m.open_weights);
     return [
+      { label: 'Most different 2 (A − B diff)', ids: spreadPick(models, axisIds, 2) },
       { label: `Most different ${TRACE_COUNT}`, ids: spreadPick(models, axisIds, TRACE_COUNT) },
-      ...(closed.length >= 2 ? [{ label: 'Closed weights', ids: spreadPick(closed, axisIds, TRACE_COUNT) }] : []),
-      ...(open.length >= 2 ? [{ label: 'Open weights', ids: spreadPick(open, axisIds, TRACE_COUNT) }] : []),
+      ...(closed.length >= 2 ? [{ label: 'Closed weights (2)', ids: spreadPick(closed, axisIds, 2) }] : []),
+      ...(open.length >= 2 ? [{ label: 'Open weights (2)', ids: spreadPick(open, axisIds, 2) }] : []),
     ];
   }, [models, axisIds]);
   const [tracedIds, setTracedIds] = useState<string[]>(() => tracePresets[0]?.ids ?? []);

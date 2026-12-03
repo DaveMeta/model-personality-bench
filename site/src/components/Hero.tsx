@@ -10,9 +10,9 @@ import { useElementWidth } from './ui';
 
 /** Page sections in order, with the numerals the chart kickers use too. */
 export const PAGE_SECTIONS = [
-  { id: 'collection', numeral: 'I', label: 'The collection' },
-  { id: 'heatmap', numeral: 'II', label: 'Matrix' },
-  { id: 'findings', numeral: 'III', label: 'Key findings' },
+  { id: 'findings', numeral: 'I', label: 'Key findings' },
+  { id: 'collection', numeral: 'II', label: 'The collection' },
+  { id: 'heatmap', numeral: 'III', label: 'Matrix' },
   { id: 'rankings', numeral: 'IV', label: 'Rankings & fingerprints' },
   { id: 'trait-space', numeral: 'V', label: 'Trait map' },
   { id: 'find-your-model', numeral: 'VI', label: 'Find your model' },

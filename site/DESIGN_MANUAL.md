@@ -51,12 +51,14 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
      2026-12-02): the sticky section nav below is the only menu. The fourteen self-portraits float around the
      headline like a constellation (never covering the text), each opening its model drawer; on phones they become a
      strip under the headline. The hero fits within one 1440×900 viewport with the next section starting to show.
-  2. **I · The collection.** All N models as small radar shapes showing difference from the median model, one
-     tile each (portrait thumbnail above the shape once portraits exist). Click a tile to open that model's page.
-  3. **The charts**, unchanged in content: Matrix, Key findings, Rankings & fingerprints, Trait map, Find your model,
-     each in a rounded white card.
-  4. **Method & data**, then the footer with the credit: "A project by David Barthwell", linking to
-     https://davidbarthwell.com.
+  2. **Intro band.** Short thesis explaining why behavioral personality matters alongside capability benchmarks,
+     the run counts (models, tasks, verifiable transcripts) from `leaderboard.json`, and a note explaining how the
+     self-portraits were created.
+  3. **I · Key findings**, then **II · The collection** (all N models as small radar shapes showing difference from
+     the median model, portrait thumbnail above each shape), then **III · Matrix**, **IV · Rankings & fingerprints**
+     (defaulting to a 2-model A − B diff), **V · Trait map**, and **VI · Find your model**, each in a rounded white card.
+  4. **VII · Method & data** (including direct dataset download and copyable citation/BibTeX), then the footer with
+     the credit: "A project by David Barthwell", linking to https://davidbarthwell.com.
 - **Model drawer** (David, 2026-12-02): clicking a model anywhere opens a drawer from the right over the page (the
   page stays put, dimmed behind it); `#model=<slug>` deep links open it; Esc, backdrop click and × close it, focus
   returns to what opened it; previous/next inside the drawer. Contents, in order: the self-portrait as a
