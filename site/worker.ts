@@ -1,6 +1,7 @@
 /**
  * Minimal Cloudflare Worker serving static Vite assets from dist/ under /personality-bench/
- * (as well as root / on staging workers.dev previews).
+ * (as well as root / on staging workers.dev previews), with AI Markdown content negotiation
+ * (Accept: text/markdown -> llms-full.txt) and Link alternate discovery headers.
  */
 interface Env {
   ASSETS: {
@@ -9,6 +10,14 @@ interface Env {
 }
 
 const PREFIX = '/personality-bench';
+
+function wantsMarkdown(request: Request): boolean {
+  const accept = (request.headers.get('accept') ?? '').toLowerCase();
+  if (!accept.includes('text/markdown')) return false;
+  // Only serve Markdown directly when the client explicitly prefers Markdown over HTML.
+  if (!accept.includes('text/html')) return true;
+  return accept.indexOf('text/markdown') < accept.indexOf('text/html');
+}
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -20,13 +29,39 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
 
-    // Strip the mounted subfolder prefix before fetching from static assets
-    if (url.pathname.startsWith(`${PREFIX}/`)) {
-      const stripped = new URL(request.url);
-      stripped.pathname = url.pathname.slice(PREFIX.length) || '/';
-      return env.ASSETS.fetch(new Request(stripped.toString(), request));
+    const underPrefix = url.pathname.startsWith(`${PREFIX}/`);
+    const assetPath = underPrefix ? url.pathname.slice(PREFIX.length) || '/' : url.pathname;
+
+    // Content negotiation for AI agents requesting Markdown directly at the page URL
+    if ((assetPath === '/' || assetPath === '/index.html') && wantsMarkdown(request)) {
+      const mdUrl = new URL(request.url);
+      mdUrl.pathname = '/llms-full.txt';
+      const mdRes = await env.ASSETS.fetch(new Request(mdUrl.toString(), request));
+      const headers = new Headers(mdRes.headers);
+      headers.set('content-type', 'text/markdown; charset=utf-8');
+      headers.set('vary', 'Accept');
+      return new Response(mdRes.body, { status: mdRes.status, headers });
     }
 
-    return env.ASSETS.fetch(request);
+    const targetUrl = new URL(request.url);
+    targetUrl.pathname = assetPath;
+    const res = await env.ASSETS.fetch(new Request(targetUrl.toString(), request));
+
+    // Serve llms*.txt as text/markdown and advertise llms.txt on HTML responses
+    if (assetPath === '/llms.txt' || assetPath === '/llms-full.txt') {
+      const headers = new Headers(res.headers);
+      headers.set('content-type', 'text/markdown; charset=utf-8');
+      return new Response(res.body, { status: res.status, headers });
+    }
+
+    if (assetPath === '/' || assetPath === '/index.html') {
+      const headers = new Headers(res.headers);
+      const base = underPrefix ? `${url.origin}${PREFIX}/` : `${url.origin}/`;
+      headers.append('link', `<${base}llms.txt>; rel="alternate"; type="text/markdown"`);
+      headers.append('vary', 'Accept');
+      return new Response(res.body, { status: res.status, headers });
+    }
+
+    return res;
   },
 };
