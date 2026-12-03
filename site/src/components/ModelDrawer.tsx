@@ -19,7 +19,7 @@ import { Kicker } from './Hero';
 import { IconButton, XLogo } from './IconButton';
 import { Radar, radarAbsNote } from './Radar';
 import { TradingCard } from './TradingCard';
-import { RunContext, sourceLine } from './ui';
+import { AxisTip, AxisTipBody, FloatingTip, RunContext, TermTip, sourceLine } from './ui';
 
 const DRAWER = {
   width: 720,
@@ -222,6 +222,7 @@ function DrawerBody({
   const meds = fieldMedians(models, axes);
   const psych = model.psych_profile ?? null;
   const elevated = psych?.failure_patterns.filter((p) => p.severity === 'elevated') ?? [];
+  const [axisHover, setAxisHover] = useState<{ axis: AxisConfig; rect: DOMRect } | null>(null);
 
   return (
     <>
@@ -262,9 +263,9 @@ function DrawerBody({
               if (!agg) {
                 return (
                   <li key={axis.id} className="col-span-3 border-t border-grid py-1.5 text-[0.9375rem] text-ink-3">
-                    <span className="font-medium text-ink" title={axis.name}>
+                    <AxisTip axis={axis} className="font-medium text-ink">
                       {axis.short_name}
-                    </span>
+                    </AxisTip>
                     : not measured
                   </li>
                 );
@@ -275,11 +276,14 @@ function DrawerBody({
                   <button
                     type="button"
                     onClick={() => onInspectAxis(model, axis)}
-                    title={axis.name}
+                    onMouseEnter={(e) => setAxisHover({ axis, rect: e.currentTarget.getBoundingClientRect() })}
+                    onMouseLeave={() => setAxisHover(null)}
+                    onFocus={(e) => setAxisHover({ axis, rect: e.currentTarget.getBoundingClientRect() })}
+                    onBlur={() => setAxisHover(null)}
                     aria-label={`${axis.name}: ${agg.mean.toFixed(1)}, plus or minus ${half.toFixed(1)}. Read the transcripts.`}
                     className="group col-span-3 grid grid-cols-subgrid items-center gap-x-3 py-1.5 text-left leading-tight hover:bg-card-soft"
                   >
-                    <span className="text-[0.9375rem] font-medium leading-tight text-ink group-hover:underline group-hover:underline-offset-4">
+                    <span className="justify-self-start border-b border-dotted border-ink-3/70 text-[0.9375rem] font-medium leading-tight text-ink group-hover:border-solid group-hover:border-ink">
                       {axis.short_name}
                     </span>
                     <Meter value={agg.mean} median={meds[axis.id]} />
@@ -304,7 +308,7 @@ function DrawerBody({
         {psych && (
           <div aria-labelledby="md-bigfive" role="group">
             <Kicker as="h3" id="md-bigfive">
-              Big Five, behavioral proxy
+              <TermTip term="big_five">Big Five, behavioral proxy</TermTip>
             </Kicker>
             <ul className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4">
               {psych.big_five.map((t) => {
@@ -313,8 +317,14 @@ function DrawerBody({
                   .filter((v): v is number => typeof v === 'number');
                 return (
                   <li key={t.id} className="col-span-3 grid grid-cols-subgrid items-center border-t border-grid py-1.5 leading-tight">
-                    <span className="text-[0.9375rem] font-medium leading-tight text-ink" title={`${t.name}: ${t.low_pole} to ${t.high_pole}`}>
-                      {bigFiveShort(t.name)}
+                    <span className="justify-self-start text-[0.9375rem] font-medium leading-tight text-ink">
+                      <TermTip
+                        title={t.name}
+                        body={`0 = ${t.low_pole} · 100 = ${t.high_pole}.`}
+                        range={`Formula: ${t.formula}`}
+                      >
+                        {bigFiveShort(t.name)}
+                      </TermTip>
                     </span>
                     <span className="sr-only">
                       {bigFiveShort(t.name) !== t.name ? ` (${t.name})` : ''}, from {t.low_pole} to {t.high_pole}:
@@ -393,6 +403,11 @@ function DrawerBody({
             ))}
         </ul>
       </section>
+      {axisHover && (
+        <FloatingTip rect={axisHover.rect} width={320}>
+          <AxisTipBody axis={axisHover.axis} hint="Click row to read transcripts." />
+        </FloatingTip>
+      )}
     </>
   );
 }

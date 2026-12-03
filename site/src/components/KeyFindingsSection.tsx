@@ -7,7 +7,7 @@ import type { AxisConfig, ModelProfile } from '../types';
 import { fieldMedians } from '../utils/analytics';
 import { SCALE_EXPLAINERS, SCALE_ORDER, displayModelName as dn, noBreakHyphens } from '../utils/scales';
 import { LabBadge, ModelWithMark } from './LabMark';
-import { DataTable, OptionGroup, Panel, Segmented, downloadText, toCsv, type PanelView, type TableColumn } from './ui';
+import { AxisTip, DataTable, OptionGroup, Panel, Segmented, downloadText, toCsv, type PanelView, type TableColumn } from './ui';
 
 interface KeyFindingsSectionProps {
   models: ModelProfile[];
@@ -176,7 +176,7 @@ export function KeyFindingsSection({
 
   const [first, second] = contrastStrips;
   // On-page headline describes the chart (manual §4); the computed finding is the share card's headline and post text.
-  const title = 'Where the models differ most';
+  const title = 'Largest differences between models';
   const shareHeadline = first
     ? second
       ? `Widest splits: ${first.axis.name.toLowerCase()} (${Math.round(first.spread)} pts) and ${second.axis.name.toLowerCase()} (${Math.round(second.spread)} pts)`
@@ -335,7 +335,9 @@ export function KeyFindingsSection({
                     className="grid items-center gap-x-6 gap-y-2 border-b border-rule py-3.5 md:grid-cols-[13.5rem_minmax(0,1fr)]"
                   >
                     <div>
-                      <div className="text-[0.9375rem] font-semibold leading-tight text-ink">{noBreakHyphens(s.axis.name)}</div>
+                      <div className="text-[0.9375rem] font-semibold leading-tight text-ink">
+                        <AxisTip axis={s.axis}>{noBreakHyphens(s.axis.name)}</AxisTip>
+                      </div>
                       <div className="text-[0.84375rem] text-ink-3">
                         {ex?.chip ?? `${s.axis.low_pole} to ${s.axis.high_pole}`}
                       </div>

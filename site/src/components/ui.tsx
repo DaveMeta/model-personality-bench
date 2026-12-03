@@ -11,8 +11,9 @@ import {
 } from 'react';
 import { ChevronDown, Download, FileImage, FileSpreadsheet, ImageDown, Link, Linkedin, Share2, Table2, X } from 'lucide-react';
 import { DISPLAY } from '../config';
+import type { AxisConfig } from '../types';
 import { IconButton } from './IconButton';
-import { noBreakHyphens } from '../utils/scales';
+import { noBreakHyphens, SCALE_EXPLAINERS, TERM_DEFS } from '../utils/scales';
 
 /** Most options a segmented control shows; more become a select (manual §8). */
 const SEGMENT_MAX = 3;
@@ -779,11 +780,148 @@ export function FloatingTip({ rect, width = 300, children }: { rect: DOMRect; wi
   return (
     <div
       role="tooltip"
-      className="pointer-events-none fixed z-40 rounded-[10px] border border-[#cfcfcf] bg-paper px-4 py-3 text-[0.9375rem] leading-snug shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+      className="pointer-events-none fixed z-40 rounded-[10px] border border-[#cfcfcf] bg-paper px-4 py-3 text-left text-[0.9375rem] font-normal normal-case tracking-normal leading-snug text-ink shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
       style={style}
     >
       {children}
     </div>
+  );
+}
+
+/** Shared body for an axis definition popup (used by AxisTip, Matrix column headers, Radar and Fingerprints). */
+export function AxisTipBody({ axis, hint }: { axis: AxisConfig; hint?: string }) {
+  const ex = SCALE_EXPLAINERS[axis.id];
+  return (
+    <>
+      <div className="text-[0.9375rem] font-semibold text-ink">{noBreakHyphens(axis.name)}</div>
+      <p className="mt-1 text-[0.875rem] leading-snug text-ink-2">{axis.description}</p>
+      <div className="mt-2 flex flex-col gap-0.5 border-t border-rule pt-2 text-[0.84375rem] text-ink-3">
+        <span>
+          <strong className="font-semibold text-you">0</strong> {ex?.lowTitle.replace(/^0\s*·\s*/, '') ?? axis.low_pole}
+        </span>
+        <span>
+          <strong className="font-semibold text-accent">100</strong> {ex?.highTitle.replace(/^100\s*·\s*/, '') ?? axis.high_pole}
+        </span>
+      </div>
+      {hint && <p className="mt-1.5 text-[0.84375rem] text-ink-3">{hint}</p>}
+    </>
+  );
+}
+
+/**
+ * Inline term with a subtle dotted underline that opens a FloatingTip definition on hover or keyboard focus.
+ * Set `interactive={false}` when nested inside an existing `<button>` so HTML stays valid (no nested buttons).
+ */
+export function TermTip({
+  term,
+  title,
+  body,
+  range,
+  hint,
+  interactive = true,
+  underline = true,
+  className = '',
+  children,
+}: {
+  term?: keyof typeof TERM_DEFS;
+  title?: string;
+  body?: string;
+  range?: string;
+  hint?: string;
+  interactive?: boolean;
+  underline?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const def = term ? TERM_DEFS[term] : undefined;
+  const heading = title ?? def?.title;
+  const text = body ?? def?.body;
+  const scale = range ?? def?.range;
+  if (!heading && !text) return <>{children}</>;
+
+  const show = (el: HTMLElement) => setRect(el.getBoundingClientRect());
+  const hide = () => setRect(null);
+
+  const underlineCls = underline
+    ? 'border-b border-dotted border-ink-3/70 transition-colors hover:border-ink'
+    : '';
+
+  return (
+    <span
+      tabIndex={interactive ? 0 : undefined}
+      onMouseEnter={(e) => show(e.currentTarget)}
+      onMouseLeave={hide}
+      onFocus={interactive ? (e) => show(e.currentTarget) : undefined}
+      onBlur={interactive ? hide : undefined}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === 'Escape') hide();
+            }
+          : undefined
+      }
+      className={`inline cursor-help outline-none focus-visible:rounded-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${underlineCls} ${className}`}
+    >
+      {children}
+      {rect && (
+        <FloatingTip rect={rect} width={310}>
+          {heading && <div className="text-[0.9375rem] font-semibold text-ink">{heading}</div>}
+          {text && <p className="mt-1 text-[0.875rem] leading-snug text-ink-2">{text}</p>}
+          {scale && <p className="mt-2 border-t border-rule pt-1.5 text-[0.84375rem] text-ink-3">{scale}</p>}
+          {hint && <p className="mt-1.5 text-[0.84375rem] text-ink-3">{hint}</p>}
+        </FloatingTip>
+      )}
+    </span>
+  );
+}
+
+/** Inline axis label that opens its full plain-English definition and 0–100 poles on hover or focus. */
+export function AxisTip({
+  axis,
+  hint,
+  interactive = true,
+  underline = true,
+  className = '',
+  children,
+}: {
+  axis: AxisConfig;
+  hint?: string;
+  interactive?: boolean;
+  underline?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const show = (el: HTMLElement) => setRect(el.getBoundingClientRect());
+  const hide = () => setRect(null);
+  const underlineCls = underline
+    ? 'border-b border-dotted border-ink-3/70 transition-colors hover:border-ink'
+    : '';
+
+  return (
+    <span
+      tabIndex={interactive ? 0 : undefined}
+      onMouseEnter={(e) => show(e.currentTarget)}
+      onMouseLeave={hide}
+      onFocus={interactive ? (e) => show(e.currentTarget) : undefined}
+      onBlur={interactive ? hide : undefined}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === 'Escape') hide();
+            }
+          : undefined
+      }
+      className={`inline cursor-help outline-none focus-visible:rounded-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${underlineCls} ${className}`}
+    >
+      {children}
+      {rect && (
+        <FloatingTip rect={rect} width={320}>
+          <AxisTipBody axis={axis} hint={hint} />
+        </FloatingTip>
+      )}
+    </span>
   );
 }
 

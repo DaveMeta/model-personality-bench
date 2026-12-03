@@ -12,6 +12,7 @@ import { DISPLAY } from '../config';
 import { noBreakHyphens } from '../utils/scales';
 import { LabBadge, ModelWithMark } from './LabMark';
 import {
+  AxisTip,
   DataTable,
   Panel,
   Segmented,
@@ -233,7 +234,7 @@ export function WorkstyleMatcher({
   }
 
   /* Headline: describes the chart (manual §4). The best fit is the share card's headline and post text. */
-  const title = 'Rank the models against how you work';
+  const title = 'Model fit by workstyle';
   const forWhom = !effectiveSource
     ? firstPreset?.name ?? null
     : effectiveSource.kind === 'preset'
@@ -582,7 +583,9 @@ function TargetRow({
   return (
     <li className="border-b border-rule py-3 last:border-b-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className={`text-[1rem] font-semibold ${isSet ? 'text-ink' : 'text-ink-2'}`}>{noBreakHyphens(axis.name)}</span>
+        <span className={`text-[1rem] font-semibold ${isSet ? 'text-ink' : 'text-ink-2'}`}>
+          <AxisTip axis={axis}>{noBreakHyphens(axis.name)}</AxisTip>
+        </span>
         <span className="flex items-baseline gap-x-3">
           {!isSet && <span className="text-[0.9375rem] text-ink-3">not set, not counted</span>}
           {isSet && w <= 0 && <span className="text-[0.9375rem] text-ink-3">weight 0, not counted</span>}

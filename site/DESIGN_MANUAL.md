@@ -74,10 +74,14 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
   `0 12px 32px rgba(0,0,0,.18)`.
 - **Panel anatomy** for every chart card: kicker (Roman numeral and name), headline, one-line definition, the control
   bar (see §8), the chart, notes, source line.
-- **Chart headlines describe the chart, not a finding** (David, 2026-12-02): they say what you're looking at, e.g.
-  "All 14 models across 10 measures", "Where the models differ most", "Every model ranked on one measure", "Two
-  measures, every model", "Rank the models against how you work" (counts from the data). When the view changes, the
-  headline follows the view. Computed findings may still be used as the caption and post text of social share cards.
+- **Chart headlines are plain, consistent subject titles, never slogans** (David, 2026-12-02): they state directly
+  what data is shown, with zero colons or marketing cadence: "All 14 models", "14 models across 10 measures",
+  "Largest differences between models", "Compliance across 14 models", "Epistemic Backbone vs. Warmth &
+  Cooperativeness", "Model fit by workstyle", "Methodology and dataset" (counts and measure names from the data).
+  Computed findings remain the caption and post text of social share cards.
+- **Definition popups everywhere a term appears** (David, 2026-12-02): every measure name (including short labels like
+  "Fidelity" or "Backbone") and key benchmark term ("Operational", "Temperament", "Big Five", "median model",
+  "95% bootstrap interval", "principal components", "Fit") opens a `FloatingTip` definition popup on hover or focus.
 
 ## 5. Typography
 

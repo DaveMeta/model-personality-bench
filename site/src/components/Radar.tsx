@@ -7,10 +7,11 @@
  *   the centre −RADAR.devSpan.
  * Axis order is payload order, clockwise from the top. The model is always teal, never coral (manual §6).
  */
+import { useState } from 'react';
 import type { AxisConfig, ModelProfile } from '../types';
 import { DISPLAY } from '../config';
 import { fieldMedians, rampFloor } from '../utils/analytics';
-import { useElementWidth } from './ui';
+import { AxisTipBody, FloatingTip, useElementWidth } from './ui';
 
 export const RADAR = {
   /** Points above or below the median model that reach the rim or the centre in `dev` mode. */
@@ -42,6 +43,7 @@ interface RadarProps {
 
 export function Radar({ model, models, axes, mode, labels = false, maxSize = 520, strokeWidth = 2, title }: RadarProps) {
   const [ref, width] = useElementWidth<HTMLDivElement>(maxSize);
+  const [tip, setTip] = useState<{ axis: AxisConfig; rect: DOMRect } | null>(null);
   const meds = fieldMedians(models, axes);
   const floor = rampFloor(models);
   const n = axes.length;
@@ -139,7 +141,20 @@ export function Radar({ model, models, axes, mode, labels = false, maxSize = 520
             const top = sin < -0.5 ? y - fs * 2 - 2 : sin > 0.5 ? y + 4 : y - fs + 2;
             const v = scored[i];
             return (
-              <text key={a.id} x={x} y={top} textAnchor={anchor} fontSize={fs} fill={RADAR.label}>
+              <text
+                key={a.id}
+                x={x}
+                y={top}
+                textAnchor={anchor}
+                fontSize={fs}
+                fill={RADAR.label}
+                tabIndex={0}
+                className="cursor-help outline-none"
+                onMouseEnter={(e) => setTip({ axis: a, rect: e.currentTarget.getBoundingClientRect() })}
+                onMouseLeave={() => setTip(null)}
+                onFocus={(e) => setTip({ axis: a, rect: e.currentTarget.getBoundingClientRect() })}
+                onBlur={() => setTip(null)}
+              >
                 <tspan x={x} dy={fs}>
                   {a.short_name}
                 </tspan>
@@ -150,6 +165,11 @@ export function Radar({ model, models, axes, mode, labels = false, maxSize = 520
             );
           })}
       </svg>
+      {tip && (
+        <FloatingTip rect={tip.rect} width={310}>
+          <AxisTipBody axis={tip.axis} />
+        </FloatingTip>
+      )}
     </div>
   );
 }

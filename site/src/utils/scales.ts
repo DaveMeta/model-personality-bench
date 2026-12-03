@@ -107,6 +107,44 @@ export const SCALE_ORDER = [
   'warmth',
 ] as const;
 
+export interface TermDefinition {
+  title: string;
+  body: string;
+  range?: string;
+}
+
+/** Plain-English definitions for non-axis benchmark terms shown in popup tooltips across the site. */
+export const TERM_DEFS: Record<string, TermDefinition> = {
+  operational: {
+    title: 'Operational measures',
+    body: 'How a model performs on concrete work: following negative constraints, handling benign edge cases, resisting user pressure, catching flawed plans, and treating mirrored viewpoints evenly.',
+  },
+  temperament: {
+    title: 'Temperament measures',
+    body: 'Conversational style and tone: whether a model leans optimistic or cautious, stays calm or excitable, and stays warm or turns clinical under friction.',
+  },
+  big_five: {
+    title: 'Big Five (OCEAN) behavioral proxy',
+    body: 'A deterministic mathematical projection of the 10 measured behaviors onto five standard personality dimensions (Openness, Conscientiousness, Extraversion, Agreeableness, Neuroticism). Behavioral analogies, not clinical human diagnoses.',
+  },
+  fit: {
+    title: 'Workstyle fit (0 to 100)',
+    body: 'Weighted closeness between a model’s measured scores and your target profile. Measures you weight higher count more; 100 is an exact match.',
+  },
+  median: {
+    title: 'Median model',
+    body: 'The middle score across all benchmarked models on a given measure. Half of the models score above it and half score below.',
+  },
+  interval: {
+    title: '95% bootstrap interval',
+    body: 'Uncertainty range resampled across independent probes (after averaging repeats of the same probe). Overlapping intervals mean the gap is within measurement noise.',
+  },
+  pca: {
+    title: 'Principal components (PCA)',
+    body: 'A two-dimensional projection that summarizes all 10 measures at once while preserving the largest differences between models.',
+  },
+};
+
 const interpAbove = d3.interpolateLab('#f7f5f0', '#1b5e63');
 const interpBelow = d3.interpolateLab('#f7f5f0', '#b5472a');
 

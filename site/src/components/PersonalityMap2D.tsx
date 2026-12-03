@@ -10,6 +10,7 @@ import {
   Panel,
   Segmented,
   Select,
+  TermTip,
   downloadText,
   toCsv,
   useElementWidth,
@@ -756,7 +757,10 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
   );
 
   const definition = isPca ? (
-    <>Each dot is a model, placed by a two-component summary of all {axes.length} measures (principal components).</>
+    <>
+      Each dot is a model, placed by a two-component summary of all {axes.length} measures (
+      <TermTip term="pca">principal components</TermTip>).
+    </>
   ) : (
     <>Each dot is a model, placed by its scores (0 to 100) on two measures. Choose a view to change the pair.</>
   );
@@ -765,10 +769,10 @@ export function PersonalityMap2D({ models, axes, pca2d, userWorkstyle, onSelectM
   /* Render                                                            */
   /* Headline: describes the current view (manual §4). The computed finding is the share card's headline and post text. */
   const title = isPca
-    ? `All ${axes.length} measures compressed into two`
+    ? `All ${axes.length} measures in two dimensions`
     : xAxis && yAxis
-      ? `Two measures, every model: ${xAxis.name} and ${yAxis.name}`
-      : 'Two measures, every model';
+      ? `${xAxis.name} vs. ${yAxis.name}`
+      : 'Two-measure trait map';
   const shareHeadline = useMemo(() => {
     if (isPca) {
       const withPca = models.filter((m) => pca2d[m.model_id]);

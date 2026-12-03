@@ -17,6 +17,7 @@ import { columnDivergingCell, noBreakHyphens } from '../utils/scales';
 import { DISPLAY } from '../config';
 import { LabBadge, ModelWithMark } from './LabMark';
 import {
+  AxisTipBody,
   DataTable,
   FloatingTip,
   OptionGroup,
@@ -24,6 +25,7 @@ import {
   Segmented,
   RunContext,
   Strip,
+  TermTip,
   downloadText,
   toCsv,
   type PanelView,
@@ -74,6 +76,7 @@ export function PersonalityHeatmap({
   const [weights, setWeights] = useState<WeightFilter>('all');
   const [matrixStyle, setMatrixStyle] = useState<MatrixStyle>('circles');
   const [hover, setHover] = useState<Hover | null>(null);
+  const [headerHover, setHeaderHover] = useState<{ axis: AxisConfig; rect: DOMRect } | null>(null);
 
   const visibleAxes = useMemo(() => (layer === 'all' ? axes : axes.filter((a) => a.layer === layer)), [axes, layer]);
   const operational = visibleAxes.filter((a) => a.layer === 'operational');
@@ -214,10 +217,10 @@ export function PersonalityHeatmap({
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const whoText =
     weights === 'open'
-      ? `The ${plural(rows.length, 'open-weight model')}`
+      ? plural(rows.length, 'open-weight model')
       : weights === 'closed'
-        ? `The ${plural(rows.length, 'closed-weight model')}`
-        : `All ${plural(rows.length, 'model')}`;
+        ? plural(rows.length, 'closed-weight model')
+        : plural(rows.length, 'model');
   const measuresText = layer === 'all' ? plural(columns.length, 'measure') : plural(columns.length, `${layer} measure`);
   const title = `${whoText} across ${measuresText}`;
   const shareHeadline = heatmapFinding(rows, columns);
@@ -413,12 +416,16 @@ export function PersonalityHeatmap({
                 {userWorkstyle && <th />}
                 {operational.length > 0 && (
                   <th colSpan={operational.length} style={{ paddingRight: temperament.length ? GROUP_GAP : 0 }} className="p-0">
-                    <div className="bg-band py-1 text-center text-[0.84375rem] font-semibold uppercase tracking-[0.08em] text-ink-3">Operational</div>
+                    <div className="bg-band py-1 text-center text-[0.84375rem] font-semibold uppercase tracking-[0.08em] text-ink-3">
+                      <TermTip term="operational">Operational</TermTip>
+                    </div>
                   </th>
                 )}
                 {temperament.length > 0 && (
                   <th colSpan={temperament.length} className="p-0">
-                    <div className="bg-band py-1 text-center text-[0.84375rem] font-semibold uppercase tracking-[0.08em] text-ink-3">Temperament</div>
+                    <div className="bg-band py-1 text-center text-[0.84375rem] font-semibold uppercase tracking-[0.08em] text-ink-3">
+                      <TermTip term="temperament">Temperament</TermTip>
+                    </div>
                   </th>
                 )}
               </tr>
@@ -427,13 +434,16 @@ export function PersonalityHeatmap({
                 {userWorkstyle && (
                   <th className="px-1 pb-2 align-bottom">
                     <button type="button" onClick={() => setOrder('match')} className="text-[0.9375rem] font-semibold text-you">
-                      Fit{effectiveOrder === 'match' ? <span aria-hidden="true"> ▾</span> : ''}
+                      <TermTip term="fit" interactive={false}>
+                        Fit
+                      </TermTip>
+                      {effectiveOrder === 'match' ? <span aria-hidden="true"> ▾</span> : ''}
                     </button>
                   </th>
                 )}
                 {columns.map((axis, idx) => {
                   const active = effectiveOrder === axis.id;
-                  const isHover = hover?.axis.id === axis.id;
+                  const isHover = hover?.axis.id === axis.id || headerHover?.axis.id === axis.id;
                   return (
                     <th
                       key={axis.id}
@@ -445,10 +455,18 @@ export function PersonalityHeatmap({
                       <button
                         type="button"
                         onClick={() => sortByAxis(axis.id)}
-                        title={`Sort by ${axis.name}. 0 = ${axis.low_pole}, 100 = ${axis.high_pole}.`}
+                        onMouseEnter={(e) => setHeaderHover({ axis, rect: e.currentTarget.getBoundingClientRect() })}
+                        onMouseLeave={() => setHeaderHover(null)}
+                        onFocus={(e) => setHeaderHover({ axis, rect: e.currentTarget.getBoundingClientRect() })}
+                        onBlur={() => setHeaderHover(null)}
+                        aria-label={`${axis.name}. Sort by this measure.`}
                         className="flex w-full flex-col items-center text-center leading-tight"
                       >
-                        <span className={`whitespace-nowrap text-[0.875rem] font-semibold tracking-[-0.01em] ${isHover ? 'underline underline-offset-4' : ''}`}>
+                        <span
+                          className={`whitespace-nowrap border-b border-dotted border-ink-3/70 text-[0.875rem] font-semibold tracking-[-0.01em] ${
+                            isHover ? 'border-solid border-ink' : ''
+                          }`}
+                        >
                           {noBreakHyphens(axis.short_name)}
                         </span>
                         <span className="mt-0.5 block text-[0.84375rem] text-ink-3">
@@ -616,6 +634,11 @@ export function PersonalityHeatmap({
       )}
 
       {hover && view === 'chart' && <CellTooltip hover={hover} models={models} median={medians[hover.axis.id]} />}
+      {headerHover && view === 'chart' && (
+        <FloatingTip rect={headerHover.rect} width={320}>
+          <AxisTipBody axis={headerHover.axis} hint="Click column to sort." />
+        </FloatingTip>
+      )}
     </Panel>
   );
 }

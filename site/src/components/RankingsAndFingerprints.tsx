@@ -12,12 +12,15 @@ import { SCALE_EXPLAINERS, SCALE_ORDER } from '../utils/scales';
 import { SERIES, type SeriesMarker } from '../utils/brand';
 import { LabBadge, LabBadgeShape, LabGlyph, ModelWithMark } from './LabMark';
 import {
+  AxisTipBody,
   DataTable,
+  FloatingTip,
   MultiPicker,
   OptionGroup,
   Panel,
   Picker,
   Segmented,
+  TermTip,
   downloadText,
   toCsv,
   useElementWidth,
@@ -145,6 +148,7 @@ export function RankingsAndFingerprints({
   const [rankDisplay, setRankDisplay] = useState<'lollipop' | 'beeswarm'>('lollipop');
   const [axisId, setAxisId] = useState<string>(orderedAxes[0]?.id ?? '');
   const [hoverModelId, setHoverModelId] = useState<string | null>(null);
+  const [axisHover, setAxisHover] = useState<{ axis: AxisConfig; rect: DOMRect } | null>(null);
   const [wrapRef, wrapW] = useElementWidth<HTMLDivElement>(960);
 
   // R3 multi-model toggle state: by default the models furthest apart, so the comparison is immediately vivid
@@ -250,7 +254,7 @@ export function RankingsAndFingerprints({
   const medVal = axis ? medians[axis.id] ?? 50 : 50;
 
   // On-page headline describes the chart (manual §4); the computed finding is the share card's headline and post text.
-  const title = axis ? `Every model ranked on one measure: ${axis.name}` : 'Every model ranked on one measure';
+  const title = axis ? `${axis.name} across ${models.length} models` : `Rankings across ${models.length} models`;
   const shareHeadline = useMemo(() => {
     if (!axis || rankedDesc.length < 2) return title;
     const hi = rankedDesc[0];
@@ -551,7 +555,11 @@ export function RankingsAndFingerprints({
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-[1.25rem] font-semibold tracking-[-0.01em] text-ink">Ranked order (highest to lowest)</h3>
               <span className="text-[0.875rem] text-ink-3">
-                Shaded band behind each dot = 95% bootstrap interval. Click any row for transcripts.
+                Shaded band behind each dot ={' '}
+                <TermTip term="interval" className="text-ink-2">
+                  95% bootstrap interval
+                </TermTip>
+                . Click any row for transcripts.
               </span>
             </div>
             <div className="hscroll">
@@ -755,12 +763,21 @@ export function RankingsAndFingerprints({
                   return (
                     <g key={a.id}>
                       <line x1={R3_LEFT} x2={R3_W - R3_RIGHT} y1={y} y2={y} stroke="#ddd8cd" />
-                      <text x={0} y={y + 3} fontSize={15} fontWeight={600} fill={DISPLAY.colors.ink}>
-                        {a.name}
-                      </text>
-                      <text x={0} y={y + 19} fontSize={14} fill={DISPLAY.colors.ink3}>
-                        {ex?.chip ?? a.short_name}
-                      </text>
+                      <g
+                        tabIndex={0}
+                        className="cursor-help outline-none"
+                        onMouseEnter={(e) => setAxisHover({ axis: a, rect: e.currentTarget.getBoundingClientRect() })}
+                        onMouseLeave={() => setAxisHover(null)}
+                        onFocus={(e) => setAxisHover({ axis: a, rect: e.currentTarget.getBoundingClientRect() })}
+                        onBlur={() => setAxisHover(null)}
+                      >
+                        <text x={0} y={y + 3} fontSize={15} fontWeight={600} fill={DISPLAY.colors.ink}>
+                          {a.name}
+                        </text>
+                        <text x={0} y={y + 19} fontSize={14} fill={DISPLAY.colors.ink3}>
+                          {ex?.chip ?? a.short_name}
+                        </text>
+                      </g>
                       {inactiveModels.map((m) => (
                         <circle
                           key={m.model_id}
@@ -835,6 +852,11 @@ export function RankingsAndFingerprints({
         </div>
       )}
       </div>
+      {axisHover && (
+        <FloatingTip rect={axisHover.rect} width={320}>
+          <AxisTipBody axis={axisHover.axis} />
+        </FloatingTip>
+      )}
     </Panel>
   );
 }
