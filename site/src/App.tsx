@@ -61,9 +61,24 @@ export function App() {
       .catch(() => setManifest(null));
   }, []);
 
-  // #model=<slug> deep links, back/forward and hand-edited hashes. The page never scrolls: the drawer sits over it.
+  // #model=<slug> deep links, section anchors (#find-your-model, #trait-space, etc.), and back/forward.
   useEffect(() => {
     if (!data) return;
+    const scrollToSectionHash = (behavior: ScrollBehavior = 'auto') => {
+      const h = location.hash;
+      if (!h || h.startsWith('#model=')) return;
+      const el = document.getElementById(decodeURIComponent(h.slice(1)));
+      if (!el) return;
+      requestAnimationFrame(() => {
+        el.scrollIntoView({ block: 'start', behavior });
+      });
+    };
+
+    // Initial load: section elements did not exist while leaderboard.json was fetching.
+    scrollToSectionHash('auto');
+    // Re-align once after ResizeObserver-sized charts and fonts settle above the target section.
+    const settleTimer = window.setTimeout(() => scrollToSectionHash('auto'), 250);
+
     const sync = () => {
       const found = modelFromHash(data.models);
       if (found) {
@@ -71,10 +86,14 @@ export function App() {
         setDrawerOpen(true);
       } else {
         setDrawerOpen(false);
+        scrollToSectionHash('smooth');
       }
     };
     window.addEventListener('hashchange', sync);
-    return () => window.removeEventListener('hashchange', sync);
+    return () => {
+      window.clearTimeout(settleTimer);
+      window.removeEventListener('hashchange', sync);
+    };
   }, [data]);
 
   // Active section from scroll position: the last section whose top has passed the sticky index. This is the
