@@ -17,6 +17,7 @@ import { useReducedMotion } from '../utils/motion';
 import { canShareImages, deliverImage, renderModelCard, sectionUrl } from '../utils/socialCard';
 import { Kicker } from './Hero';
 import { IconButton, XLogo } from './IconButton';
+import { LabBadge } from './LabMark';
 import { Radar, radarAbsNote } from './Radar';
 import { TradingCard } from './TradingCard';
 import { AxisTip, AxisTipBody, FloatingTip, RunContext, TermTip, sourceLine } from './ui';
@@ -234,9 +235,12 @@ function DrawerBody({
           <Kicker>
             {model.lab} · {model.open_weights ? 'open weights' : 'closed weights'}
           </Kicker>
-          <h2 id="md-name" className="mt-2 text-[2.25rem] font-medium leading-[1.04] tracking-[-0.03em] text-ink min-[720px]:text-[2.5rem]">
-            {model.name}
-          </h2>
+          <div className="mt-2 flex items-center gap-3">
+            <LabBadge lab={model.lab} openWeights={model.open_weights} size={34} />
+            <h2 id="md-name" className="text-[2.25rem] font-medium leading-[1.04] tracking-[-0.03em] text-ink min-[720px]:text-[2.5rem]">
+              {model.name}
+            </h2>
+          </div>
           <p className="num mt-1.5 break-all text-[0.875rem] text-ink-3">{model.model_id}</p>
           {distinct && <p className="mt-4 text-[1.1875rem] font-medium leading-[1.35] text-ink">{relativeCaption(distinct)}</p>}
           {model.summary && <p className="mt-3 text-[0.9375rem] leading-[1.5] text-ink-2">{model.summary}</p>}

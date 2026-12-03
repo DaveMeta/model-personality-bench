@@ -63,9 +63,9 @@ Not used: brand-coloured bar charts (Artificial Analysis), cards with rank badge
   page stays put, dimmed behind it); `#model=<slug>` deep links open it; Esc, backdrop click and × close it, focus
   returns to what opened it; previous/next inside the drawer. Contents, in order: the self-portrait as a
   **trading card** (holographic sheen that follows the pointer with a slight 3D tilt; full-bleed portrait inside a thin
-  ivory frame with the circular lab logo mark and subtle Flip pill overlapping the bottom corners, no "Self-portrait"
-  label on the card; clicking the card flips it to show the model's full verbatim prompt on the back with no header or
-  byline, sized compactly so the entire prompt fits without clipping); name, lab, the relative
+  ivory frame with a subtle Flip pill overlapping the bottom-right corner, no "Self-portrait" label on the card;
+  clicking the card flips it to show the model's full verbatim prompt on the back with no header or byline, sized
+  compactly so the entire prompt fits without clipping); lab logo beside the name, lab, the relative
   caption; round icon buttons (save card PNG, share, copy link, post on X, LinkedIn); the radar; score bars with median
   ticks; the Big Five proxy; strengths and watch-outs; behavioral failure patterns **only when one is flagged
   `elevated`** (mild ones are not shown); transcript links. No model quote in the drawer. **Compact:** card and key

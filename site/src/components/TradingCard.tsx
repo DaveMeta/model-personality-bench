@@ -11,7 +11,6 @@ import type { ModelProfile } from '../types';
 import { portraitFor, useManifest } from '../utils/portraits';
 import { useReducedMotion } from '../utils/motion';
 import { PortraitFrame } from './Hero';
-import { LabBadge } from './LabMark';
 
 const TRADING_CARD = {
   maxTiltDeg: 8,
@@ -109,17 +108,11 @@ export function TradingCard({ model }: { model: ModelProfile }) {
             <div className="relative overflow-hidden rounded-[11px]">
               <PortraitFrame model={model} size="lg" eager rounded="rounded-[11px]" />
               <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[11px] shadow-[inset_0_0_0_1px_rgba(21,19,17,0.14)]" />
-              {/* Soft bottom vignette so overlapping corner badges read crisply on light or dark artwork */}
+              {/* Soft bottom vignette so the overlapping Flip pill reads crisply on light or dark artwork */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/30 to-transparent"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/25 to-transparent"
               />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute bottom-2.5 left-2.5 flex items-center justify-center rounded-full bg-[#fbfaf6] p-[2px] shadow-[0_2px_10px_rgba(0,0,0,0.28)]"
-              >
-                <LabBadge lab={model.lab} openWeights={model.open_weights} size={28} />
-              </span>
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex h-[32px] items-center gap-1.5 rounded-full bg-[#fbfaf6]/92 px-3 text-[0.84375rem] font-medium text-ink shadow-[0_2px_10px_rgba(0,0,0,0.22)] ring-1 ring-black/10 backdrop-blur-sm"
