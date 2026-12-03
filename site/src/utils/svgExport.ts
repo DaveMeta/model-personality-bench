@@ -12,8 +12,6 @@ export type MatrixStyle = 'circles' | 'diverging' | 'score';
 export const MATRIX_CIRCLE_MAX_R = 19;
 /** A number prints inside a circle only from this radius up (manual §6, H2). */
 export const MATRIX_CIRCLE_TEXT_MIN_R = 13.5;
-/** Hairline around every circle, so pale circles near the median still show their size. */
-export const MATRIX_CIRCLE_STROKE = '#cfc9bd';
 
 /**
  * One cell of the proportional-circles matrix: area proportional to the score (0-100), tone from the column's
@@ -175,7 +173,7 @@ export async function buildHeatmapSvg(o: HeatmapExportOptions): Promise<{ svg: s
       if (o.style === 'circles') {
         const c = matrixCircle(g.mean, med, o.spans[a.id] ?? DISPLAY.fieldSpan);
         const cy = y + cellH / 2;
-        out.push(`<circle cx="${cx}" cy="${cy}" r="${c.r.toFixed(2)}" fill="${c.fill}" stroke="${MATRIX_CIRCLE_STROKE}" stroke-width="1"/>`);
+        out.push(`<circle cx="${cx}" cy="${cy}" r="${c.r.toFixed(2)}" fill="${c.fill}"/>`);
         if (c.fitsInside) {
           out.push(`<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="${SANS}" font-size="14" font-weight="600" fill="${c.fg}">${Math.round(g.mean)}</text>`);
         } else {

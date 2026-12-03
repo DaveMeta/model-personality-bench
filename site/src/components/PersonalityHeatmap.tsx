@@ -11,7 +11,7 @@ import {
   shadeScore,
   skewSideText,
 } from '../utils/analytics';
-import { downloadHeatmap, matrixCircle, MATRIX_CIRCLE_STROKE, type MatrixStyle } from '../utils/svgExport';
+import { downloadHeatmap, matrixCircle, type MatrixStyle } from '../utils/svgExport';
 import { heatmapFinding } from '../utils/findings';
 import { columnDivergingCell, noBreakHyphens } from '../utils/scales';
 import { DISPLAY } from '../config';
@@ -543,8 +543,8 @@ export function PersonalityHeatmap({
                                   cy="0"
                                   r={c.r}
                                   fill={c.fill}
-                                  stroke={isHover ? DISPLAY.colors.ink : MATRIX_CIRCLE_STROKE}
-                                  strokeWidth={isHover ? 1.5 : 1}
+                                  stroke={isHover ? DISPLAY.colors.ink : 'none'}
+                                  strokeWidth={isHover ? 1.5 : 0}
                                 />
                                 {/* Always show the number: inside when it fits, otherwise in ink with a white halo (readability first). */}
                                 {(
@@ -633,7 +633,7 @@ function CircleSizeKey() {
           return (
             <div key={v} className="flex flex-col items-center">
               <svg width={box} height={box} viewBox={`${-box / 2} ${-box / 2} ${box} ${box}`} aria-hidden="true">
-                <circle cx="0" cy="0" r={c.r} fill={c.fill} stroke={MATRIX_CIRCLE_STROKE} strokeWidth="1" />
+                <circle cx="0" cy="0" r={c.r} fill="#e6e1d7" />
               </svg>
               <span className="num text-[0.875rem] text-ink-3">{v}</span>
             </div>
