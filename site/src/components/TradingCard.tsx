@@ -44,7 +44,6 @@ const CARD_CSS = `
   background: radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.75), rgba(255,255,255,0) 48%);
 }
 .mpb-tc[data-active] .mpb-tc-glare { opacity: .7; }
-.mpb-tc[data-flipped] .mpb-tc-hit { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .mpb-tc-tilt, .mpb-tc[data-flipped] .mpb-tc-flip, .mpb-tc-flip { transform: none !important; transition: none !important; }
   .mpb-tc-back { transform: none; }
@@ -129,9 +128,6 @@ export function TradingCard({ model }: { model: ModelProfile }) {
             className="mpb-tc-face mpb-tc-back flex cursor-pointer flex-col p-1.5"
             aria-hidden={!flipped}
             inert={!flipped}
-            onClick={() => {
-              if (!window.getSelection()?.toString()) flip();
-            }}
           >
             <div className="flex min-h-0 flex-1 flex-col rounded-[11px] px-3 py-2.5 shadow-[inset_0_0_0_1px_rgba(21,19,17,0.14)]">
               <CardBack entry={portrait.entry} />

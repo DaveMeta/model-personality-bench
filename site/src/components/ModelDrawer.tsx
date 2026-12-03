@@ -221,6 +221,8 @@ function DrawerBody({
 }) {
   const distinct = mostDistinct(model, models, axes);
   const meds = fieldMedians(models, axes);
+  const manifest = useManifest();
+  const portraitFull = portraitFor(manifest, model).info?.full ?? null;
   const psych = model.psych_profile ?? null;
   const elevated = psych?.failure_patterns.filter((p) => p.severity === 'elevated') ?? [];
   const [axisHover, setAxisHover] = useState<{ axis: AxisConfig; rect: DOMRect } | null>(null);
@@ -230,6 +232,18 @@ function DrawerBody({
       <div className="grid items-start gap-6 px-5 py-5 min-[600px]:grid-cols-[40%_minmax(0,1fr)] min-[720px]:px-8">
         <div className="mx-auto w-full max-w-[300px] min-[600px]:max-w-none">
           <TradingCard model={model} />
+          {portraitFull && (
+            <div className="mt-2.5 text-center">
+              <a
+                href={portraitFull}
+                download={`${modelSlug(model.name)}-self-portrait.jpg`}
+                className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-ink-2 underline decoration-rule underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+              >
+                <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+                Download portrait
+              </a>
+            </div>
+          )}
         </div>
         <div className="min-w-0 min-[600px]:pt-1">
           <Kicker>
