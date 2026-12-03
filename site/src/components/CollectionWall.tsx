@@ -53,7 +53,6 @@ export function CollectionWall({ models, axes, onOpenModel }: CollectionWallProp
                 type="button"
                 onClick={() => onOpenModel(m)}
                 className="group flex h-full w-full flex-col items-center rounded-[12px] bg-card-soft px-2 pt-2.5 pb-3 text-center transition-shadow duration-100 hover:shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.08)]"
-                aria-label={`${m.name}, ${m.lab}: open its profile`}
               >
                 {thumbs && (
                   <span className="mb-1.5 block w-[52%]">
@@ -65,6 +64,7 @@ export function CollectionWall({ models, axes, onOpenModel }: CollectionWallProp
                   {m.name}
                 </span>
                 <span className="block text-[0.875rem] text-ink-3">{m.lab}</span>
+                <span className="sr-only">: open profile</span>
               </button>
             </li>
           );

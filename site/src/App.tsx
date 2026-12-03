@@ -19,6 +19,24 @@ const CREDIT = { name: 'David Barthwell', url: 'https://davidbarthwell.com' } as
 /** A section becomes active once its top passes this many px from the viewport top (just under the sticky nav). */
 const NAV_ACTIVE_LINE = 96;
 
+interface BootPayload {
+  payload?: LeaderboardPayload;
+  manifest?: PortraitManifest | null;
+}
+
+function readBoot(): BootPayload | null {
+  if (typeof document === 'undefined') return null;
+  const el = document.getElementById('mpb-boot');
+  if (!el?.textContent) return null;
+  try {
+    return JSON.parse(el.textContent) as BootPayload;
+  } catch {
+    return null;
+  }
+}
+
+const BOOT = readBoot();
+
 function modelFromHash(models: ModelProfile[]): ModelProfile | null {
   const match = location.hash.match(/^#model=([^&]+)$/);
   if (!match) return null;
@@ -27,14 +45,16 @@ function modelFromHash(models: ModelProfile[]): ModelProfile | null {
 }
 
 export function App() {
-  const [data, setData] = useState<LeaderboardPayload | null>(null);
+  const [data, setData] = useState<LeaderboardPayload | null>(() => BOOT?.payload ?? null);
   const [error, setError] = useState<string | null>(null);
-  const [manifest, setManifest] = useState<PortraitManifest | null>(null);
+  const [manifest, setManifest] = useState<PortraitManifest | null>(() => BOOT?.manifest ?? null);
   const [userWorkstyle, setUserWorkstyle] = useState<UserWorkstyleProfile | null>(null);
   const [selectedCell, setSelectedCell] = useState<{ model: ModelProfile; axis: AxisConfig } | null>(null);
   /** The model in the drawer. It stays set while the drawer slides out, so `drawerOpen` says whether it is open. */
-  const [selectedModel, setSelectedModel] = useState<ModelProfile | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [selectedModel, setSelectedModel] = useState<ModelProfile | null>(() =>
+    BOOT?.payload ? modelFromHash(BOOT.payload.models) : null
+  );
+  const [drawerOpen, setDrawerOpen] = useState(() => Boolean(BOOT?.payload && modelFromHash(BOOT.payload.models)));
   const [activeSection, setActiveSection] = useState<string>(PAGE_SECTIONS[0].id);
   /** The page's hash before the drawer opened, put back when it closes. */
   const hashBeforeDrawer = useRef('');
@@ -43,28 +63,32 @@ export function App() {
   const navItems = useRef<Record<string, HTMLAnchorElement | null>>({});
 
   useEffect(() => {
-    fetch(DISPLAY.dataUrl)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Could not load leaderboard.json (HTTP ${res.status}).`);
-        return res.json();
-      })
-      .then((json: LeaderboardPayload) => {
-        setData(json);
-        const found = modelFromHash(json.models);
-        setSelectedModel(found);
-        setDrawerOpen(Boolean(found));
-      })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-    // Portraits are optional: no manifest means placeholders, never an error.
-    loadPortraits()
-      .then(setManifest)
-      .catch(() => setManifest(null));
+    if (!BOOT?.payload) {
+      fetch(DISPLAY.dataUrl)
+        .then((res) => {
+          if (!res.ok) throw new Error(`Could not load leaderboard.json (HTTP ${res.status}).`);
+          return res.json();
+        })
+        .then((json: LeaderboardPayload) => {
+          setData(json);
+          const found = modelFromHash(json.models);
+          setSelectedModel(found);
+          setDrawerOpen(Boolean(found));
+        })
+        .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+    }
+    if (BOOT?.manifest === undefined) {
+      // Portraits are optional: no manifest means placeholders, never an error.
+      loadPortraits()
+        .then(setManifest)
+        .catch(() => setManifest(null));
+    }
   }, []);
 
   // #model=<slug> deep links, section anchors (#find-your-model, #trait-space, etc.), and back/forward.
   useEffect(() => {
     if (!data) return;
-    const scrollToSectionHash = (behavior: ScrollBehavior = 'auto') => {
+    const scrollToSectionHash = (behavior: ScrollBehavior = 'instant') => {
       const h = location.hash;
       if (!h || h.startsWith('#model=')) return;
       const el = document.getElementById(decodeURIComponent(h.slice(1)));
@@ -74,10 +98,10 @@ export function App() {
       });
     };
 
-    // Initial load: section elements did not exist while leaderboard.json was fetching.
-    scrollToSectionHash('auto');
+    // Initial load: jump straight to the target section without animating down from the top.
+    scrollToSectionHash('instant');
     // Re-align once after ResizeObserver-sized charts and fonts settle above the target section.
-    const settleTimer = window.setTimeout(() => scrollToSectionHash('auto'), 250);
+    const settleTimer = window.setTimeout(() => scrollToSectionHash('instant'), 250);
 
     const sync = () => {
       const found = modelFromHash(data.models);

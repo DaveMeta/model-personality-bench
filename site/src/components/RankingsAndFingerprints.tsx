@@ -570,7 +570,7 @@ export function RankingsAndFingerprints({
                 height={38 + rankedDesc.length * R2_ROW_H + 24}
                 viewBox={`0 0 ${R2_W} ${38 + rankedDesc.length * R2_ROW_H + 24}`}
                 className="block select-none"
-                role="list"
+                role="group"
                 aria-label={`${axis?.name ?? ''} ranked 1 to ${rankedDesc.length}`}
               >
                 <text x={R2_LEFT} y={16} fontSize={14} fontWeight={600} fill={DISPLAY.colors.you}>

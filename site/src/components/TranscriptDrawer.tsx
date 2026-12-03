@@ -1,9 +1,38 @@
-import { useState, type ReactNode } from 'react';
-import type { AxisConfig, ExampleTranscript, ModelProfile, TranscriptTurn } from '../types';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { AxisConfig, ExampleTranscript, LeaderboardPayload, ModelProfile, TranscriptTurn } from '../types';
+import { DISPLAY } from '../config';
 import { fmtSigned, readSkew } from '../utils/analytics';
 import { CloseButton, Overlay, Segmented } from './ui';
 import { LabBadge } from './LabMark';
 import { noBreakHyphens } from '../utils/scales';
+
+type TranscriptMap = Record<string, Record<string, ExampleTranscript[]>>;
+let transcriptCache: TranscriptMap | null = null;
+let transcriptPromise: Promise<TranscriptMap> | null = null;
+
+function loadAllTranscripts(): Promise<TranscriptMap> {
+  if (transcriptCache) return Promise.resolve(transcriptCache);
+  if (transcriptPromise) return transcriptPromise;
+  transcriptPromise = fetch('./data/transcripts.json')
+    .then(async (res) => {
+      if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) {
+        return (await res.json()) as TranscriptMap;
+      }
+      const fallback = await fetch(DISPLAY.dataUrl);
+      if (!fallback.ok) throw new Error(`HTTP ${fallback.status}`);
+      const payload = (await fallback.json()) as LeaderboardPayload;
+      return Object.fromEntries(payload.models.map((m) => [m.model_id, m.example_transcripts ?? {}]));
+    })
+    .then((map) => {
+      transcriptCache = map;
+      return map;
+    })
+    .catch((err) => {
+      transcriptPromise = null;
+      throw err;
+    });
+  return transcriptPromise;
+}
 
 interface TranscriptDrawerProps {
   model: ModelProfile;
@@ -28,9 +57,39 @@ const fmtWeight = (w: number) => `weight ${Math.round(w * 100)}%`;
 
 export function TranscriptDrawer({ model, axis, isPreview, onClose }: TranscriptDrawerProps) {
   const agg = model.axes[axis.id];
-  const examples = model.example_transcripts[axis.id] ?? [];
-  const skew = readSkew(axis, agg);
+  const inlineExamples = model.example_transcripts[axis.id];
+  const hasInline = Boolean(inlineExamples && inlineExamples.length > 0);
+  const [loadedMap, setLoadedMap] = useState<TranscriptMap | null>(() => transcriptCache);
+  const [loadingTranscripts, setLoadingTranscripts] = useState(() => !hasInline && !transcriptCache);
+  const [loadError, setLoadError] = useState(false);
   const [textMode, setTextMode] = useState<TextMode>('formatted');
+
+  useEffect(() => {
+    if (hasInline || loadedMap) {
+      setLoadingTranscripts(false);
+      return;
+    }
+    let alive = true;
+    setLoadingTranscripts(true);
+    setLoadError(false);
+    loadAllTranscripts()
+      .then((map) => {
+        if (!alive) return;
+        setLoadedMap(map);
+        setLoadingTranscripts(false);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setLoadError(true);
+        setLoadingTranscripts(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [hasInline, loadedMap]);
+
+  const examples = hasInline ? inlineExamples : (loadedMap?.[model.model_id]?.[axis.id] ?? []);
+  const skew = readSkew(axis, agg);
 
   return (
     <Overlay label={`Transcripts: ${model.name}, ${axis.name}`} onClose={onClose} side="right">
@@ -128,7 +187,13 @@ export function TranscriptDrawer({ model, axis, isPreview, onClose }: Transcript
         </header>
 
         <div className="px-4 pb-8 sm:px-6">
-          {examples.length === 0 ? (
+          {loadingTranscripts ? (
+            <p className="mt-6 max-w-[40rem] text-[1rem] text-ink-3">Loading example transcripts…</p>
+          ) : loadError ? (
+            <p className="mt-6 max-w-[40rem] text-[1rem] text-ink-2">
+              Could not load example transcripts right now. Reload the page and try again.
+            </p>
+          ) : examples.length === 0 ? (
             <p className="mt-6 max-w-[40rem] text-[1rem] text-ink-2">
               No example transcripts for this measure yet. After a live run, this view shows the prompts, the model's
               full responses and each judge's score and notes.

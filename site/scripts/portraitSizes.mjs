@@ -8,7 +8,7 @@ import sharp from 'sharp';
 
 const DIR = new URL('../public/portraits/', import.meta.url).pathname;
 const SIZES = [
-  { dir: 'thumb', width: 480, quality: 80 },
+  { dir: 'thumb', width: 280, quality: 74 },
   { dir: 'md', width: 1200, quality: 82 },
 ];
 

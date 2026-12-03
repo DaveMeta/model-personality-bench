@@ -219,7 +219,9 @@ interface HeroProps {
 export function Hero({ data, onOpenModel }: HeroProps) {
   const { models } = data;
   const C = CONSTELLATION;
-  const [ref, width] = useElementWidth<HTMLDivElement>(0);
+  const [ref, width] = useElementWidth<HTMLDivElement>(
+    typeof window !== 'undefined' ? Math.min(window.innerWidth, C.maxWidth) : 0
+  );
   const constellation = width >= C.minWidth && models.length <= C.slots.length;
 
   return (
@@ -343,13 +345,14 @@ function Strip({ models, narrow, onOpenModel }: { models: ModelProfile[]; narrow
 
 function StripItem({ model, eager, onOpenModel }: { model: ModelProfile; eager: boolean; onOpenModel: (m: ModelProfile) => void }) {
   return (
-    <button type="button" onClick={() => onOpenModel(model)} className="group block w-full text-left" aria-label={`${model.name}: open its profile`}>
+    <button type="button" onClick={() => onOpenModel(model)} className="group block w-full text-left">
       <PortraitFrame model={model} eager={eager} rounded="rounded-[3px]" />
       <span className="mt-2 block leading-tight">
         <span className="block text-[0.9375rem] font-semibold text-ink group-hover:underline group-hover:underline-offset-4">
           {model.name}
         </span>
         <span className="mt-0.5 block text-[0.8125rem] text-ink-3">{model.lab}</span>
+        <span className="sr-only">: open profile</span>
       </span>
     </button>
   );

@@ -47,18 +47,35 @@ export default {
     targetUrl.pathname = assetPath;
     const res = await env.ASSETS.fetch(new Request(targetUrl.toString(), request));
 
+    const headers = new Headers(res.headers);
+
     // Serve llms*.txt as text/markdown and advertise llms.txt on HTML responses
     if (assetPath === '/llms.txt' || assetPath === '/llms-full.txt') {
-      const headers = new Headers(res.headers);
       headers.set('content-type', 'text/markdown; charset=utf-8');
+      headers.set('cache-control', 'public, max-age=300, stale-while-revalidate=3600');
       return new Response(res.body, { status: res.status, headers });
     }
 
     if (assetPath === '/' || assetPath === '/index.html') {
-      const headers = new Headers(res.headers);
       const base = underPrefix ? `${url.origin}${PREFIX}/` : `${url.origin}/`;
       headers.append('link', `<${base}llms.txt>; rel="alternate"; type="text/markdown"`);
       headers.append('vary', 'Accept');
+      headers.set('cache-control', 'public, max-age=300, stale-while-revalidate=3600');
+      return new Response(res.body, { status: res.status, headers });
+    }
+
+    if (assetPath.startsWith('/assets/')) {
+      headers.set('cache-control', 'public, max-age=31536000, immutable');
+      return new Response(res.body, { status: res.status, headers });
+    }
+
+    if (assetPath.startsWith('/portraits/') && !assetPath.endsWith('/manifest.json')) {
+      headers.set('cache-control', 'public, max-age=2592000, stale-while-revalidate=86400');
+      return new Response(res.body, { status: res.status, headers });
+    }
+
+    if (assetPath.startsWith('/data/') || assetPath.endsWith('/manifest.json')) {
+      headers.set('cache-control', 'public, max-age=300, stale-while-revalidate=3600');
       return new Response(res.body, { status: res.status, headers });
     }
 
