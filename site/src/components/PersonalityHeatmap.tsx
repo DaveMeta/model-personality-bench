@@ -214,15 +214,10 @@ export function PersonalityHeatmap({
   }px)`;
   // On-page headline describes the chart and follows the filters (manual §4); the computed finding is the share
   // card's headline and post text.
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const whoText =
-    weights === 'open'
-      ? plural(rows.length, 'open-weight model')
-      : weights === 'closed'
-        ? plural(rows.length, 'closed-weight model')
-        : plural(rows.length, 'model');
-  const measuresText = layer === 'all' ? plural(columns.length, 'measure') : plural(columns.length, `${layer} measure`);
-  const title = `${whoText} across ${measuresText}`;
+    weights === 'open' ? 'Open-weight models' : weights === 'closed' ? 'Closed-weight models' : 'All models';
+  const measuresText = layer === 'all' ? 'all measures' : `${layer} measures`;
+  const title = weights === 'all' && layer === 'all' ? 'Full score matrix' : `${whoText} across ${measuresText}`;
   const shareHeadline = heatmapFinding(rows, columns);
   const sortAxis = axes.find((a) => a.id === effectiveOrder);
   const orderNote =

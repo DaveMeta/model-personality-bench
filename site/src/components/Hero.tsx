@@ -13,9 +13,9 @@ export const PAGE_SECTIONS = [
   { id: 'collection', label: 'The collection' },
   { id: 'findings', label: 'Key findings' },
   { id: 'heatmap', label: 'Matrix' },
+  { id: 'find-your-model', label: 'Find your model' },
   { id: 'rankings', label: 'Rankings & fingerprints' },
   { id: 'trait-space', label: 'Trait map' },
-  { id: 'find-your-model', label: 'Find your model' },
   { id: 'method', label: 'Method & data' },
 ] as const;
 

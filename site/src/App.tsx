@@ -285,6 +285,17 @@ export function App() {
             onSelectModel={openModel}
             onJumpToMatcher={() => goTo('find-your-model')}
           />
+          <WorkstyleMatcher
+            matcher={data.workstyle_matcher}
+            axes={data.axes}
+            models={data.models}
+            activeWorkstyle={userWorkstyle}
+            onApplyWorkstyle={setUserWorkstyle}
+            onClearWorkstyle={() => setUserWorkstyle(null)}
+            onSelectModel={openModel}
+            onSelectCell={selectCell}
+            onViewOnHeatmap={() => goTo('heatmap')}
+          />
           <RankingsAndFingerprints
             models={data.models}
             axes={data.axes}
@@ -297,17 +308,6 @@ export function App() {
             pca2d={data.pca_2d}
             userWorkstyle={userWorkstyle}
             onSelectModel={openModel}
-          />
-          <WorkstyleMatcher
-            matcher={data.workstyle_matcher}
-            axes={data.axes}
-            models={data.models}
-            activeWorkstyle={userWorkstyle}
-            onApplyWorkstyle={setUserWorkstyle}
-            onClearWorkstyle={() => setUserWorkstyle(null)}
-            onSelectModel={openModel}
-            onSelectCell={selectCell}
-            onViewOnHeatmap={() => goTo('heatmap')}
           />
           <MethodSection data={data} />
         </main>

@@ -25,7 +25,7 @@ export function CollectionWall({ models, axes, onOpenModel }: CollectionWallProp
         id="collection-title"
         className="mt-1.5 text-[2.5rem] font-medium leading-[1.05] tracking-[-0.03em] text-ink min-[820px]:text-[3rem]"
       >
-        All {models.length} models
+        Model profiles
       </h2>
       <p className="mt-3 max-w-[46rem] text-[1.0625rem] leading-[1.5] text-ink-3">
         Each shape shows how a model differs from the{' '}

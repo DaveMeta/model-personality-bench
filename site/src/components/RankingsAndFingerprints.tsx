@@ -256,7 +256,7 @@ export function RankingsAndFingerprints({
   const medVal = axis ? medians[axis.id] ?? 50 : 50;
 
   // On-page headline describes the chart (manual §4); the computed finding is the share card's headline and post text.
-  const title = axis ? `${axis.name} across ${models.length} models` : `Rankings across ${models.length} models`;
+  const title = axis ? `${axis.name} rankings` : 'Rankings by measure';
   const shareHeadline = useMemo(() => {
     if (!axis || rankedDesc.length < 2) return title;
     const hi = rankedDesc[0];
