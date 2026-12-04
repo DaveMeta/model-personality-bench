@@ -20,7 +20,9 @@ from mpb.scorers.judge import (
 )
 from mpb.stats import (
     aggregate_run,
+    compute_cronbach_alpha,
     compute_judge_leniency_offsets,
+    compute_judge_leniency_offsets_by_axis,
     compute_self_preference_audit,
     krippendorff_alpha_interval,
 )
@@ -216,10 +218,11 @@ def test_krippendorff_alpha_and_multi_rater_pairwise_calibration() -> None:
 def test_judge_leniency_offsets_centered_on_neutral_labs() -> None:
     cfg = load_project_config()
     judgments = []
-    # 12 neutral-lab (xAI) responses where OpenAI always scores +6 above mean, Anthropic -6 below, Google 0
+    # 12 neutral-lab (xAI) responses where OpenAI always scores +6 above mean, Anthropic -6 below, others 0
+    deltas = [6.0, -6.0] + [0.0] * (len(cfg.judges) - 2)
     for i in range(12):
         rkey = f"x-ai/grok-4.7::p{i}::r0::t0.7"
-        for j, delta in zip(cfg.judges, [6.0, -6.0, 0.0], strict=True):
+        for j, delta in zip(cfg.judges, deltas, strict=True):
             judgments.append(
                 JudgeRecord(
                     run_id="r", response_key=rkey, model_id="x-ai/grok-4.7", model_lab="xAI",
@@ -232,6 +235,28 @@ def test_judge_leniency_offsets_centered_on_neutral_labs() -> None:
     assert offsets["openai/gpt-6.2-sol"] == 6.0
     assert offsets["anthropic/claude-sonnet-5.5"] == -6.0
     assert offsets["google/gemini-4-carbon"] == 0.0
+
+    by_axis = compute_judge_leniency_offsets_by_axis(cfg, judgments)
+    assert by_axis["optimism"]["openai/gpt-6.2-sol"] == 6.0
+    assert by_axis["optimism"]["anthropic/claude-sonnet-5.5"] == -6.0
+
+
+def test_cronbach_alpha_consistent_vs_noisy() -> None:
+    import numpy as np
+
+    consistent = np.array(
+        [
+            [20, 22, 18, 21, 19],
+            [40, 41, 38, 42, 39],
+            [55, 57, 54, 56, 53],
+            [70, 72, 68, 71, 69],
+            [82, 84, 80, 83, 81],
+            [95, 96, 94, 97, 93],
+        ],
+        dtype=float,
+    )
+    a = compute_cronbach_alpha(consistent)
+    assert a is not None and a > 0.99
 
 
 @pytest.mark.asyncio

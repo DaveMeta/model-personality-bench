@@ -580,8 +580,9 @@ function renderQuadrantCard(data, q, headline) {
   // Footer
   const fy = H - 22;
   const nProbes = data.run_metadata?.probes_total ?? 275;
+  const nJudges = data.inter_judge_agreement?.n_judges ?? 4;
   out.push(
-    `<text x="${m}" y="${fy}" font-family="${FAMILY}" font-size="13.5" fill="${C.ink3}">${data.models.length} models · ${nProbes} behavioral tasks · empty system prompt · blind 3-lab judges</text>`
+    `<text x="${m}" y="${fy}" font-family="${FAMILY}" font-size="13.5" fill="${C.ink3}">${data.models.length} models · ${nProbes} behavioral tasks · empty system prompt · blind ${nJudges}-lab judges</text>`
   );
   out.push(
     `<text x="${W - m}" y="${fy}" text-anchor="end" font-family="${FAMILY}" font-weight="600" font-size="13.5" fill="${C.accent}">${SITE_ADDR}</text>`
@@ -640,7 +641,7 @@ function buildThreadMarkdown(data, claims) {
     '',
     `You want a supportive, optimistic model when brainstorming so it does not kill rough ideas with caution. You want a more anxious, skeptical model for a security audit.`,
     '',
-    `We ran ${nModels} frontier models through ${nProbes} real tasks (${totalScored.toLocaleString('en-US')} transcripts, empty system prompt, blind 3-lab judges) to map how each one actually behaves:`,
+    `We ran ${nModels} frontier models through ${nProbes} real tasks (${totalScored.toLocaleString('en-US')} transcripts, empty system prompt, blind ${data.inter_judge_agreement?.n_judges ?? 4}-lab judges) to map how each one actually behaves:`,
     '',
     `${SITE_URL}`,
     '',

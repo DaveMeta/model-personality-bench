@@ -32,6 +32,14 @@ panel:
       input: 2.00
       output: 10.00
 
+  - id: "qwen/qwen4-max"
+    name: "Qwen4 Max"
+    lab: "Alibaba"
+    weight: 1.0
+    pricing_per_m:
+      input: 1.42
+      output: 4.27
+
 settings:
   temperature: 0.0
   max_tokens: 2048

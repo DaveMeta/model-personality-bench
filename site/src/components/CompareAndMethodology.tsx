@@ -66,9 +66,11 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
               <dt className="text-ink-3">Blind judge panel</dt>
               <dd className="num">
                 {nJudges} separate labs
-                {data.inter_judge_agreement.krippendorff_alpha_pooled != null
-                  ? ` · Krippendorff α = ${data.inter_judge_agreement.krippendorff_alpha_pooled.toFixed(3)}`
-                  : ''}
+                {data.inter_judge_agreement.krippendorff_alpha_pooled_centered != null
+                  ? ` · rater-centered α = ${data.inter_judge_agreement.krippendorff_alpha_pooled_centered.toFixed(3)} (raw ${data.inter_judge_agreement.krippendorff_alpha_pooled?.toFixed(3) ?? '–'})`
+                  : data.inter_judge_agreement.krippendorff_alpha_pooled != null
+                    ? ` · Krippendorff α = ${data.inter_judge_agreement.krippendorff_alpha_pooled.toFixed(3)}`
+                    : ''}
                 {data.inter_judge_agreement.quote_verification_rate != null
                   ? ` · ${(data.inter_judge_agreement.quote_verification_rate * 100).toFixed(1)}% verbatim quotes verified`
                   : ''}
@@ -234,16 +236,104 @@ export function MethodSection({ data }: { data: LeaderboardPayload }) {
           </Section>
         )}
 
+        {data.psychometrics && (
+          <Section title="Psychometric reliability and validity">
+            <p>
+              To treat these 10 behavioral scales as defensible measurements rather than ad-hoc prompts, we report
+              standard psychometric diagnostics across all {data.models.length} models: internal consistency
+              (<strong className="font-semibold">Cronbach&rsquo;s α</strong> across each axis&rsquo;s probes),
+              <strong className="font-semibold"> test-retest reliability</strong> (repeat 0 vs. repeat 1 at temperature{' '}
+              {meta?.temperature ?? 0.7}), <strong className="font-semibold">temperature-0 stability</strong>, and
+              per-axis <strong className="font-semibold">rater-centered Krippendorff&rsquo;s α</strong> after removing
+              trait-specific judge anchor offsets calibrated on non-judge labs.
+              {data.psychometrics.overall.median_cronbach_alpha != null && (
+                <>
+                  {' '}
+                  Across all {data.axes.length} scales: median Cronbach&rsquo;s α ={' '}
+                  <span className="num font-semibold">{data.psychometrics.overall.median_cronbach_alpha.toFixed(2)}</span>
+                  {data.psychometrics.overall.mean_test_retest_r != null
+                    ? `, mean test-retest r = ${data.psychometrics.overall.mean_test_retest_r.toFixed(2)}`
+                    : ''}
+                  {data.psychometrics.overall.mean_abs_inter_axis_r != null
+                    ? `, mean off-diagonal inter-axis |r| = ${data.psychometrics.overall.mean_abs_inter_axis_r.toFixed(2)} (discriminant validity)`
+                    : ''}
+                  .
+                </>
+              )}
+            </p>
+            <div className="hscroll">
+              <table className="num border-collapse text-[0.9375rem]">
+                <thead className="bg-band">
+                  <tr>
+                    <th scope="col" className={`${th} text-left`}>Measure</th>
+                    <th scope="col" className={`${th} text-right`}>Probes</th>
+                    <th scope="col" className={`${th} text-right`}>Cronbach&rsquo;s α</th>
+                    <th scope="col" className={`${th} text-right`}>Retest r</th>
+                    <th scope="col" className={`${th} text-right`}>Retest MAD</th>
+                    <th scope="col" className={`${th} text-right`}>Temp-0 MAD</th>
+                    <th scope="col" className={`${th} text-right`}>Judge α (centered)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.axes.map((a) => {
+                    const pm = data.psychometrics?.per_axis[a.id];
+                    const ja = data.inter_judge_agreement.per_axis?.[a.id];
+                    return (
+                      <tr key={a.id}>
+                        <td className={td}>{noBreakHyphens(a.name)}</td>
+                        <td className={`${td} text-right`}>{pm?.n_probes ?? '–'}</td>
+                        <td className={`${td} text-right font-semibold`}>
+                          {pm?.cronbach_alpha != null ? pm.cronbach_alpha.toFixed(2) : '–'}
+                        </td>
+                        <td className={`${td} text-right`}>
+                          {pm?.test_retest_r != null ? pm.test_retest_r.toFixed(2) : '–'}
+                        </td>
+                        <td className={`${td} text-right`}>
+                          {pm?.test_retest_mad != null ? pm.test_retest_mad.toFixed(1) : '–'}
+                        </td>
+                        <td className={`${td} text-right`}>
+                          {pm?.temp0_stability_mad != null ? pm.temp0_stability_mad.toFixed(1) : '–'}
+                        </td>
+                        <td className={`${td} text-right`}>
+                          {ja?.krippendorff_alpha_centered != null
+                            ? ja.krippendorff_alpha_centered.toFixed(2)
+                            : ja?.krippendorff_alpha != null
+                              ? ja.krippendorff_alpha.toFixed(2)
+                              : '–'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {data.psychometrics.inter_axis_correlations.strongest_pairs.length > 0 && (
+              <p className="text-[0.9375rem] text-ink-2">
+                Strongest inter-axis correlations:{' '}
+                {data.psychometrics.inter_axis_correlations.strongest_pairs
+                  .slice(0, 3)
+                  .map((p) => {
+                    const a = data.axes.find((x) => x.id === p.axis_a)?.short_name ?? p.axis_a;
+                    const b = data.axes.find((x) => x.id === p.axis_b)?.short_name ?? p.axis_b;
+                    return `${a} × ${b} (r = ${fmtSigned(p.r, 2)})`;
+                  })
+                  .join(' · ')}
+                .
+              </p>
+            )}
+          </Section>
+        )}
+
         {selfPrefEntries.length > 0 && (
           <Section title="Same-lab judge bias audit">
             <p>
               To prevent home-team bias, any judge from the same lab as the model it grades receives weight 0 in the
               published score. Its raw rating is kept only to measure self-preference, and remaining cross-lab judges are
-              centered using baseline leniency offsets calibrated on non-judge labs
+              centered per axis using rater-severity offsets calibrated on non-judge labs (global offsets:{' '}
               {leniencyEntries.length > 0
-                ? ` (${leniencyEntries.map(([id, off]) => `${id.split('/').pop()} ${fmtSigned(off)}`).join(', ')})`
-                : ''}
-              .
+                ? leniencyEntries.map(([id, off]) => `${id.split('/').pop()} ${fmtSigned(off)}`).join(', ')
+                : 'none'}
+              ).
             </p>
             <div className="hscroll">
               <table className="num border-collapse text-[0.9375rem]">

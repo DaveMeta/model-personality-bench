@@ -452,11 +452,19 @@ export function buildLlmsFullTxt(data: LeaderboardPayload, manifest: ManifestFil
 
   lines.push(
     '',
-    '## Inter-Judge Reliability',
+    '## Inter-Judge Reliability & Psychometric Validity',
     '',
-    `- Judges: ${data.inter_judge_agreement.n_judges} separate labs`,
-    `- Pooled Krippendorff's alpha: ${data.inter_judge_agreement.krippendorff_alpha_pooled?.toFixed(4) ?? 'n/a'}`,
+    `- Judges: ${data.inter_judge_agreement.n_judges} separate labs (strict same-lab exclusion + per-axis rater-severity centering)`,
+    `- Pooled Krippendorff's alpha: ${data.inter_judge_agreement.krippendorff_alpha_pooled_centered != null ? `${data.inter_judge_agreement.krippendorff_alpha_pooled_centered.toFixed(4)} rater-centered (raw ${data.inter_judge_agreement.krippendorff_alpha_pooled?.toFixed(4) ?? 'n/a'})` : (data.inter_judge_agreement.krippendorff_alpha_pooled?.toFixed(4) ?? 'n/a')}`,
     `- Verbatim evidence quote verification rate: ${data.inter_judge_agreement.quote_verification_rate != null ? `${(data.inter_judge_agreement.quote_verification_rate * 100).toFixed(2)}%` : 'n/a'}`,
+    ...(data.psychometrics?.overall
+      ? [
+          `- Median Cronbach's alpha (internal consistency): ${data.psychometrics.overall.median_cronbach_alpha?.toFixed(3) ?? 'n/a'}`,
+          `- Mean test-retest correlation (repeat 0 vs. 1): r = ${data.psychometrics.overall.mean_test_retest_r?.toFixed(3) ?? 'n/a'} (MAD ${data.psychometrics.overall.mean_test_retest_mad?.toFixed(1) ?? 'n/a'})`,
+          `- Mean temperature-0 stability MAD: ${data.psychometrics.overall.mean_temp0_stability_mad?.toFixed(1) ?? 'n/a'}`,
+          `- Mean off-diagonal inter-axis |r| (discriminant validity): ${data.psychometrics.overall.mean_abs_inter_axis_r?.toFixed(3) ?? 'n/a'}`,
+        ]
+      : []),
     ''
   );
 

@@ -177,6 +177,7 @@ export interface LeaderboardPayload {
   inter_judge_agreement: {
     n_judges: number;
     krippendorff_alpha_pooled?: number | null;
+    krippendorff_alpha_pooled_centered?: number | null;
     quote_verification_rate?: number | null;
     pairs: Array<{
       judge_a: string;
@@ -185,8 +186,51 @@ export interface LeaderboardPayload {
       spearman_rho: number;
       mae: number;
     }>;
+    pairs_centered?: Array<{
+      judge_a: string;
+      judge_b: string;
+      n_shared: number;
+      spearman_rho: number;
+      mae: number;
+    }>;
+    per_axis?: Record<
+      string,
+      {
+        krippendorff_alpha?: number | null;
+        krippendorff_alpha_centered?: number | null;
+        n_responses?: number;
+      }
+    >;
   };
   judge_leniency_offsets?: Record<string, number>;
+  judge_leniency_offsets_by_axis?: Record<string, Record<string, number>>;
+  psychometrics?: {
+    per_axis: Record<
+      string,
+      {
+        n_probes: number;
+        cronbach_alpha: number | null;
+        test_retest_r: number | null;
+        test_retest_mad: number | null;
+        n_retest_pairs: number;
+        temp0_stability_mad: number | null;
+        n_temp0_pairs: number;
+      }
+    >;
+    inter_axis_correlations: {
+      axis_ids: string[];
+      matrix: Array<Array<number | null>>;
+      mean_abs_off_diagonal_r: number | null;
+      strongest_pairs: Array<{ axis_a: string; axis_b: string; r: number }>;
+    };
+    overall: {
+      median_cronbach_alpha: number | null;
+      mean_test_retest_r: number | null;
+      mean_test_retest_mad: number | null;
+      mean_temp0_stability_mad: number | null;
+      mean_abs_inter_axis_r: number | null;
+    };
+  };
   self_preference_audit?: Record<
     string,
     {

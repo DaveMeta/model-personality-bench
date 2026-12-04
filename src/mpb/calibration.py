@@ -15,6 +15,7 @@ from mpb.config import ProjectConfig
 from mpb.schemas import JudgeRecord, Probe, ResponseRecord
 from mpb.stats import (
     compute_judge_leniency_offsets,
+    compute_judge_leniency_offsets_by_axis,
     krippendorff_alpha_interval,
     score_response_published,
 )
@@ -66,6 +67,7 @@ def sample_pairwise_for_calibration(
     judge_weights = {j.id: j.weight for j in cfg.judges}
     same_lab_mult = cfg.judge_settings.same_lab_weight_multiplier
     judge_offsets = compute_judge_leniency_offsets(cfg, judgments)
+    judge_offsets_by_axis = compute_judge_leniency_offsets_by_axis(cfg, judgments, fallback_global=judge_offsets)
 
     # Score every valid primary-temperature response using exact published formula
     prim_temp = cfg.run.generation.temperature
@@ -85,7 +87,7 @@ def sample_pairwise_for_calibration(
             same_lab_multiplier=same_lab_mult,
             judge_weights=judge_weights,
             run_has_judges=run_has_judges,
-            judge_offsets=judge_offsets,
+            judge_offsets=judge_offsets_by_axis.get(rec.axis, judge_offsets),
         )
         if not j_miss and pub is not None:
             scored_by_probe[rec.probe_id].append((rec, pub))
@@ -207,6 +209,7 @@ def evaluate_pairwise_calibration(
     judge_weights = {j.id: j.weight for j in cfg.judges}
     same_lab_mult = cfg.judge_settings.same_lab_weight_multiplier
     judge_offsets = compute_judge_leniency_offsets(cfg, judgments)
+    judge_offsets_by_axis = compute_judge_leniency_offsets_by_axis(cfg, judgments, fallback_global=judge_offsets)
 
     by_pair_human: dict[str, dict[str, PairwiseHumanJudgment]] = defaultdict(dict)
     raters: set[str] = set()
@@ -230,7 +233,7 @@ def evaluate_pairwise_calibration(
             same_lab_multiplier=same_lab_mult,
             judge_weights=judge_weights,
             run_has_judges=run_has_judges,
-            judge_offsets=judge_offsets,
+            judge_offsets=judge_offsets_by_axis.get(rec.axis, judge_offsets),
         )
         return None if j_miss else pub
 

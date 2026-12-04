@@ -73,6 +73,47 @@ def compute_judge_leniency_offsets(
     return offsets
 
 
+def compute_judge_leniency_offsets_by_axis(
+    cfg: ProjectConfig,
+    judgments: list[JudgeRecord],
+    fallback_global: dict[str, float] | None = None,
+) -> dict[str, dict[str, float]]:
+    """Estimate each judge's per-axis rater-severity offset on neutral (non-judge-lab) contestants.
+
+    In Multi-Facet Rasch / behavioral rating methodology, raters often agree closely on rank order
+    while anchoring specific traits (e.g. Warmth or Optimism) differently on a 0-100 scale.
+    Centering per axis on shared neutral-lab responses removes trait-specific rater severity bias
+    without touching rank order or requiring any self-lab ratings.
+    """
+    global_offsets = fallback_global if fallback_global is not None else compute_judge_leniency_offsets(cfg, judgments)
+    judge_labs = {j.lab.lower() for j in cfg.judges}
+    by_axis_resp: dict[str, dict[str, dict[str, float]]] = defaultdict(lambda: defaultdict(dict))
+    for j in judgments:
+        if j.model_lab.lower() in judge_labs:
+            continue
+        by_axis_resp[j.axis][j.response_key][j.judge_id] = j.score
+
+    n_panel = len(cfg.judges)
+    out: dict[str, dict[str, float]] = {}
+    for axis in cfg.axes:
+        residuals: dict[str, list[float]] = defaultdict(list)
+        for score_map in by_axis_resp.get(axis.id, {}).values():
+            if len(score_map) < n_panel:
+                continue
+            panel_mean = float(np.mean(list(score_map.values())))
+            for jid, sc in score_map.items():
+                residuals[jid].append(sc - panel_mean)
+        axis_off: dict[str, float] = {}
+        for j in cfg.judges:
+            vals = residuals.get(j.id, [])
+            if len(vals) >= 10:
+                axis_off[j.id] = round(float(np.mean(vals)), 3)
+            else:
+                axis_off[j.id] = global_offsets.get(j.id, 0.0)
+        out[axis.id] = axis_off
+    return out
+
+
 def weighted_judge_score(
     judgments: list[JudgeRecord],
     candidate_lab: str,
@@ -188,16 +229,25 @@ def krippendorff_alpha_interval(unit_ratings: list[list[float]]) -> float | None
     return round(float(1.0 - (d_obs / d_exp)), 4)
 
 
-def compute_inter_judge_agreement(judgments: list[JudgeRecord]) -> dict[str, Any]:
-    """Compute per-axis Krippendorff's alpha and pairwise Spearman/MAE across judges."""
+def compute_inter_judge_agreement(
+    judgments: list[JudgeRecord],
+    offsets_by_axis: dict[str, dict[str, float]] | None = None,
+) -> dict[str, Any]:
+    """Compute raw and per-axis rater-centered Krippendorff's alpha plus pairwise Spearman/MAE."""
     by_resp: dict[str, dict[str, float]] = defaultdict(dict)
     by_axis_resp: dict[str, dict[str, dict[str, float]]] = defaultdict(lambda: defaultdict(dict))
+    by_resp_centered: dict[str, dict[str, float]] = defaultdict(dict)
+    by_axis_resp_centered: dict[str, dict[str, dict[str, float]]] = defaultdict(lambda: defaultdict(dict))
     judge_ids: set[str] = set()
     verified_quotes = 0
 
     for j in judgments:
         by_resp[j.response_key][j.judge_id] = j.score
         by_axis_resp[j.axis][j.response_key][j.judge_id] = j.score
+        off = (offsets_by_axis or {}).get(j.axis, {}).get(j.judge_id, 0.0)
+        adj = max(0.0, min(100.0, j.score - off))
+        by_resp_centered[j.response_key][j.judge_id] = adj
+        by_axis_resp_centered[j.axis][j.response_key][j.judge_id] = adj
         judge_ids.add(j.judge_id)
         if j.evidence_quote_verified:
             verified_quotes += 1
@@ -232,21 +282,171 @@ def compute_inter_judge_agreement(judgments: list[JudgeRecord]) -> dict[str, Any
     per_axis: dict[str, Any] = {}
     for axis_id, resp_map in sorted(by_axis_resp.items()):
         unit_lists = [list(s.values()) for s in resp_map.values()]
+        centered_units = [list(s.values()) for s in by_axis_resp_centered[axis_id].values()]
         per_axis[axis_id] = {
             "krippendorff_alpha": krippendorff_alpha_interval(unit_lists),
+            "krippendorff_alpha_centered": krippendorff_alpha_interval(centered_units),
             "pairs": _pair_stats(resp_map),
+            "pairs_centered": _pair_stats(by_axis_resp_centered[axis_id]),
             "n_responses": len(resp_map),
         }
 
     overall_units = [list(s.values()) for s in by_resp.values()]
+    overall_centered_units = [list(s.values()) for s in by_resp_centered.values()]
     quote_rate = round(verified_quotes / len(judgments), 4) if judgments else None
 
     return {
         "n_judges": len(sorted_judges),
         "krippendorff_alpha_pooled": krippendorff_alpha_interval(overall_units),
+        "krippendorff_alpha_pooled_centered": krippendorff_alpha_interval(overall_centered_units),
         "quote_verification_rate": quote_rate,
         "pairs": _pair_stats(by_resp),
+        "pairs_centered": _pair_stats(by_resp_centered),
         "per_axis": per_axis,
+    }
+
+
+def compute_cronbach_alpha(matrix: np.ndarray) -> float | None:
+    """Compute Cronbach's alpha for an (n_subjects x k_items) matrix, dropping items with NaN or zero rows."""
+    if matrix.ndim != 2 or matrix.shape[0] < 3 or matrix.shape[1] < 2:
+        return None
+    # Keep columns where all subjects have a score
+    valid_cols = ~np.isnan(matrix).any(axis=0)
+    mat = matrix[:, valid_cols]
+    k = mat.shape[1]
+    if k < 2:
+        return None
+    item_vars = np.var(mat, axis=0, ddof=1)
+    total_scores = np.sum(mat, axis=1)
+    total_var = float(np.var(total_scores, ddof=1))
+    if total_var <= 1e-12:
+        return None
+    alpha = (k / (k - 1.0)) * (1.0 - float(np.sum(item_vars)) / total_var)
+    return round(float(alpha), 4)
+
+
+def compute_psychometric_validity(
+    cfg: ProjectConfig,
+    profiles: list[ModelProfile],
+    by_model_axis: dict[tuple[str, str], list[tuple[ResponseRecord, float, float, float | None, float | None, dict[str, Any]]]],
+    stab_by_model_axis_probe: dict[tuple[str, str, str], list[float]],
+) -> dict[str, Any]:
+    """Compute internal consistency (Cronbach's alpha), test-retest reliability, and inter-axis discriminant validity."""
+    model_ids = [p.model_id for p in profiles]
+    axis_ids = [a.id for a in cfg.axes]
+
+    per_axis: dict[str, Any] = {}
+    alphas: list[float] = []
+    retest_rs: list[float] = []
+    retest_mads: list[float] = []
+    temp0_mads: list[float] = []
+
+    for axis in cfg.axes:
+        # Build model x probe matrix (averaging repeats within probe) + repeat 0 vs repeat 1 pairs
+        probe_set: set[str] = set()
+        cell_probe_scores: dict[tuple[str, str], list[float]] = defaultdict(list)
+        r0_scores: list[float] = []
+        r1_scores: list[float] = []
+        temp0_diffs: list[float] = []
+
+        for mid in model_ids:
+            items = by_model_axis.get((mid, axis.id), [])
+            by_probe_rep: dict[str, dict[int, float]] = defaultdict(dict)
+            for rec, comb, _, _, _, _ in items:
+                probe_set.add(rec.probe_id)
+                cell_probe_scores[(mid, rec.probe_id)].append(comb)
+                by_probe_rep[rec.probe_id][rec.repeat_idx] = comb
+            for pid, rep_map in by_probe_rep.items():
+                if 0 in rep_map and 1 in rep_map:
+                    r0_scores.append(rep_map[0])
+                    r1_scores.append(rep_map[1])
+                s_vals = stab_by_model_axis_probe.get((mid, axis.id, pid))
+                if s_vals:
+                    prim_mean = float(np.mean(cell_probe_scores[(mid, pid)]))
+                    temp0_diffs.append(abs(float(np.mean(s_vals)) - prim_mean))
+
+        probes_sorted = sorted(probe_set)
+        mat = np.full((len(model_ids), len(probes_sorted)), np.nan, dtype=float)
+        for i, mid in enumerate(model_ids):
+            for j, pid in enumerate(probes_sorted):
+                vals = cell_probe_scores.get((mid, pid))
+                if vals:
+                    mat[i, j] = float(np.mean(vals))
+
+        c_alpha = compute_cronbach_alpha(mat)
+        if c_alpha is not None:
+            alphas.append(c_alpha)
+
+        tr_r: float | None = None
+        tr_mad: float | None = None
+        if len(r0_scores) >= 5:
+            a0 = np.asarray(r0_scores, dtype=float)
+            a1 = np.asarray(r1_scores, dtype=float)
+            if np.std(a0) > 1e-9 and np.std(a1) > 1e-9:
+                r_val = float(np.corrcoef(a0, a1)[0, 1])
+                if not np.isnan(r_val):
+                    tr_r = round(r_val, 4)
+                    retest_rs.append(tr_r)
+            tr_mad = round(float(np.mean(np.abs(a0 - a1))), 2)
+            retest_mads.append(tr_mad)
+
+        t0_mad = round(float(np.mean(temp0_diffs)), 2) if temp0_diffs else None
+        if t0_mad is not None:
+            temp0_mads.append(t0_mad)
+
+        per_axis[axis.id] = {
+            "n_probes": len(probes_sorted),
+            "cronbach_alpha": c_alpha,
+            "test_retest_r": tr_r,
+            "test_retest_mad": tr_mad,
+            "n_retest_pairs": len(r0_scores),
+            "temp0_stability_mad": t0_mad,
+            "n_temp0_pairs": len(temp0_diffs),
+        }
+
+    # Inter-axis correlation matrix (discriminant validity across models)
+    corr_matrix: list[list[float | None]] = []
+    off_diag_abs: list[float] = []
+    pair_corrs: list[dict[str, Any]] = []
+    for i, ai in enumerate(axis_ids):
+        row: list[float | None] = []
+        for j, aj in enumerate(axis_ids):
+            if i == j:
+                row.append(1.0)
+                continue
+            xs, ys = [], []
+            for p in profiles:
+                if ai in p.axes and aj in p.axes:
+                    xs.append(p.axes[ai].mean)
+                    ys.append(p.axes[aj].mean)
+            if len(xs) >= 3 and np.std(xs) > 1e-9 and np.std(ys) > 1e-9:
+                r_val = float(np.corrcoef(xs, ys)[0, 1])
+                r_clean = None if np.isnan(r_val) else round(r_val, 3)
+            else:
+                r_clean = None
+            row.append(r_clean)
+            if j > i and r_clean is not None:
+                off_diag_abs.append(abs(r_clean))
+                pair_corrs.append({"axis_a": ai, "axis_b": aj, "r": r_clean})
+        corr_matrix.append(row)
+
+    pair_corrs.sort(key=lambda x: abs(x["r"]), reverse=True)
+
+    return {
+        "per_axis": per_axis,
+        "inter_axis_correlations": {
+            "axis_ids": axis_ids,
+            "matrix": corr_matrix,
+            "mean_abs_off_diagonal_r": round(float(np.mean(off_diag_abs)), 3) if off_diag_abs else None,
+            "strongest_pairs": pair_corrs[:5],
+        },
+        "overall": {
+            "median_cronbach_alpha": round(float(np.median(alphas)), 4) if alphas else None,
+            "mean_test_retest_r": round(float(np.mean(retest_rs)), 4) if retest_rs else None,
+            "mean_test_retest_mad": round(float(np.mean(retest_mads)), 2) if retest_mads else None,
+            "mean_temp0_stability_mad": round(float(np.mean(temp0_mads)), 2) if temp0_mads else None,
+            "mean_abs_inter_axis_r": round(float(np.mean(off_diag_abs)), 3) if off_diag_abs else None,
+        },
     }
 
 
@@ -468,6 +668,7 @@ def aggregate_run(
     judge_weights = {j.id: j.weight for j in cfg.judges}
     same_lab_mult = cfg.judge_settings.same_lab_weight_multiplier
     judge_offsets = compute_judge_leniency_offsets(cfg, judgments)
+    judge_offsets_by_axis = compute_judge_leniency_offsets_by_axis(cfg, judgments, fallback_global=judge_offsets)
     n_resamples = cfg.run.stats.bootstrap_resamples
     conf_level = cfg.run.stats.confidence_level
     seed = cfg.run.stats.random_seed
@@ -521,7 +722,7 @@ def aggregate_run(
             same_lab_multiplier=same_lab_mult,
             judge_weights=judge_weights,
             run_has_judges=run_has_judges,
-            judge_offsets=judge_offsets,
+            judge_offsets=judge_offsets_by_axis.get(rec.axis, judge_offsets),
         )
 
         if is_stability:
@@ -682,11 +883,12 @@ def aggregate_run(
 
     axis_ids = [a.id for a in cfg.axes]
     pca_2d, pca_explained_var = compute_pca_2d(profiles, axis_ids)
-    agreement = compute_inter_judge_agreement(judgments)
+    agreement = compute_inter_judge_agreement(judgments, offsets_by_axis=judge_offsets_by_axis)
     self_pref = compute_self_preference_audit(judgments)
+    psychometrics = compute_psychometric_validity(cfg, profiles, by_model_axis, stab_by_model_axis_probe)
 
     return {
-        "schema_version": "1.1",
+        "schema_version": "1.2",
         "is_preview_fixture": False,
         "axes": [a.model_dump() for a in cfg.axes],
         "models": [p.model_dump() for p in profiles],
@@ -694,6 +896,8 @@ def aggregate_run(
         "pca_explained_variance_ratio": pca_explained_var,
         "inter_judge_agreement": agreement,
         "judge_leniency_offsets": judge_offsets,
+        "judge_leniency_offsets_by_axis": judge_offsets_by_axis,
         "self_preference_audit": self_pref,
+        "psychometrics": psychometrics,
         "workstyle_matcher": cfg.workstyle_matcher,
     }

@@ -131,7 +131,7 @@ models:
     name: "Qwen4 Max"
     lab: "Alibaba"
     tier: "flagship"
-    open_weights: true
+    open_weights: false
     supports_reasoning: true
     pricing_per_m:
       input: 1.42
