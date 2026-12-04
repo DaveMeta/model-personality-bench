@@ -18,7 +18,7 @@ const FONT_FILES = ['InstrumentSans-Regular.ttf', 'InstrumentSans-Medium.ttf', '
 const THEME_CSS = fileURLToPath(new URL('../src/index.css', import.meta.url));
 
 export function pageTitle(data: LeaderboardPayload): string {
-  return `The personalities of ${data.models.length} leading AI models, charted`;
+  return `The personalities of ${data.models.length} leading AI models`;
 }
 
 export function pageDescription(data: LeaderboardPayload): string {

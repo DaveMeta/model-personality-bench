@@ -250,7 +250,7 @@ export function Hero({ data, onOpenModel }: HeroProps) {
             className="mpb-hero-rise mt-5 text-[3.25rem] font-normal leading-[0.96] tracking-[-0.045em] text-ink min-[820px]:text-[5.5rem]"
             style={textIn(1)}
           >
-            The personalities of {models.length} leading AI models, charted
+            The personalities of {models.length} leading AI models
           </h1>
         </div>
 
