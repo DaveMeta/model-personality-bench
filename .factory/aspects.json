@@ -38,7 +38,8 @@
       {
         "how": "script",
         "repo": "DaveMeta/model-personality-bench",
-        "path": "site/ (no CI; run by hand: factory deploy-guard run model-personality-bench -- npx wrangler deploy --env production)"
+        "path": "scripts/deploy.sh",
+        "note": "site/ (no CI; run by hand: factory deploy-guard run model-personality-bench -- npx wrangler deploy --env production)"
       }
     ],
     "note": "settings suggested by verge-lab in T-20261204-vergelab-05be",
